@@ -228,6 +228,8 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 
 **Registro da M2.3 (21/12/2026).** O campo de 32 × 32 agora vem do JSON, com dois pontos de início, três obstáculos e o Caminho do Norte bloqueado. O Paladino é o personagem base do desenvolvimento quando o GLB privado está presente na inicialização do Vite. O KayKit continua disponível para a versão pública e como alternativa local. O [README](../README.md) registra as condições de uso.
 
+**Ferramenta de edição da M2.3.** O [conversor de planta PNG](Editar_Mapa.md) gera uma região v1 com blocos retangulares e valida os dados pelo mesmo carregador do jogo. Ele roda somente no servidor de desenvolvimento. Os 27 testes automatizados e o build passaram. No Chromium 158, foram verificados o Paladino local, a alternativa KayKit, a importação de uma planta editada, a rejeição de cor inválida, o bloqueio da saída e o aviso de início obstruído. O build em `/MMORPGG/` passou pelos testes de navegação, zoom, pausa e redimensionamento. O Vite sinalizou o arquivo JS principal de 602 kB minificado.
+
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 
 ## 7. Publicação no GitHub Pages

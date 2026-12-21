@@ -38,6 +38,8 @@ Crie `local-assets/` se necessário e copie os GLBs atualizados. O Paladino usa 
 
 O [campo de testes](src/data/regions/campo-teste.json) controla o cenário, as colisões e os pontos de início. Para testar a passagem bloqueada, troque `"start": "centro"` por `"start": "norte"`, salve e recarregue o jogo. A mensagem do Caminho do Norte aparece junto à barreira. Volte para `centro` após o teste.
 
+Veja [como mover construções e gerar uma região com uma planta PNG](docs/Editar_Mapa.md). O [conversor local](http://localhost:5173/tools/mapa.html) oferece uma imagem de exemplo e funciona com o servidor de desenvolvimento ativo.
+
 ## Verificar
 
 ```bash
