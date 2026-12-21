@@ -1,8 +1,93 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import {
+  AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial,
+} from 'three';
+import knightUrl from '../assets/knight.glb?url';
 
 type Triple = [number, number, number];
 
 export function createAvatar() {
+  const model = new Group();
+  const fallback = createProceduralAvatar();
+  model.add(fallback.model);
+
+  let playback: Awaited<ReturnType<typeof loadAnimatedAvatar>> | undefined;
+  let walkWeight = 0;
+  let gaitPhase = 0;
+  let stride = 0;
+
+  async function load(): Promise<void> {
+    const avatars = [{ url: knightUrl, height: 1.75, rotation: 0 }];
+
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('avatar') === 'dwarf') {
+      const path = '/local-assets/dwarf-local.glb';
+      avatars.unshift({ url: path, height: 1.55, rotation: Math.PI });
+    }
+
+    for (const avatar of avatars) {
+      try {
+        playback = await loadAnimatedAvatar(avatar.url, avatar.height, avatar.rotation);
+        model.remove(fallback.model);
+        model.add(playback.scene);
+        return;
+      } catch (error) {
+        console.warn('Falha ao carregar o avatar.', avatar.url, error);
+      }
+    }
+  }
+
+  void load();
+
+  return {
+    model,
+    update(moving: boolean, elapsed: number) {
+      if (playback) {
+        walkWeight = MathUtils.damp(walkWeight, Number(moving), 16, elapsed);
+        playback.idle.setEffectiveWeight(1 - walkWeight);
+        playback.walk.setEffectiveWeight(walkWeight);
+        playback.mixer.update(elapsed);
+        return;
+      }
+
+      if (moving) gaitPhase += elapsed * 11;
+      const targetStride = moving ? Math.sin(gaitPhase) * 0.43 : 0;
+      stride = MathUtils.damp(stride, targetStride, 20, elapsed);
+      fallback.setStride(stride);
+    },
+  };
+}
+
+async function loadAnimatedAvatar(url: string, height: number, rotation: number) {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { scene, animations } = await new GLTFLoader().loadAsync(url);
+  const idleClip = animations.find((clip) => clip.name === 'Idle');
+  const walkClip = animations.find((clip) => clip.name === 'Walk');
+  if (!idleClip || !walkClip) {
+    throw new Error('Os clipes Idle e Walk são obrigatórios.');
+  }
+
+  const mixer = new AnimationMixer(scene);
+  const idle = mixer.clipAction(idleClip).play();
+  const walk = mixer.clipAction(walkClip).setEffectiveWeight(0).play();
+  mixer.update(0);
+
+  scene.rotation.y = rotation;
+  scene.updateMatrixWorld(true);
+  const bounds = new Box3().setFromObject(scene, true);
+  const modelHeight = bounds.max.y - bounds.min.y;
+  if (!Number.isFinite(modelHeight) || modelHeight <= 0) {
+    throw new Error('O avatar não tem altura válida.');
+  }
+  const scale = height / modelHeight;
+  scene.scale.multiplyScalar(scale);
+  scene.position.y -= bounds.min.y * scale;
+  scene.traverse((object) => {
+    if (object instanceof Mesh) object.castShadow = true;
+  });
+
+  return { scene, mixer, idle, walk };
+}
+
+function createProceduralAvatar() {
   const model = new Group();
   const geometry = new BoxGeometry();
   const cloth = new MeshStandardMaterial({ color: 0x2b6271 });
