@@ -48,6 +48,12 @@ canvas {
   left: var(--space);
 }
 
+#exit-hint {
+  margin: 0.5rem 0 0;
+  color: #ffe1ab;
+  text-shadow: 0 1px 3px #171e20;
+}
+
 h1 {
   margin: 0;
   font: 500 clamp(1.5rem, 3.1vw, 2.35rem)/1.05 Georgia, serif;
@@ -209,7 +215,7 @@ noscript {
 
 @media (max-width: 520px) {
   .coordinates {
-    top: calc(var(--space) + 2.5rem);
+    top: calc(var(--space) + 4rem);
     right: auto;
     left: var(--space);
   }

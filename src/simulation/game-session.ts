@@ -1,5 +1,6 @@
 import prototype from '../data/prototype.json' with { type: 'json' };
-import { NavigationMap } from './navigation.ts';
+import type { NavigationMap } from './navigation.ts';
+import type { Region } from '../world/region.ts';
 import type { PositionXZ } from './navigation.ts';
 
 export type DirectionXZ = PositionXZ;
@@ -13,22 +14,22 @@ export type PlayerSnapshot = Readonly<{
 
 export const STEP_SECONDS = 1 / prototype.simulationHz;
 
-const { radius, speed, spawn } = prototype.player;
+const { speed } = prototype.player;
 const distancePerTick = speed * STEP_SECONDS;
-const testField = new NavigationMap(prototype.ground.halfSize, radius, prototype.obstacles);
 
 export class GameSession {
   readonly #navigation: NavigationMap;
   #route: PositionXZ[] = [];
-  #player: PlayerSnapshot = {
-    x: spawn.x,
-    z: spawn.z,
-    heading: (spawn.headingDegrees * Math.PI) / 180,
-    moving: false,
-  };
+  #player: PlayerSnapshot;
 
-  constructor(navigation = testField) {
+  constructor({ navigation, spawn }: Pick<Region, 'navigation' | 'spawn'>) {
     this.#navigation = navigation;
+    this.#player = {
+      x: spawn.x,
+      z: spawn.z,
+      heading: (spawn.headingDegrees * Math.PI) / 180,
+      moving: false,
+    };
   }
 
   snapshot(): PlayerSnapshot {

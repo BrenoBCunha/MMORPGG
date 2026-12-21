@@ -1,10 +1,11 @@
+import { field as region } from './field.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import prototype from '../src/data/prototype.json' with { type: 'json' };
 import { GameSession, STEP_SECONDS } from '../src/simulation/game-session.ts';
 import { NavigationMap } from '../src/simulation/navigation.ts';
 
-const { halfSize } = prototype.ground;
+const { halfSize } = region.data;
 const { radius, speed } = prototype.player;
 const wall = { x: 0, z: -4, width: 5, depth: 1.5 };
 const field = new NavigationMap(halfSize, radius, [wall]);
@@ -48,7 +49,7 @@ test('escolhe o desvio mais curto entre as quinas livres da parede', () => {
 });
 
 test('a sessão contorna o obstáculo e chega sem atravessá-lo ou ultrapassar a velocidade', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   const destination = { x: 0, z: -7 };
   assert.equal(session.moveTo(destination), true);
   let passedCorner = false;
@@ -73,7 +74,7 @@ test('a sessão contorna o obstáculo e chega sem atravessá-lo ou ultrapassar a
 
 test('rejeita um destino no obstáculo ou isolado por uma parede de borda a borda', () => {
   const barrier = new NavigationMap(halfSize, radius, [{ ...wall, width: halfSize * 2 }]);
-  const session = new GameSession(barrier);
+  const session = new GameSession({ navigation: barrier, spawn: region.spawn });
   assert.equal(session.moveTo({ x: 0, z: 2 }), true);
   assert.equal(session.moveTo({ x: 0, z: -4 }), false);
   assert.equal(session.moveTo({ x: 0, z: -7 }), false);

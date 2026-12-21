@@ -1,11 +1,13 @@
+import { field as region } from './field.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import prototype from '../src/data/prototype.json' with { type: 'json' };
 import { toWorldDirection } from '../src/input/movement.ts';
 import { GameSession, STEP_SECONDS } from '../src/simulation/game-session.ts';
 
-const { speed, radius, spawn } = prototype.player;
-const limit = prototype.ground.halfSize - radius;
+const { speed, radius } = prototype.player;
+const { spawn } = region;
+const limit = region.data.halfSize - radius;
 const azimuth = (prototype.camera.azimuthDegrees * Math.PI) / 180;
 
 function closeTo(actual: number, expected: number): void {
@@ -13,7 +15,7 @@ function closeTo(actual: number, expected: number): void {
 }
 
 test('nasce no ponto configurado e permanece parado sem entrada', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   const initial = session.snapshot();
   const idle = session.step({ x: 0, z: 0 });
 
@@ -24,7 +26,7 @@ test('nasce no ponto configurado e permanece parado sem entrada', () => {
 });
 
 test('percorre a distância configurada em um segundo de simulação', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   for (let tick = 0; tick < prototype.simulationHz; tick++) {
     session.step({ x: 1, z: 0 });
   }
@@ -37,13 +39,13 @@ test('percorre a distância configurada em um segundo de simulação', () => {
 });
 
 test('movimento diagonal mantém a mesma velocidade que o axial', () => {
-  const player = new GameSession().step(toWorldDirection(1, 1, azimuth));
+  const player = new GameSession(region).step(toWorldDirection(1, 1, azimuth));
   closeTo(Math.hypot(player.x - spawn.x, player.z - spawn.z), speed * STEP_SECONDS);
 });
 
 test('mantém o avatar dentro do chão nos quatro limites', () => {
   for (const sign of [-1, 1]) {
-    const session = new GameSession();
+    const session = new GameSession(region);
 
     for (let tick = 0; tick < 200; tick++) {
       session.step({ x: sign, z: sign });
@@ -56,7 +58,7 @@ test('mantém o avatar dentro do chão nos quatro limites', () => {
 });
 
 test('desliza paralelamente à borda quando apenas um eixo está bloqueado', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   for (let tick = 0; tick < 200; tick++) {
     session.step({ x: 1, z: 0 });
   }
@@ -69,7 +71,7 @@ test('desliza paralelamente à borda quando apenas um eixo está bloqueado', () 
 });
 
 test('publica um snapshot por passo e preserva a direção após soltar as teclas', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   const initial = session.snapshot();
   const moved = session.step({ x: 0, z: -1 });
   const stopped = session.step({ x: 0, z: 0 });
@@ -100,7 +102,7 @@ test('W e D correspondem a cima e direita na câmera isométrica', () => {
 const noDirection = { x: 0, z: 0 };
 
 test('segue um destino por clique com velocidade normal e para exatamente nele', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   const destination = { x: spawn.x + 1.3, z: spawn.z + 2.4 };
   session.moveTo(destination);
   const first = session.step(noDirection);
@@ -119,7 +121,7 @@ test('segue um destino por clique com velocidade normal e para exatamente nele',
 });
 
 test('chega a um destino mais próximo que a distância de um passo sem ultrapassá-lo', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   const destination = { x: spawn.x + 0.01, z: spawn.z - 0.01 };
   session.moveTo(destination);
 
@@ -130,7 +132,7 @@ test('chega a um destino mais próximo que a distância de um passo sem ultrapas
 });
 
 test('um segundo clique substitui o destino enquanto o jogador caminha', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   session.moveTo({ x: spawn.x + 4, z: spawn.z });
   const first = session.step(noDirection);
 
@@ -141,7 +143,7 @@ test('um segundo clique substitui o destino enquanto o jogador caminha', () => {
 });
 
 test('o teclado assume o controle e o destino anterior não é retomado', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   session.moveTo({ x: spawn.x + 4, z: spawn.z });
   session.step(noDirection);
   const manual = session.step({ x: 0, z: 1 });
@@ -154,7 +156,7 @@ test('o teclado assume o controle e o destino anterior não é retomado', () => 
 });
 
 test('limita o destino à área navegável, respeitando o raio do personagem', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   session.moveTo({ x: limit + 10, z: -limit - 10 });
   assert.deepEqual(session.destination(), { x: limit, z: -limit });
 
@@ -168,7 +170,7 @@ test('limita o destino à área navegável, respeitando o raio do personagem', (
 });
 
 test('cancelar o destino interrompe a caminhada automática', () => {
-  const session = new GameSession();
+  const session = new GameSession(region);
   session.moveTo({ x: spawn.x + 4, z: spawn.z });
   const moving = session.step(noDirection);
   session.cancelDestination();

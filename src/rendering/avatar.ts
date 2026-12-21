@@ -24,7 +24,7 @@ export function createAvatar() {
         avatars.unshift({ url: '/local-assets/dwarf-local.glb', height: 1.55, rotation: Math.PI });
       } else if (selected === 'medieval') {
         avatars.unshift({ url: '/local-assets/medieval-local.glb', height: 1.75, rotation: 0 });
-      } else if (selected === 'paladin') {
+      } else if (selected === 'paladin' || (selected === null && import.meta.env.HAS_PALADIN)) {
         avatars.unshift({ url: '/local-assets/paladin-local.glb', height: 1.75, rotation: 0 });
       }
     }
