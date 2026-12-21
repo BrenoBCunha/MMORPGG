@@ -1,0 +1,302 @@
+# Planejamento técnico — Primeira versão jogável do MMORPG
+
+**Versão:** 0.1 | **Data:** 20 de dezembro de 2026  
+**Documento complementar:** `GDD_v0.1.md`
+
+## 1. Objetivo e restrição central
+
+Entregar o primeiro RPG 3D isométrico em navegador, com visual low poly, movimento, exploração, tab target, progressão e salvamento local. O cliente será compilado em arquivos estáticos e poderá ser hospedado pelo GitHub Pages.
+
+O GitHub Pages distribui HTML, CSS, JavaScript e recursos estáticos; não executa um servidor persistente de jogo nem um banco de dados central. O protótipo não será multiplayer. A separação entre simulação, apresentação e armazenamento reduzirá o retrabalho quando houver uma infraestrutura autoritativa externa.
+
+## 2. Stack proposta
+
+| Tecnologia | Uso e motivo |
+|---|---|
+| TypeScript | Lógica modular, contratos e verificação estática |
+| Three.js | Cena 3D, WebGL, câmera ortográfica, luzes, materiais, carregamento GLB e raycasting |
+| HTML/CSS | HUD e menus acessíveis, fora da malha 3D |
+| Vite | Servidor de desenvolvimento e geração estática do diretório dist |
+| JSON | Dados de regiões, criaturas, itens futuros, habilidades e configuração |
+| GLB/glTF | Modelos tridimensionais reutilizáveis; inicialmente geometria procedural quando mais simples |
+| PNG | Texturas artísticas originais de 16, 32 ou 64 pixels por dimensão |
+| localStorage | Único slot de salvamento local versionado; inválidos são tratados sem travar |
+| Vitest ou equivalente | Testes unitários da simulação, progressão e serialização |
+| Git + GitHub + GitHub Actions | Histórico, revisão, teste, build e publicação do cliente |
+
+Fixar versões de dependências e registrar `package-lock.json`. O ChatGPT pode desenvolver e testar os arquivos; não será preciso instalar uma engine de desktop só para o protótipo. Acessos ao repositório e publicação dependerão da autorização e ferramentas disponíveis.
+
+**Escolha deliberada:** não introduzir React, framework de física grande, ECS complexo, Java/Spring Boot ou banco remoto nesta versão. São alternativas futuras, não requisitos técnicos para a primeira entrega. Caso o backend futuro use Java, o contrato de mensagens ficará independente da linguagem.
+
+## 3. Arquitetura evolutiva
+
+### v0.1 — simulação local
+
+```mermaid
+flowchart TD
+    IN[Entrada WASD / Tab / mouse] --> C[Camada de comandos]
+    UI[HUD HTML/CSS] --> C
+    C --> G[GameSession / WorldSimulation]
+    G --> S[Estado: entidades, combate, XP]
+    S --> R[WorldRenderer / Three.js]
+    S --> UI
+    S --> P[SaveRepository: localStorage]
+    D[Dados JSON: regiões e criaturas] --> G
+    A[Modelos GLB e texturas] --> R
+```
+
+A simulação conhece posições, colisões, regras e estados, mas não depende de objetos Three.js ou HTML. Renderização e HUD consultam snapshots; entram comandos em vez de alterar diretamente vida, XP ou posição. Identificadores de entidades são estáveis em cada sessão.
+
+### Evolução multiplayer
+
+```mermaid
+flowchart LR
+    A[Cliente no GitHub Pages] -->|Comandos de entrada via WSS| B[Servidor autoritativo externo]
+    B -->|Snapshots e eventos| A
+    B --> D[(Banco de dados)]
+    C[Cliente 2] -->|Comandos| B
+    B -->|Snapshots| C
+```
+
+O futuro servidor valida movimento, velocidade, alvos, alcance, cooldowns, recompensas, ações e propriedade de itens; controla ticks, NPCs e persistência. O cliente não é confiável. GitHub Pages poderá continuar hospedando o frontend; nunca colocar credenciais ou chaves privadas no bundle ou Git. Não usar GitHub Actions/repositório como substituto de servidor contínuo ou banco de estado.
+
+Possíveis implementações futuras: serviço persistente com TypeScript/Node.js e WebSocket ou Java com Spring Boot e transporte compatível. Escolher após prova de conexão WSS, latência, reconexão e capacidade com dois clientes, e após decisão explícita sobre hospedagem externa. O transporte não será implementado na v0.1.
+
+## 4. Organização do repositório
+
+Estrutura inicial recomendada, não todos os arquivos de uma só vez:
+
+```text
+project/
+├── docs/
+│   ├── GDD_v0.1.md
+│   └── Plano_Tecnico_v0.1.md
+├── public/
+│   ├── assets/
+│   │   ├── models/
+│   │   ├── textures/
+│   │   └── manifest.json
+│   └── data/
+│       ├── regions/vale-alvorecer.json
+│       ├── creatures.json
+│       ├── skills.json
+│       └── progression.json
+├── src/
+│   ├── main.ts
+│   ├── app/               # inicialização e controle de sessão
+│   ├── core/              # estado, comandos, relógio, tipos
+│   ├── simulation/        # movimento, colisão, combate, AI, XP
+│   ├── world/             # carregamento e ligação de regiões
+│   ├── rendering/         # cena, malhas, câmera, animação
+│   ├── input/             # teclado, mouse e seleção
+│   ├── ui/                # HUD e menus
+│   └── persistence/       # SaveRepository, validação e versão
+├── tests/
+├── scripts/               # validação de assets e dados
+├── .github/workflows/     # CI e deploy (a configurar)
+├── index.html
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+├── vite.config.ts
+├── README.md
+└── .gitignore
+```
+
+Não commitar `node_modules`, segredos ou dados privados. O histórico inclui código e recursos originais usados pelo jogo; o build `dist/` é artefato de publicação. Licença do projeto e política de contribuição serão decididas pelo autor.
+
+## 5. Núcleo técnico
+
+### Estado e comandos
+
+Tipos propostos (esquema conceitual, não código final):
+
+```ts
+type EntityId = string;
+type Vec3 = { x: number; y: number; z: number };
+type Command =
+  | { type: 'move'; direction: { x: number; z: number } }
+  | { type: 'moveTo'; destination: { x: number; z: number } }
+  | { type: 'select'; targetId: EntityId | null }
+  | { type: 'toggleAutoAttack' }
+  | { type: 'useSkill'; skillId: string };
+```
+
+Entidades usarão composição simples: ID/tipo, posição, rotação, vida, atributos, collider, estado de AI e aparência. Definições de criaturas e habilidades são dados estáticos; as instâncias contêm vida atual, posição e estado. Não usar a própria mesh como fonte de verdade.
+
+### Loop de jogo
+
+- Renderizar com `requestAnimationFrame`; alvo de 60 quadros/s.
+- Simular em passos fixos de 50 ms (20 Hz iniciais), com acumulador limitado e interpolação de posição visual. UI pode atualizar ao mudar o estado.
+- Limitar passos de recuperação após aba em segundo plano; pausar no protótipo ao perder foco.
+- Registrar eventos discretos: dano, morte, recompensa, levelUp, spawn e mudança de região.
+- Ordenar operações de modo previsível (entrada → movimento/AI → colisão → combate → morte/recompensas → snapshot). Morte e recompensa têm proteção contra repetição.
+
+### Mundo, movimento e colisão
+
+Usar Y para altura; chão no plano XZ; unidade de referência 1 m. Normalizar movimento diagonal. Projetar controles na orientação da câmera. Começar com terreno predominantemente plano, inclinações simples, colisores AABB/círculos e obstáculos estáticos; impedir atravessar limites e paredes, usando subdivisão de deslocamento quando necessário. AI inicial usa perseguição local e retorno; não implementar navmesh até obstáculos complexos exigirem.
+
+O explorador aceita clique esquerdo sobre o plano. A renderização converte as coordenadas do cursor em uma posição XZ por raycasting, e a simulação limita o destino à área navegável, caminha à velocidade configurada e encerra a ação exatamente no destino. WASD assume o controle e a perda de foco cancela a ação. O cálculo de rotas ao redor de obstáculos será avaliado na M2, quando houver geometria de colisão.
+
+Schema inicial de região (exemplo reduzido, campos ilustrativos):
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "vale-alvorecer",
+  "bounds": {"minX": 0, "minZ": 0, "maxX": 128, "maxZ": 128},
+  "spawn": {"x": 20, "y": 0, "z": 20},
+  "objects": [{"id": "tree-001", "assetId": "tree-oak", "x": 45, "z": 35, "yaw": 0}],
+  "creatureSpawns": [{"id": "wolf-001", "creatureId": "wolf", "x": 65, "z": 50}],
+  "exits": [{"id": "north", "targetRegion": "future-north", "enabled": false}]
+}
+```
+
+Validar IDs, limites, referências a recursos e compatibilidade de versão. Planejar carregador de uma região pelo ID; a v0.1 só tem uma região carregada. Streaming e descarte de vizinhos serão implementados quando necessário. Saídas futuras não devem causar erros.
+
+### Renderização
+
+- `OrthographicCamera`, acompanhando o jogador; câmera inicial a 45° de azimute e 35,3° de elevação; altura aparente e zoom controláveis via frustum.
+- Criar recursos reutilizáveis e catalogados por ID; compartilhar geometrias, materiais e texturas.
+- Definir `NearestFilter` para ampliação e testar `NearestMipmapNearestFilter` ou mipmaps mais suaves na redução. Marcar texturas de cor em sRGB.
+- Validar largura e altura de todas as texturas artísticas, inclusive as embutidas em GLB, no máximo 64. Mapas de sombra e framebuffer são recursos de renderização, não arte.
+- Luz hemisférica + direcional; sombras moderadas e configuração para reduzir custo.
+- Reutilizar objetos repetidos com `InstancedMesh` quando medição mostrar necessidade; limitar draw calls, descartar geometrias fora de uso e evitar alocações por frame.
+- HUD em HTML, atualizada sem reconstruir toda a interface a cada quadro.
+
+### Seleção e combate
+
+- Clique usa raycast para transformar o objeto selecionado em ID de entidade.
+- Tab percorre candidatos vivos, hostis e dentro do raio de seleção de 12 unidades, ordenados deterministicamente por distância e ID; ao repetir, avança na lista até voltar ao primeiro.
+- Mostrar aro/realce e vida; limpar alvo inexistente, morto, fora da região ou além do alcance de seleção.
+- Ataque ocorre apenas se distância ≤ 2,5 unidades, linha de visão/obstrução válida, cooldown encerrado e entidades vivas. Distância é medida na simulação, nunca pela posição interpolada visual.
+- A AI usa estados idle/patrol, chase, attack, return, dead/respawn; limita perseguição e fica sem ataques em zona segura. Tratar obstáculos sem atravessar.
+- Recompensas e XP apenas na transição vivo → derrotado. Aplicar XP excedente e permitir vários níveis se necessário.
+
+### Salvamento local
+
+Contrato de `SaveRepository`: carregar, salvar, apagar. Dados mínimos: versão de schema, região, posição segura, nível, XP, vida e moedas. Armazenar snapshot local em chave com namespace do projeto, sem contas ou dados pessoais.
+
+Salvar ao subir de nível, conquistar recompensa, regressar ao refúgio e por solicitação do jogador; usar checkpoint de baixa frequência para movimento. Validar números, versão e posição ao ler, usar valores seguros em falha, informar problema e permitir reiniciar com confirmação. O estado dos inimigos é reconstruído ao entrar; explicar ao jogador. O save não é sincronizado entre dispositivos e pode ser editado pelo jogador; não migrar XP/moedas locais para economia online como dados confiáveis.
+
+## 6. Roadmap executável
+
+Cada marco termina em uma versão testável, com commit e critérios de aceite. Não há promessa de prazo ainda.
+
+| Marco | Dependências | Entregável verificável |
+|---|---|---|
+| M0 — Fundação | GDD aprovado | Skeleton TypeScript/Vite, lint/typecheck conforme configuração, testes e build; documentação no Git |
+| M1 — Explorador 3D | M0 | Terreno plano, personagem placeholder, câmera isométrica, WASD, movimento por clique e zoom; navegação sem queda |
+| M2 — Região piloto | M1 | Dados JSON, colisões, vila, bosque e ruína; passagem bloqueada; primeiros modelos e texturas ≤64 |
+| M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
+| M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
+| M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |
+| M6 — Publicação v0.1 | M5 | Build estático, teste do subcaminho, melhorias de performance e publicação GitHub Pages autorizada |
+
+### Primeiro sprint (M0–M1)
+
+- [x] Criar repositório ou escolher repositório existente com autorização.
+- [x] Inserir estes dois documentos em `docs/` e registrar decisões.
+- [x] Inicializar estrutura do frontend e dependências fixadas.
+- [x] Fazer uma cena com terreno, luz, avatar placeholder e câmera.
+- [x] Separar `GameSession` de `WorldRenderer` antes de crescer o código.
+- [x] Ligar WASD, normalizar movimento diagonal, zoom e câmera seguindo o personagem.
+- [x] Adicionar caminhada por clique com indicador de destino e prioridade de controle pelo teclado.
+- [x] Garantir limites do terreno, redimensionamento da janela e foco do teclado.
+- [x] Executar testes de posição e produção; registrar evidências.
+- [ ] Publicar um preview estático de desenvolvimento apenas se o autor solicitar.
+
+**Fim do sprint:** um personagem explorando um ambiente 3D isométrico, sem inventário, combate ou multiplayer. Esse é o primeiro incremento, não a v0.1 completa.
+
+
+**Registro de M0–M1 (21/12/2026).** O campo provisório mede 32 × 32 unidades e usa um plano sem textura e um avatar geométrico original. A aplicação usa Three.js e Vite com dependências fixadas. O loop local segue os 20 Hz do plano, com interpolação de posição e acompanhamento suave da câmera. Os testes usam o executor nativo do Node.js. As URLs do build são relativas para permitir execução em um subdiretório.
+
+- `npm ci`, sete testes unitários e o build com verificação de tipos executados com êxito.
+- Build verificado no Chromium 158 headless com WebGL por SwiftShader, servido localmente em `/MMORPGG/`. A verificação cobriu a cena, WASD, o limite do terreno, o acompanhamento da câmera, zoom por roda e botões, redimensionamento e a mensagem exibida quando WebGL está indisponível. O teste de pausa simulou eventos de foco e visibilidade.
+- O Vite emitiu aviso para o bundle JS de 539 kB minificado (135 kB com gzip). A medição de FPS em hardware representativo fica para a região piloto.
+
+O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por clique em 21/12/2026.
+
+- Após a inclusão do clique, os 13 testes unitários e o build passaram. O teste no Chromium 158 headless com SwiftShader verificou o destino no mundo, o aro visível, a chegada, o redirecionamento, o cancelamento por WASD e por perda de foco simulada, a projeção com zoom e redimensionamento, os controles de interface e os limites do terreno. A verificação anterior de WASD, câmera, zoom, foco e fallback WebGL também passou. O bundle JS passou a 542 kB minificado (136 kB com gzip), mantendo o aviso de tamanho do Vite.
+
+### Próximo sprint — M2 (região piloto)
+
+1. Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
+2. Introduzir obstáculos simples com colisores na simulação. Validar WASD e movimento por clique, incluindo chegada a destinos bloqueados e desvios quando houver caminho disponível. Avaliar a técnica de busca de rotas com base nesses testes.
+3. Validar escala do personagem, enquadramento e um modelo humanoide GLB/glTF simples com animações de repouso e caminhada, quando disponível.
+4. Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
+
+Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
+
+## 7. Publicação no GitHub Pages
+
+1. Criar/selecionar repositório e definir visibilidade; em conta gratuita, a disponibilidade de Pages depende das condições do plano. Para publicação pública, revisar código e recursos que ficarão acessíveis.
+2. Ajustar `vite.config.ts`: para projeto em `https://<usuario>.github.io/<repositorio>/`, definir `base: '/<repositorio>/'` (ou configuração relativa cuidadosamente testada); para site raiz, `base: '/'`.
+3. Referenciar ativos importados pelo build ou a partir de `import.meta.env.BASE_URL`; evitar caminhos absolutos como `/assets/...` que ignorem o subdiretório.
+4. Em Settings → Pages, selecionar GitHub Actions. Criar workflow adequado ao ambiente que rode `npm ci`, testes/typecheck e `npm run build`, faça upload do `dist` e publique com as permissões mínimas de Pages.
+5. Verificar a URL fornecida pelo GitHub: carregamento inicial, modelos, texturas, recarregamento e console. Não assumir que um preview local prova o deploy.
+6. Marcar a versão com tag `v0.1.0`, manter notas de versão e commits pequenos. Fazer correções em branch e integrar após validação.
+
+Nenhum repositório, serviço externo, conta de jogador ou publicação é criado por este documento. A etapa de implementação dependerá da autorização e do acesso ao GitHub.
+
+## 8. Matriz de testes e aceite
+
+| ID | Ação | Resultado esperado |
+|---|---|---|
+| T01 | Abrir link compilado em Chrome/Firefox desktop | Cena, UI e assets carregam, sem erros bloqueantes |
+| T02 | Andar com WASD e duas teclas juntas | Direção coerente; velocidade diagonal não aumenta |
+| T03 | Andar contra parede, limites e árvores | Não passa pelos obstáculos; não cai do mundo |
+| T04 | Alterar zoom e janela | Câmera acompanha, HUD continua legível |
+| T05 | Verificar tamanhos de texturas | Todas as texturas artísticas têm largura e altura ≤64 |
+| T06 | Percorrer Tab e clicar em hostis | Seleção previsível, feedback e vida corretos |
+| T07 | Atacar fora de alcance, atrás de obstáculo ou em cooldown | Ataque rejeitado e nenhuma recompensa gerada |
+| T08 | Derrotar inimigo, repetir comando no mesmo tick | Recompensa computada uma vez; respawn ocorre conforme configuração |
+| T09 | Receber XP que excede mais de um nível | Nível, XP restante e atributos corretos |
+| T10 | Inimigo persegue longe ou jogador entra no refúgio | Retorno e zona segura funcionam |
+| T11 | Morrer e reaparecer | Ações bloqueadas até retorno seguro; vida restaurada |
+| T12 | Salvar, fechar/recarregar o navegador | Dados locais válidos são recuperados |
+| T13 | Inserir save inválido ou de versão desconhecida | Mensagem clara e recuperação sem falha fatal |
+| T14 | Abrir jogo no subcaminho do GitHub Pages | JSON, GLB, PNG e JS carregam sem 404 |
+| T15 | Explorar e combater por cinco minutos | Sem crescimento contínuo de entidades indevidas, sem erros bloqueantes |
+| T16 | Jogador visita ruína e ganha um nível | Ciclo de exploração e progressão comprovado |
+| T17 | Clicar no chão, escolher outro destino e usar WASD; repetir com zoom e janela alterados | Chegada precisa, redirecionamento, cancelamento e projeção correta; cliques fora do chão ignorados |
+
+Automatizar T07–T09, T13 e contratos de movimento/dados; demais podem ter verificações manuais e/ou testes de navegador. Medir performance sem confundir FPS instantâneo com experiência real.
+
+### Metas de desempenho para investigação
+
+Metas propostas, ainda não medidas: 60 FPS em 1080p desktop representativo (incluindo o computador do autor); 30 FPS como piso a investigar em máquina de entrada. Registrar hardware, navegador, resolução, 1% low ou percentil 95 de frame time, memória, tamanho do build e draw calls. Meta de download inicial ≤10 MB para a região piloto, revisável após medir. Testar ao menos 5 min em refúgio, bosque e combate; reduzir sombras, resolução interna e repetição geométrica caso necessário. Não prometer números até testar.
+
+## 9. Depois da primeira versão
+
+| Gate | Objetivo |
+|---|---|
+| v0.2 | Refinar conteúdo da região, equipamentos simples, NPCs e missões; definir contrato de rede |
+| v0.3 | Prova multiplayer autoritativa para 2 jogadores com servidor escolhido, entrada/saída, snapshots e latência medida |
+| v0.4 | Persistência central, autenticação e 2–5 jogadores, validação de ações hostis e reconexão |
+| v0.5 | Segunda região conectada, streaming, testes de carga e conteúdo/social inicial |
+| Expansão | Economia, comércio, grupos, guildas, PvE avançado, operação e segurança |
+
+Os números de versões são um roteiro inicial, não cronograma de entrega. Se o projeto continuar restrito exclusivamente a GitHub Pages, a etapa MMO real não é realizável com servidor autoritativo persistente. Manteremos o RPG individual até decidir uma infraestrutura compatível.
+
+## 10. Riscos e controle
+
+| Risco | Controle |
+|---|---|
+| Escopo enorme | Uma região e dois ataques; não iniciar continente ou centenas de itens |
+| Retrabalho multiplayer | Simulação desacoplada de Three.js e contratos de comandos/snapshots |
+| Limitação do host | GitHub Pages só cliente; decisão de servidor externo antes da prova MMO |
+| Arte inconsistente | Fichas, catálogo, tamanho de textura validado e paleta regional |
+| Desempenho | Perfil desde o primeiro sprint, geometria compartilhada, recursos descartados |
+| Progressão desbalanceada | Curva configurável, testes rápidos e medição de tempo por nível |
+| Trapaças futuras | Servidor será fonte da verdade; local save não é confiável no online |
+| Código gerado difícil de manter | Módulos pequenos, testes, documentação atualizada, commits e revisão antes de adicionar sistemas |
+
+## Referências técnicas
+
+- [GitHub Docs — Creating a GitHub Pages site](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site): publicação estática e ausência de execução de linguagens no servidor.
+- [Vite — Deploying a Static Site](https://vite.dev/guide/static-deploy.html#github-pages): base do projeto e fluxo com GitHub Actions.
+- [Three.js — OrthographicCamera](https://threejs.org/docs/pages/OrthographicCamera.html): projeção ortográfica.
+- [Three.js — Textures](https://threejs.org/manual/pages/textures.html): modos de filtragem e mipmaps.
+
+Documentos consultados em 20/12/2026. Decisões de arquitetura e metas de protótipo são propostas originais deste projeto.

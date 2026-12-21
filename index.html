@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#252d30" />
+    <title>Campo de testes · MMORPG</title>
+  </head>
+  <body>
+    <main id="game">
+      <div id="viewport"></div>
+
+      <header class="scene-title">
+        <h1>Campo de testes</h1>
+      </header>
+
+      <dl id="coordinates" class="coordinates panel" aria-label="Posição no terreno">
+        <div><dt>X</dt><dd id="position-x">0,0</dd></div>
+        <div><dt>Z</dt><dd id="position-z">0,0</dd></div>
+      </dl>
+
+      <p id="status" class="status panel" role="status" hidden></p>
+
+      <footer id="controls" class="controls">
+        <div class="movement panel" aria-label="Use W, A, S e D ou clique esquerdo no chão para mover">
+          <div class="keys" aria-hidden="true">
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+          </div>
+          <span aria-hidden="true">ou clique no chão</span>
+        </div>
+
+        <div class="zoom panel" role="group" aria-label="Zoom da câmera">
+          <button id="zoom-out" type="button" aria-label="Afastar câmera">−</button>
+          <span id="zoom-value" class="zoom-value" aria-label="Zoom atual">100%</span>
+          <button id="zoom-in" type="button" aria-label="Aproximar câmera">+</button>
+          <span class="wheel-hint">Roda do mouse</span>
+        </div>
+      </footer>
+
+      <noscript>Ative o JavaScript para abrir o campo de testes.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
