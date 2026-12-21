@@ -15,6 +15,8 @@ export function element<T extends HTMLElement = HTMLElement>(id: string): T {
 }
 
 export class Hud {
+  #regionName = element('region-name');
+  #exitHint = element('exit-hint');
   #positionX = element('position-x');
   #positionZ = element('position-z');
   #coordinates = element('coordinates');
@@ -30,7 +32,17 @@ export class Hud {
     this.#zoomIn.addEventListener('click', () => changeZoom(1));
   }
 
-  updatePosition(player: PlayerSnapshot): void {
+  setRegion(name: string): void {
+    this.#regionName.textContent = name;
+    document.title = name + ' · MMORPG';
+  }
+
+  updatePosition(player: PlayerSnapshot, exitName?: string): void {
+    const hint = exitName ? exitName + ' · Passagem bloqueada' : '';
+    if (this.#exitHint.textContent !== hint) {
+      this.#exitHint.textContent = hint;
+      this.#exitHint.hidden = !hint;
+    }
     this.#positionX.textContent = formatCoordinate(player.x);
     this.#positionZ.textContent = formatCoordinate(player.z);
   }
@@ -50,10 +62,10 @@ export class Hud {
     this.#navigationStatus.toggleAttribute('hidden', !blocked);
   }
 
-  showUnavailable(): void {
+  showUnavailable(message = 'Não foi possível iniciar o WebGL no navegador.'): void {
     this.#coordinates.hidden = true;
     this.#controls.hidden = true;
-    this.#status.textContent = 'Não foi possível iniciar o WebGL no navegador.';
+    this.#status.textContent = message;
     this.#status.hidden = false;
   }
 }

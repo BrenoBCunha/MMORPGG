@@ -19,6 +19,7 @@ import {
 import prototype from '../data/prototype.json' with { type: 'json' };
 import type { PlayerSnapshot } from '../simulation/game-session.ts';
 import type { PositionXZ } from '../simulation/navigation.ts';
+import type { RegionData, RegionObject } from '../world/region.ts';
 import { createAvatar } from './avatar.ts';
 
 const settings = prototype.camera;
@@ -40,7 +41,7 @@ export class WorldRenderer {
     new MeshBasicMaterial({ color: 0xffd79a }),
   );
 
-  constructor(private readonly viewport: HTMLElement, spawn: PlayerSnapshot) {
+  constructor(private readonly viewport: HTMLElement, spawn: PlayerSnapshot, region: RegionData) {
     this.#renderer = new WebGLRenderer({ antialias: true });
     this.#renderer.setClearColor(0x252d30);
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -50,7 +51,7 @@ export class WorldRenderer {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
-    const groundSize = prototype.ground.halfSize * 2;
+    const groundSize = region.halfSize * 2;
     const ground = new Mesh(
       new PlaneGeometry(groundSize, groundSize),
       new MeshStandardMaterial({ color: 0x697268, roughness: 1 }),
@@ -58,28 +59,34 @@ export class WorldRenderer {
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     const boxMaterial = new MeshStandardMaterial({ color: 0x947b62, roughness: 1 });
-    const obstacles = prototype.obstacles.map(({ width, height, depth, x, z }) => {
-      const obstacle = new Mesh(new BoxGeometry(width, height, depth), boxMaterial);
+    const exitMaterial = new MeshStandardMaterial({ color: 0xc39246, roughness: 1 });
+    const box = ({ width, height, depth, x, z }: RegionObject, material: MeshStandardMaterial) => {
+      const obstacle = new Mesh(new BoxGeometry(width, height, depth), material);
       obstacle.position.set(x, height / 2, z);
       obstacle.castShadow = true;
       obstacle.receiveShadow = true;
       return obstacle;
-    });
-    this.#clickSurfaces = [...obstacles, ground];
+    };
+    this.#clickSurfaces = [
+      ...region.objects.map(item => box(item, boxMaterial)),
+      ...region.exits.map(exit => box(exit, exitMaterial)),
+      ground,
+    ];
     this.#destinationMarker.rotation.x = -Math.PI / 2;
     this.#destinationMarker.visible = false;
 
     const sunlight = new DirectionalLight(0xffe6c4, 2);
-    sunlight.position.set(-9, 16, 11);
+    const lightScale = Math.max(1, region.halfSize / 16);
+    sunlight.position.set(-9, 16, 11).multiplyScalar(lightScale);
     sunlight.castShadow = true;
     sunlight.shadow.mapSize.set(1024, 1024);
-    const shadowExtent = prototype.ground.halfSize * 1.6;
+    const shadowExtent = region.halfSize * 1.6;
     Object.assign(sunlight.shadow.camera, {
       left: -shadowExtent,
       right: shadowExtent,
       top: shadowExtent,
       bottom: -shadowExtent,
-      far: 60,
+      far: 60 * lightScale,
     });
     sunlight.shadow.camera.updateProjectionMatrix();
     sunlight.shadow.normalBias = 0.025;

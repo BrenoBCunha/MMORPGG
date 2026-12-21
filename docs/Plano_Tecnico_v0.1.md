@@ -140,21 +140,9 @@ O explorador aceita clique esquerdo sobre o plano. A renderização converte as 
 
 Na M2.1, as caixas estáticas usam retângulos no plano XZ, ampliados pelo raio do avatar para testar o deslocamento de seu centro. A simulação verifica o segmento inteiro de cada passo e permite deslizar ao longo da face quando há uma componente livre. O clique tenta primeiro o trajeto direto. Se houver bloqueio, a simulação usa Dijkstra em um grafo de visibilidade entre as quinas livres, com folga de 0,02 unidade nas quinas. Cada ligação precisa passar pelo mesmo teste de colisão. O algoritmo foi escolhido para o campo pequeno com caixas estáticas.
 
-Schema inicial de região (exemplo reduzido, campos ilustrativos):
+O [campo de testes](../src/data/regions/campo-teste.json) é a referência executável do formato de região v1. O Vite importa uma região por vez. A origem é o centro de um quadrado de lado `2 × halfSize`. O campo `start` seleciona um dos pontos de `spawns`. As listas `objects` e `exits` descrevem caixas pelos centros X e Z, largura, profundidade e altura. As saídas ficam bloqueadas (`enabled: false`) e sinalizam sua proximidade em até duas unidades.
 
-```json
-{
-  "schemaVersion": 1,
-  "id": "vale-alvorecer",
-  "bounds": {"minX": 0, "minZ": 0, "maxX": 128, "maxZ": 128},
-  "spawn": {"x": 20, "y": 0, "z": 20},
-  "objects": [{"id": "tree-001", "assetId": "tree-oak", "x": 45, "z": 35, "yaw": 0}],
-  "creatureSpawns": [{"id": "wolf-001", "creatureId": "wolf", "x": 65, "z": 50}],
-  "exits": [{"id": "north", "targetRegion": "future-north", "enabled": false}]
-}
-```
-
-Validar IDs, limites, referências a recursos e compatibilidade de versão. Planejar carregador de uma região pelo ID; a v0.1 só tem uma região carregada. Streaming e descarte de vizinhos serão implementados quando necessário. Saídas futuras não devem causar erros.
+O carregador valida versão, IDs, dimensões, limites e espaço para o personagem em cada ponto de início. A simulação e o renderizador usam a mesma descrição. Referências a modelos, criaturas e transições entre regiões ficam para as respectivas etapas do roadmap.
 
 ### Renderização
 
@@ -237,6 +225,10 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 **Troca da biblioteca de animações (21/12/2026).** A Universal Animation Library [Standard] de Quaternius (CC0 1.0) fornece os clipes de repouso e caminhada para os dois cavaleiros. As rotações foram adaptadas às poses-base dos esqueletos e a altura dos quadris foi ajustada para apoiar os pés no chão. As malhas, as texturas e as regras de navegação são as da M2.2. O build inclui apenas os dois clipes ativos no avatar padrão.
 
 **Paladino e ciclo de corrida (21/12/2026).** O FBX do Paladino foi convertido em um GLB local com 1.459 triângulos, esqueleto original e atlas de 64 × 64. O clipe `Jog_Fwd_Loop` de Quaternius foi adaptado para os três avatares com rig humanoide. O Anão usa uma corrida articulada própria. A simulação aplica a velocidade existente e o renderizador seleciona `Idle` ou `Run` conforme o deslocamento.
+
+**Registro da M2.3 (21/12/2026).** O campo de 32 × 32 agora vem do JSON, com dois pontos de início, três obstáculos e o Caminho do Norte bloqueado. O Paladino é o personagem base do desenvolvimento quando o GLB privado está presente na inicialização do Vite. O KayKit continua disponível para a versão pública e como alternativa local. O [README](../README.md) registra as condições de uso.
+
+**Ferramenta de edição da M2.3.** O [conversor de planta PNG](Editar_Mapa.md) gera uma região v1 com blocos retangulares e valida os dados pelo mesmo carregador do jogo. Ele roda somente no servidor de desenvolvimento. Os 27 testes automatizados e o build passaram. No Chromium 158, foram verificados o Paladino local, a alternativa KayKit, a importação de uma planta editada, a rejeição de cor inválida, o bloqueio da saída e o aviso de início obstruído. O build em `/MMORPGG/` passou pelos testes de navegação, zoom, pausa e redimensionamento. O Vite sinalizou o arquivo JS principal de 602 kB minificado.
 
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 

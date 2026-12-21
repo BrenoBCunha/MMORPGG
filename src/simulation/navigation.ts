@@ -63,7 +63,7 @@ export class NavigationMap {
 
   route(start: PositionXZ, requested: PositionXZ): PositionXZ[] | null {
     const end = this.clamp(requested);
-    if (!this.#isWalkable(end)) return null;
+    if (!this.isWalkable(end)) return null;
     if (this.#clearFraction(start, end) === 1) return [end];
 
     const corners = this.#blocks.flatMap(({ minX, maxX, minZ, maxZ }) => [
@@ -71,7 +71,7 @@ export class NavigationMap {
       { x: maxX + CORNER_CLEARANCE, z: minZ - CORNER_CLEARANCE },
       { x: minX - CORNER_CLEARANCE, z: maxZ + CORNER_CLEARANCE },
       { x: maxX + CORNER_CLEARANCE, z: maxZ + CORNER_CLEARANCE },
-    ]).filter((point) => this.#isWalkable(point));
+    ]).filter((point) => this.isWalkable(point));
 
     // Há poucas caixas estáticas no protótipo. Arestas ligam pontos com passagem livre.
     const goal: RouteNode = { position: end, cost: Infinity, previous: null };
@@ -109,7 +109,7 @@ export class NavigationMap {
     return null;
   }
 
-  #isWalkable(point: PositionXZ): boolean {
+  isWalkable(point: PositionXZ): boolean {
     return Math.abs(point.x) <= this.#limit && Math.abs(point.z) <= this.#limit
       && !this.#blocks.some(({ minX, maxX, minZ, maxZ }) =>
         point.x > minX && point.x < maxX && point.z > minZ && point.z < maxZ,

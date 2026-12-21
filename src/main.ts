@@ -1,5 +1,7 @@
 import './style.css';
 import prototype from './data/prototype.json' with { type: 'json' };
+import field from './data/regions/campo-teste.json' with { type: 'json' };
+import { loadRegion, nearbyExit } from './world/region.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { CAMERA_AZIMUTH, WorldRenderer } from './rendering/world-renderer.ts';
 import { GameSession, STEP_SECONDS } from './simulation/game-session.ts';
@@ -8,7 +10,16 @@ import { element, Hud } from './ui/hud.ts';
 start();
 
 function start(): void {
-  const session = new GameSession();
+  const hud = new Hud(changeZoom);
+  let region;
+  try {
+    region = loadRegion(field, prototype.player.radius);
+  } catch (error) {
+    hud.showUnavailable(error instanceof Error ? error.message : 'Dados de região inválidos.');
+    return;
+  }
+  hud.setRegion(region.data.name);
+  const session = new GameSession(region);
   let current = session.snapshot();
   let previous = current;
   const viewport = element('viewport');
@@ -16,9 +27,8 @@ function start(): void {
   let zoom = 1;
   let world: WorldRenderer;
 
-  const hud = new Hud(changeZoom);
   try {
-    world = new WorldRenderer(viewport, current);
+    world = new WorldRenderer(viewport, current, region.data);
     world.render(current, current, 0, 0, null);
   } catch (error) {
     console.error(error);
@@ -78,7 +88,10 @@ function start(): void {
   }, { passive: false });
 
   new ResizeObserver(() => world.resize()).observe(viewport);
-  hud.updatePosition(current);
+  function updatePosition(): void {
+    hud.updatePosition(current, nearbyExit(field.exits, current)?.name);
+  }
+  updatePosition();
   hud.updateZoom(zoom);
   refreshFocus();
 
@@ -102,7 +115,7 @@ function start(): void {
     }
 
     if (current.x !== beforeFrame.x || current.z !== beforeFrame.z) {
-      hud.updatePosition(current);
+      updatePosition();
     }
     world.render(previous, current, accumulator / STEP_SECONDS, elapsed, session.destination());
     requestAnimationFrame(frame);
