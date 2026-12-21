@@ -19,7 +19,15 @@ Abra o endereço exibido no terminal. Use **WASD** para mover em relação à c�
 
 O avatar padrão é o cavaleiro do **KayKit Adventurers 2.0**, de Kay Lousberg. O GLB reúne o modelo e os clipes `Idle_A` e `Walking_A` do **KayKit Character Animations 1.1**. A textura foi redimensionada para 64 × 64, e o deslocamento horizontal do quadril foi removido dos clipes. Os pacotes usam CC0. [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) · [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)
 
-Para testar o dwarf, coloque o GLB convertido em `local-assets/dwarf-local.glb`, na raiz do projeto, e abra o jogo com `?avatar=dwarf` no servidor de desenvolvimento. `local-assets/` é uma pasta de testes locais ignorada pelo Git. O arquivo contém os clipes `Idle` e `Walk` do modelo e texturas de 64 × 64. [Ficha do dwarf](https://animium.com/2008/06/dwarf) · [Termos de uso do distribuidor](https://animium.com/usage)
+Os avatares adicionais podem ser comparados no servidor de desenvolvimento sem alterar os arquivos versionados:
+
+| Avatar | Arquivo na raiz do projeto | Parâmetro da URL |
+|---|---|---|
+| KayKit (padrão) | Já incluído no projeto | Nenhum |
+| Anão | `local-assets/dwarf-local.glb` | `?avatar=dwarf` |
+| Cavaleiro Medieval Europe Starter Pack | `local-assets/medieval-local.glb` | `?avatar=medieval` |
+
+Crie `local-assets/` se necessário e coloque os GLBs preparados nessa pasta. O cavaleiro medieval de teste tem 774 triângulos, esqueleto original do pacote enviado, atlas de 64 × 64 e clipes `Idle` e `Walk` provisórios sem deslocamento horizontal da raiz. Os arquivos de teste locais são ignorados pelo Git e excluídos do build de produção; a descrição de um pacote como gratuito não confirma os direitos de redistribuição. Se o avatar local não carregar, o KayKit continua disponível.
 
 ## Verificar
 
