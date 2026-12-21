@@ -1,6 +1,7 @@
 import prototype from '../data/prototype.json' with { type: 'json' };
+import { NavigationMap } from './navigation.ts';
+import type { PositionXZ } from './navigation.ts';
 
-export type PositionXZ = Readonly<{ x: number; z: number }>;
 export type DirectionXZ = PositionXZ;
 
 export type PlayerSnapshot = Readonly<{
@@ -13,11 +14,12 @@ export type PlayerSnapshot = Readonly<{
 export const STEP_SECONDS = 1 / prototype.simulationHz;
 
 const { radius, speed, spawn } = prototype.player;
-const playableLimit = prototype.ground.halfSize - radius;
 const distancePerTick = speed * STEP_SECONDS;
+const testField = new NavigationMap(prototype.ground.halfSize, radius, prototype.obstacles);
 
 export class GameSession {
-  #destination: PositionXZ | null = null;
+  readonly #navigation: NavigationMap;
+  #route: PositionXZ[] = [];
   #player: PlayerSnapshot = {
     x: spawn.x,
     z: spawn.z,
@@ -25,23 +27,26 @@ export class GameSession {
     moving: false,
   };
 
+  constructor(navigation = testField) {
+    this.#navigation = navigation;
+  }
+
   snapshot(): PlayerSnapshot {
     return this.#player;
   }
 
   destination(): PositionXZ | null {
-    return this.#destination;
+    return this.#route.at(-1) ?? null;
   }
 
-  moveTo(position: PositionXZ): void {
-    this.#destination = {
-      x: keepOnGround(position.x),
-      z: keepOnGround(position.z),
-    };
+  moveTo(position: PositionXZ): boolean {
+    const route = this.#navigation.route(this.#player, position);
+    this.#route = route ?? [];
+    return route !== null;
   }
 
   cancelDestination(): void {
-    this.#destination = null;
+    this.#route.length = 0;
   }
 
   step(direction: DirectionXZ): PlayerSnapshot {
@@ -50,19 +55,21 @@ export class GameSession {
     }
 
     const previous = this.#player;
-    const destination = this.#destination;
+    const waypoint = this.#route[0];
     // Expressa o deslocamento restante em frações da distância de um passo.
-    const desiredDirection = destination
+    const desiredDirection = waypoint
       ? {
-          x: (destination.x - previous.x) / distancePerTick,
-          z: (destination.z - previous.z) / distancePerTick,
+          x: (waypoint.x - previous.x) / distancePerTick,
+          z: (waypoint.z - previous.z) / distancePerTick,
         }
       : direction;
     const length = Math.hypot(desiredDirection.x, desiredDirection.z);
     const distance = distancePerTick / Math.max(1, length);
-    const arrived = destination !== null && length <= 1;
-    const x = arrived ? destination.x : keepOnGround(previous.x + desiredDirection.x * distance);
-    const z = arrived ? destination.z : keepOnGround(previous.z + desiredDirection.z * distance);
+    const target = waypoint && length <= 1 ? waypoint : {
+      x: previous.x + desiredDirection.x * distance,
+      z: previous.z + desiredDirection.z * distance,
+    };
+    const { x, z } = this.#navigation.move(previous, target);
 
     this.#player = {
       x,
@@ -70,13 +77,7 @@ export class GameSession {
       heading: length > 0 ? Math.atan2(desiredDirection.x, desiredDirection.z) : previous.heading,
       moving: x !== previous.x || z !== previous.z,
     };
-    if (arrived) {
-      this.cancelDestination();
-    }
+    if (waypoint && x === waypoint.x && z === waypoint.z) this.#route.shift();
     return this.#player;
   }
-}
-
-function keepOnGround(coordinate: number): number {
-  return Math.max(-playableLimit, Math.min(playableLimit, coordinate));
 }

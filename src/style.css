@@ -38,7 +38,8 @@ canvas {
 .scene-title,
 .coordinates,
 .controls,
-.status {
+.status,
+.navigation-status {
   position: absolute;
 }
 
@@ -100,6 +101,14 @@ h1 {
   padding: 0.9rem 1.25rem;
   transform: translate(-50%, -50%);
   text-align: center;
+}
+
+.navigation-status {
+  bottom: calc(var(--space) + 3.75rem);
+  left: 50%;
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  transform: translateX(-50%);
 }
 
 .controls {
@@ -207,5 +216,9 @@ noscript {
 
   .wheel-hint {
     display: none;
+  }
+
+  .navigation-status {
+    bottom: calc(var(--space) + 6.75rem);
   }
 }

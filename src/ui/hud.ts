@@ -20,6 +20,7 @@ export class Hud {
   #coordinates = element('coordinates');
   #controls = element('controls');
   #status = element('status');
+  #navigationStatus = element('navigation-status');
   #zoomOut = element<HTMLButtonElement>('zoom-out');
   #zoomIn = element<HTMLButtonElement>('zoom-in');
   #zoomValue = element('zoom-value');
@@ -43,6 +44,10 @@ export class Hud {
   setPaused(paused: boolean): void {
     this.#status.textContent = paused ? 'Em pausa. Volte à janela para continuar.' : '';
     this.#status.hidden = !paused;
+  }
+
+  setBlocked(blocked: boolean): void {
+    this.#navigationStatus.toggleAttribute('hidden', !blocked);
   }
 
   showUnavailable(): void {
