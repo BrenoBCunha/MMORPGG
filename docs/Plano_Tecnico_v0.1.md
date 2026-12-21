@@ -224,11 +224,13 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 ### M2 — Região piloto
 
 1. **M2.1.** Obstáculos simples, colisão com teclas e rota por clique. Implementada com caixas no campo de testes.
-2. **M2.2.** Validar escala do personagem, enquadramento e um modelo humanoide GLB/glTF simples com animações de repouso e caminhada, quando disponível.
+2. **M2.2.** Avatar humanoide GLB com escala ajustada, animações de repouso e caminhada ligadas ao deslocamento da simulação e transição suave entre os clipes.
 3. **M2.3.** Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
 4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
 
 **Registro da M2.1 (21/12/2026).** Os 19 testes unitários e o build passaram. No Chromium 158 headless com SwiftShader, o build estático em `/MMORPGG/` passou nos testes de colisão e deslizamento com WASD, desvio e chegada por clique, destino bloqueado, cancelamento pelo teclado e por perda de foco simulada, zoom e redimensionamento. O Vite manteve o aviso de tamanho do bundle JS, de aproximadamente 545 kB minificado e 137 kB com gzip.
+
+**Registro da M2.2 (21/12/2026).** O cavaleiro KayKit CC0 é o avatar provisório do build público. O dwarf enviado usa a trilha de teste local documentada no README. Os dois modelos foram preparados com texturas de 64 × 64 e clipes de repouso e caminhada sem deslocamento horizontal da raiz. O teste de animação preserva as medidas do colisor, a velocidade e a câmera da M2.1.
 
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 

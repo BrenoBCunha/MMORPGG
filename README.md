@@ -1,6 +1,6 @@
 # MMORPGG
 
-Protótipo single-player de um RPG 3D isométrico para navegador. O campo de testes mede 32 × 32 unidades, tem três obstáculos sem texturas e usa um humanoide low poly provisório feito de primitivas do Three.js.
+Protótipo single-player de um RPG 3D isométrico para navegador. O campo de testes mede 32 × 32 unidades, tem três obstáculos sem texturas e usa um avatar provisório com animações de repouso e caminhada.
 
 ## Rodar localmente
 
@@ -15,6 +15,12 @@ No PowerShell do Windows, use `npm.cmd ci` e `npm.cmd run dev` se a execução d
 
 Abra o endereço exibido no terminal. Use **WASD** para mover em relação à câmera ou **clique esquerdo no chão** para caminhar até um destino. Um aro temporário marca o ponto escolhido. O personagem contorna os obstáculos quando há passagem. Se o destino estiver bloqueado ou isolado, o jogo mostra **Destino inacessível**. Outro clique muda o destino, e o movimento pelo teclado cancela a caminhada automática. A **roda do mouse** e os botões **− / +** ajustam o zoom. As coordenadas X e Z indicam o deslocamento. A perda de foco pausa a simulação e cancela a caminhada automática.
 
+### Avatar da M2.2
+
+O avatar padrão é o cavaleiro do **KayKit Adventurers 2.0**, de Kay Lousberg. O GLB reúne o modelo e os clipes `Idle_A` e `Walking_A` do **KayKit Character Animations 1.1**. A textura foi redimensionada para 64 × 64, e o deslocamento horizontal do quadril foi removido dos clipes. Os pacotes usam CC0. [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) · [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)
+
+Para testar o dwarf, coloque o GLB convertido em `local-assets/dwarf-local.glb`, na raiz do projeto, e abra o jogo com `?avatar=dwarf` no servidor de desenvolvimento. `local-assets/` é uma pasta de testes locais ignorada pelo Git. O arquivo contém os clipes `Idle` e `Walk` do modelo e texturas de 64 × 64. [Ficha do dwarf](https://animium.com/2008/06/dwarf) · [Termos de uso do distribuidor](https://animium.com/usage)
+
 ## Verificar
 
 ```bash
@@ -26,6 +32,8 @@ npm run preview
 Os testes unitários cobrem o ponto de início, a velocidade de 4 unidades/s, a diagonal normalizada, o mapeamento WASD, os limites do terreno, as colisões, o deslizamento lateral, as rotas acessíveis e a rejeição de destinos bloqueados ou isolados. O build verifica os tipos e gera o site em `dist/`. O preview serve o build localmente.
 
 Para conferir a M2.1, ande contra a parede. Continue em diagonal para deslizar ao longo dela. A partir do ponto inicial, clique no chão atrás da parede e observe o desvio. Clique diretamente sobre uma caixa para verificar o aviso de destino inacessível. Experimente interromper a rota com WASD e repetir o clique após alterar o zoom.
+
+Para conferir a M2.2, caminhe com WASD, solte as teclas e clique no chão. O avatar alterna entre repouso e caminhada conforme o personagem se desloca. Ao parar contra um obstáculo, o avatar volta ao repouso.
 
 ## Estrutura
 

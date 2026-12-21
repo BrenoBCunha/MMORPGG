@@ -39,8 +39,6 @@ export class WorldRenderer {
     new RingGeometry(0.28, 0.37, 32),
     new MeshBasicMaterial({ color: 0xffd79a }),
   );
-  #gaitPhase = 0;
-  #stride = 0;
 
   constructor(private readonly viewport: HTMLElement, spawn: PlayerSnapshot) {
     this.#renderer = new WebGLRenderer({ antialias: true });
@@ -154,12 +152,7 @@ export class WorldRenderer {
     const shortestTurn = Math.atan2(Math.sin(turn), Math.cos(turn));
     avatar.rotation.y += shortestTurn * (1 - Math.exp(-18 * elapsed));
 
-    if (current.moving) {
-      this.#gaitPhase += elapsed * 11;
-    }
-    const stride = current.moving ? Math.sin(this.#gaitPhase) * 0.43 : 0;
-    this.#stride = MathUtils.damp(this.#stride, stride, 20, elapsed);
-    this.#avatar.setStride(this.#stride);
+    this.#avatar.update(current.moving, elapsed);
 
     this.#destinationMarker.visible = destination !== null;
     if (destination) {
