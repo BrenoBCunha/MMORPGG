@@ -234,6 +234,8 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 
 **Teste comparativo M2.2 (21/12/2026).** Acrescentada a opção local `?avatar=medieval` para o cavaleiro do Medieval Europe Starter Pack enviado (774 triângulos, esqueleto original, atlas 64 × 64 e clipes provisórios). O recurso permanece fora do Git e do build de produção enquanto a licença de redistribuição não for confirmada. A opção do Anão e o KayKit padrão permanecem disponíveis.
 
+**Troca da biblioteca de animações (21/12/2026).** A Universal Animation Library [Standard] de Quaternius (CC0 1.0) fornece os clipes de repouso e caminhada para os dois cavaleiros. As rotações foram adaptadas às poses-base dos esqueletos e a altura dos quadris foi ajustada para apoiar os pés no chão. As malhas, as texturas e as regras de navegação são as da M2.2. O build inclui apenas os dois clipes ativos no avatar padrão.
+
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 
 ## 7. Publicação no GitHub Pages
