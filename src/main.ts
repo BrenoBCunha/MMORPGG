@@ -1,0 +1,94 @@
+import './style.css';
+import prototype from './data/prototype.json' with { type: 'json' };
+import { Keyboard } from './input/keyboard.ts';
+import { CAMERA_AZIMUTH, WorldRenderer } from './rendering/world-renderer.ts';
+import { GameSession, STEP_SECONDS } from './simulation/game-session.ts';
+import { element, Hud } from './ui/hud.ts';
+
+start();
+
+function start(): void {
+  const session = new GameSession();
+  let current = session.snapshot();
+  let previous = current;
+  const viewport = element('viewport');
+  const { minZoom, maxZoom, zoomStep } = prototype.camera;
+  let zoom = 1;
+  let world: WorldRenderer;
+
+  const hud = new Hud(changeZoom);
+  try {
+    world = new WorldRenderer(viewport, current);
+  } catch (error) {
+    console.error(error);
+    hud.showUnavailable();
+    return;
+  }
+
+  function changeZoom(direction: number): void {
+    const nextZoom = Number((zoom + direction * zoomStep).toFixed(2));
+    zoom = Math.max(minZoom, Math.min(maxZoom, nextZoom));
+    world.setZoom(zoom);
+    hud.updateZoom(zoom);
+  }
+
+  const keyboard = new Keyboard(CAMERA_AZIMUTH);
+  let previousTime: number | undefined;
+  let accumulator = 0;
+  let active = false;
+
+  function setActive(value: boolean): void {
+    active = value;
+    previousTime = undefined;
+    accumulator = 0;
+    previous = current;
+    keyboard.reset();
+    hud.setPaused(!active);
+  }
+
+  function refreshFocus(): void {
+    setActive(!document.hidden && document.hasFocus());
+  }
+
+  window.addEventListener('blur', () => setActive(false));
+  window.addEventListener('focus', refreshFocus);
+  document.addEventListener('visibilitychange', refreshFocus);
+
+  world.canvas.addEventListener('wheel', (event) => {
+    if (event.ctrlKey || event.deltaY === 0) {
+      return;
+    }
+
+    event.preventDefault();
+    changeZoom(-Math.sign(event.deltaY));
+  }, { passive: false });
+
+  new ResizeObserver(() => world.resize()).observe(viewport);
+  hud.updatePosition(current);
+  hud.updateZoom(zoom);
+  refreshFocus();
+
+  function frame(time: number): void {
+    // Limita a recuperação a 250 ms após uma interrupção de renderização.
+    const elapsed = active && previousTime !== undefined
+      ? Math.min((time - previousTime) / 1000, 0.25)
+      : 0;
+    previousTime = time;
+    accumulator += elapsed;
+
+    const beforeFrame = current;
+    while (accumulator >= STEP_SECONDS) {
+      previous = current;
+      current = session.step(keyboard.direction());
+      accumulator -= STEP_SECONDS;
+    }
+
+    if (current.x !== beforeFrame.x || current.z !== beforeFrame.z) {
+      hud.updatePosition(current);
+    }
+    world.render(previous, current, accumulator / STEP_SECONDS, elapsed);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}

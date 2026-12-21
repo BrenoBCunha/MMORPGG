@@ -1,0 +1,23 @@
+{
+  "simulationHz": 20,
+  "ground": {
+    "halfSize": 16
+  },
+  "player": {
+    "speed": 4,
+    "radius": 0.38,
+    "spawn": {
+      "x": 0,
+      "z": 0,
+      "headingDegrees": 20
+    }
+  },
+  "camera": {
+    "azimuthDegrees": 45,
+    "elevationDegrees": 35.2643897,
+    "viewHeight": 14,
+    "minZoom": 0.7,
+    "maxZoom": 1.8,
+    "zoomStep": 0.1
+  }
+}

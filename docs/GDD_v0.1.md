@@ -225,7 +225,7 @@ Na v0.1, é aceitável usar malhas provisórias de boa leitura. Modelagem detalh
 
 **Entrega v0.1 = recorte vertical single-player, hospedável no GitHub Pages.**
 
-- [ ] Um avatar controlável e câmera isométrica funcional.
+- [x] Um avatar controlável e câmera isométrica funcional.
 - [ ] Terreno navegável com refúgio, bosque, ruína, trilhas e saída futura.
 - [ ] Colisões, modelos originais simples e texturas no máximo 64×64.
 - [ ] Seleção Tab/clique, ataque básico, golpe especial, inimigos e feedback.

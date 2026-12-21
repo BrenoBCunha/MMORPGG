@@ -192,17 +192,24 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 
 ### Primeiro sprint (M0–M1)
 
-- [ ] Criar repositório ou escolher repositório existente com autorização.
-- [ ] Inserir estes dois documentos em `docs/` e registrar decisões.
-- [ ] Inicializar estrutura do frontend e dependências fixadas.
-- [ ] Fazer uma cena com terreno, luz, avatar placeholder e câmera.
-- [ ] Separar `GameSession` de `WorldRenderer` antes de crescer o código.
-- [ ] Ligar WASD, normalizar movimento diagonal, zoom e câmera seguindo o personagem.
-- [ ] Garantir limites do terreno, redimensionamento da janela e foco do teclado.
-- [ ] Executar testes de posição e produção; registrar evidências.
+- [x] Criar repositório ou escolher repositório existente com autorização.
+- [x] Inserir estes dois documentos em `docs/` e registrar decisões.
+- [x] Inicializar estrutura do frontend e dependências fixadas.
+- [x] Fazer uma cena com terreno, luz, avatar placeholder e câmera.
+- [x] Separar `GameSession` de `WorldRenderer` antes de crescer o código.
+- [x] Ligar WASD, normalizar movimento diagonal, zoom e câmera seguindo o personagem.
+- [x] Garantir limites do terreno, redimensionamento da janela e foco do teclado.
+- [x] Executar testes de posição e produção; registrar evidências.
 - [ ] Publicar um preview estático de desenvolvimento apenas se o autor solicitar.
 
 **Fim do sprint:** um personagem explorando um ambiente 3D isométrico, sem inventário, combate ou multiplayer. Esse é o primeiro incremento, não a v0.1 completa.
+
+
+**Registro de M0–M1 (21/12/2026).** O campo provisório mede 32 × 32 unidades e usa um plano sem textura e um avatar geométrico original. A aplicação usa Three.js e Vite com dependências fixadas. O loop local segue os 20 Hz do plano, com interpolação de posição e acompanhamento suave da câmera. Os testes usam o executor nativo do Node.js. As URLs do build são relativas para permitir execução em um subdiretório.
+
+- `npm ci`, sete testes unitários e o build com verificação de tipos executados com êxito.
+- Build verificado no Chromium 158 headless com WebGL por SwiftShader, servido localmente em `/MMORPGG/`. A verificação cobriu a cena, WASD, o limite do terreno, o acompanhamento da câmera, zoom por roda e botões, redimensionamento e a mensagem exibida quando WebGL está indisponível. O teste de pausa simulou eventos de foco e visibilidade.
+- O Vite emitiu aviso para o bundle JS de 539 kB minificado (135 kB com gzip). A medição de FPS em hardware representativo fica para a região piloto.
 
 ## 7. Publicação no GitHub Pages
 
