@@ -19,6 +19,7 @@ function start(): void {
   const hud = new Hud(changeZoom);
   try {
     world = new WorldRenderer(viewport, current);
+    world.render(current, current, 0, 0, null);
   } catch (error) {
     console.error(error);
     hud.showUnavailable();
@@ -43,6 +44,7 @@ function start(): void {
     accumulator = 0;
     previous = current;
     keyboard.reset();
+    session.cancelDestination();
     hud.setPaused(!active);
   }
 
@@ -53,6 +55,17 @@ function start(): void {
   window.addEventListener('blur', () => setActive(false));
   window.addEventListener('focus', refreshFocus);
   document.addEventListener('visibilitychange', refreshFocus);
+
+  world.canvas.addEventListener('click', (event) => {
+    if (!active || event.button !== 0) {
+      return;
+    }
+
+    const destination = world.groundAt(event.clientX, event.clientY);
+    if (destination) {
+      session.moveTo(destination);
+    }
+  });
 
   world.canvas.addEventListener('wheel', (event) => {
     if (event.ctrlKey || event.deltaY === 0) {
@@ -86,7 +99,7 @@ function start(): void {
     if (current.x !== beforeFrame.x || current.z !== beforeFrame.z) {
       hud.updatePosition(current);
     }
-    world.render(previous, current, accumulator / STEP_SECONDS, elapsed);
+    world.render(previous, current, accumulator / STEP_SECONDS, elapsed, session.destination());
     requestAnimationFrame(frame);
   }
 

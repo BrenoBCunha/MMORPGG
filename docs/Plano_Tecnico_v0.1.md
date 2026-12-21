@@ -116,6 +116,7 @@ type EntityId = string;
 type Vec3 = { x: number; y: number; z: number };
 type Command =
   | { type: 'move'; direction: { x: number; z: number } }
+  | { type: 'moveTo'; destination: { x: number; z: number } }
   | { type: 'select'; targetId: EntityId | null }
   | { type: 'toggleAutoAttack' }
   | { type: 'useSkill'; skillId: string };
@@ -134,6 +135,8 @@ Entidades usarão composição simples: ID/tipo, posição, rotação, vida, atr
 ### Mundo, movimento e colisão
 
 Usar Y para altura; chão no plano XZ; unidade de referência 1 m. Normalizar movimento diagonal. Projetar controles na orientação da câmera. Começar com terreno predominantemente plano, inclinações simples, colisores AABB/círculos e obstáculos estáticos; impedir atravessar limites e paredes, usando subdivisão de deslocamento quando necessário. AI inicial usa perseguição local e retorno; não implementar navmesh até obstáculos complexos exigirem.
+
+O explorador aceita clique esquerdo sobre o plano. A renderização converte as coordenadas do cursor em uma posição XZ por raycasting, e a simulação limita o destino à área navegável, caminha à velocidade configurada e encerra a ação exatamente no destino. WASD assume o controle e a perda de foco cancela a ação. O cálculo de rotas ao redor de obstáculos será avaliado na M2, quando houver geometria de colisão.
 
 Schema inicial de região (exemplo reduzido, campos ilustrativos):
 
@@ -183,7 +186,7 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | Marco | Dependências | Entregável verificável |
 |---|---|---|
 | M0 — Fundação | GDD aprovado | Skeleton TypeScript/Vite, lint/typecheck conforme configuração, testes e build; documentação no Git |
-| M1 — Explorador 3D | M0 | Terreno plano, personagem placeholder, câmera isométrica e WASD/zoom; navegação sem queda |
+| M1 — Explorador 3D | M0 | Terreno plano, personagem placeholder, câmera isométrica, WASD, movimento por clique e zoom; navegação sem queda |
 | M2 — Região piloto | M1 | Dados JSON, colisões, vila, bosque e ruína; passagem bloqueada; primeiros modelos e texturas ≤64 |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
@@ -198,6 +201,7 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 - [x] Fazer uma cena com terreno, luz, avatar placeholder e câmera.
 - [x] Separar `GameSession` de `WorldRenderer` antes de crescer o código.
 - [x] Ligar WASD, normalizar movimento diagonal, zoom e câmera seguindo o personagem.
+- [x] Adicionar caminhada por clique com indicador de destino e prioridade de controle pelo teclado.
 - [x] Garantir limites do terreno, redimensionamento da janela e foco do teclado.
 - [x] Executar testes de posição e produção; registrar evidências.
 - [ ] Publicar um preview estático de desenvolvimento apenas se o autor solicitar.
@@ -210,6 +214,19 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 - `npm ci`, sete testes unitários e o build com verificação de tipos executados com êxito.
 - Build verificado no Chromium 158 headless com WebGL por SwiftShader, servido localmente em `/MMORPGG/`. A verificação cobriu a cena, WASD, o limite do terreno, o acompanhamento da câmera, zoom por roda e botões, redimensionamento e a mensagem exibida quando WebGL está indisponível. O teste de pausa simulou eventos de foco e visibilidade.
 - O Vite emitiu aviso para o bundle JS de 539 kB minificado (135 kB com gzip). A medição de FPS em hardware representativo fica para a região piloto.
+
+O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por clique em 21/12/2026.
+
+- Após a inclusão do clique, os 13 testes unitários e o build passaram. O teste no Chromium 158 headless com SwiftShader verificou o destino no mundo, o aro visível, a chegada, o redirecionamento, o cancelamento por WASD e por perda de foco simulada, a projeção com zoom e redimensionamento, os controles de interface e os limites do terreno. A verificação anterior de WASD, câmera, zoom, foco e fallback WebGL também passou. O bundle JS passou a 542 kB minificado (136 kB com gzip), mantendo o aviso de tamanho do Vite.
+
+### Próximo sprint — M2 (região piloto)
+
+1. Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
+2. Introduzir obstáculos simples com colisores na simulação. Validar WASD e movimento por clique, incluindo chegada a destinos bloqueados e desvios quando houver caminho disponível. Avaliar a técnica de busca de rotas com base nesses testes.
+3. Validar escala do personagem, enquadramento e um modelo humanoide GLB/glTF simples com animações de repouso e caminhada, quando disponível.
+4. Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
+
+Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 
 ## 7. Publicação no GitHub Pages
 
@@ -242,6 +259,7 @@ Nenhum repositório, serviço externo, conta de jogador ou publicação é criad
 | T14 | Abrir jogo no subcaminho do GitHub Pages | JSON, GLB, PNG e JS carregam sem 404 |
 | T15 | Explorar e combater por cinco minutos | Sem crescimento contínuo de entidades indevidas, sem erros bloqueantes |
 | T16 | Jogador visita ruína e ganha um nível | Ciclo de exploração e progressão comprovado |
+| T17 | Clicar no chão, escolher outro destino e usar WASD; repetir com zoom e janela alterados | Chegada precisa, redirecionamento, cancelamento e projeção correta; cliques fora do chão ignorados |
 
 Automatizar T07–T09, T13 e contratos de movimento/dados; demais podem ter verificações manuais e/ou testes de navegador. Medir performance sem confundir FPS instantâneo com experiência real.
 

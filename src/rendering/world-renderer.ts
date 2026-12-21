@@ -3,16 +3,20 @@ import {
   HemisphereLight,
   MathUtils,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   OrthographicCamera,
   PCFShadowMap,
   PlaneGeometry,
+  Raycaster,
+  RingGeometry,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import prototype from '../data/prototype.json' with { type: 'json' };
-import type { PlayerSnapshot } from '../simulation/game-session.ts';
+import type { PlayerSnapshot, PositionXZ } from '../simulation/game-session.ts';
 import { createAvatar } from './avatar.ts';
 
 const settings = prototype.camera;
@@ -26,6 +30,13 @@ export class WorldRenderer {
   #cameraOffset = new Vector3();
   #lookAt = new Vector3();
   #avatar = createAvatar();
+  #ground: Mesh;
+  #raycaster = new Raycaster();
+  #pointer = new Vector2();
+  #destinationMarker = new Mesh(
+    new RingGeometry(0.28, 0.37, 32),
+    new MeshBasicMaterial({ color: 0xffd79a }),
+  );
   #gaitPhase = 0;
   #stride = 0;
 
@@ -40,12 +51,14 @@ export class WorldRenderer {
     this.canvas.setAttribute('aria-label', 'Campo plano com um avatar em perspectiva isométrica');
 
     const groundSize = prototype.ground.halfSize * 2;
-    const ground = new Mesh(
+    this.#ground = new Mesh(
       new PlaneGeometry(groundSize, groundSize),
       new MeshStandardMaterial({ color: 0x697268, roughness: 1 }),
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
+    this.#ground.rotation.x = -Math.PI / 2;
+    this.#ground.receiveShadow = true;
+    this.#destinationMarker.rotation.x = -Math.PI / 2;
+    this.#destinationMarker.visible = false;
 
     const sunlight = new DirectionalLight(0xffe6c4, 2);
     sunlight.position.set(-9, 16, 11);
@@ -62,7 +75,10 @@ export class WorldRenderer {
     sunlight.shadow.camera.updateProjectionMatrix();
     sunlight.shadow.normalBias = 0.025;
 
-    this.#scene.add(ground, sunlight, new HemisphereLight(0xe4eefc, 0x6b7168, 1.45), this.#avatar.model);
+    this.#scene.add(
+      this.#ground, sunlight, new HemisphereLight(0xe4eefc, 0x6b7168, 1.45),
+      this.#avatar.model, this.#destinationMarker,
+    );
 
     const elevation = MathUtils.degToRad(settings.elevationDegrees);
     const distance = 30;
@@ -98,7 +114,25 @@ export class WorldRenderer {
     this.#camera.updateProjectionMatrix();
   }
 
-  render(previous: PlayerSnapshot, current: PlayerSnapshot, alpha: number, elapsed: number): void {
+  groundAt(clientX: number, clientY: number): PositionXZ | null {
+    const bounds = this.canvas.getBoundingClientRect();
+    this.#pointer.set(
+      ((clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((clientY - bounds.top) / bounds.height) * 2 + 1,
+    );
+    this.#camera.updateMatrixWorld();
+    this.#raycaster.setFromCamera(this.#pointer, this.#camera);
+    const hit = this.#raycaster.intersectObject(this.#ground, false)[0];
+    return hit ? { x: hit.point.x, z: hit.point.z } : null;
+  }
+
+  render(
+    previous: PlayerSnapshot,
+    current: PlayerSnapshot,
+    alpha: number,
+    elapsed: number,
+    destination: PositionXZ | null,
+  ): void {
     const x = MathUtils.lerp(previous.x, current.x, alpha);
     const z = MathUtils.lerp(previous.z, current.z, alpha);
     const avatar = this.#avatar.model;
@@ -115,6 +149,11 @@ export class WorldRenderer {
     const stride = current.moving ? Math.sin(this.#gaitPhase) * 0.43 : 0;
     this.#stride = MathUtils.damp(this.#stride, stride, 20, elapsed);
     this.#avatar.setStride(this.#stride);
+
+    this.#destinationMarker.visible = destination !== null;
+    if (destination) {
+      this.#destinationMarker.position.set(destination.x, 0.015, destination.z);
+    }
 
     this.#lookAt.x = MathUtils.damp(this.#lookAt.x, x, 9, elapsed);
     this.#lookAt.z = MathUtils.damp(this.#lookAt.z, z, 9, elapsed);

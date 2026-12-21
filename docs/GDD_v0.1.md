@@ -145,6 +145,7 @@ O jogador seleciona uma criatura hostil e utiliza ações dirigidas a ela. Não 
 | Entrada | Ação |
 |---|---|
 | WASD | Movimento relativo à câmera, inclusive diagonal normalizada |
+| Clique esquerdo no chão | Caminhar até o destino indicado por um aro temporário |
 | Tab | Alternar inimigos vivos elegíveis em alcance de seleção |
 | Clique esquerdo no inimigo | Selecionar alvo diretamente |
 | 1 | Iniciar/parar ataque básico automático |
@@ -152,7 +153,7 @@ O jogador seleciona uma criatura hostil e utiliza ações dirigidas a ela. Não 
 | Esc | Limpar alvo / abrir menu quando não houver alvo |
 | Roda do mouse | Aproximar/afastar a câmera dentro dos limites |
 
-Movimento por clique, habilidades adicionais e remapeamento poderão ser avaliados depois.
+O movimento por clique foi aprovado para implementação no explorador 3D em 21/12/2026. Um novo clique substitui o destino. O movimento por WASD assume o controle, e perder o foco cancela a caminhada automática. A seleção de inimigos terá prioridade sobre o movimento por clique quando o combate for implementado. Habilidades adicionais e remapeamento poderão ser avaliados depois.
 
 ### Fluxo de combate
 
@@ -243,6 +244,6 @@ Esse teste comprova a fundação do RPG, não a viabilidade de um MMO. O multipl
 
 ## 10. Decisões abertas
 
-Nome definitivo, lore e povos, estilo de movimentação por clique, classes, morte no online, regras de PvP, curva final de XP, economia, distribuição do conteúdo e hospedagem de servidor. Não bloquear o primeiro protótipo por essas definições.
+Nome definitivo, lore e povos, classes, morte no online, regras de PvP, curva final de XP, economia, distribuição do conteúdo e hospedagem de servidor. Não bloquear o primeiro protótipo por essas definições.
 
 Documento complementar: `Plano_Tecnico_v0.1.md`.

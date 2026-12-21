@@ -11,7 +11,9 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido no terminal. Use **WASD** para mover em relação à câmera. Use a **roda do mouse** sobre a cena ou os botões **− / +** para alterar o zoom. As coordenadas X e Z indicam o deslocamento mesmo no centro do terreno uniforme. A simulação pausa quando a janela perde o foco e retoma quando você volta.
+No PowerShell do Windows, use `npm.cmd ci` e `npm.cmd run dev` se a execução de scripts estiver bloqueada.
+
+Abra o endereço exibido no terminal. Use **WASD** para mover em relação à câmera ou **clique esquerdo no chão** para caminhar até um destino. Um aro temporário marca o ponto escolhido. Outro clique muda o destino e o movimento pelo teclado cancela a caminhada automática. Use a **roda do mouse** sobre a cena ou os botões **− / +** para alterar o zoom. As coordenadas X e Z indicam o deslocamento mesmo no centro do terreno uniforme. A perda de foco pausa a simulação e cancela a caminhada automática.
 
 ## Verificar
 
@@ -21,9 +23,9 @@ npm run build
 npm run preview
 ```
 
-Os testes unitários cobrem o ponto de início, a velocidade de 4 unidades/s, a diagonal normalizada, o mapeamento WASD relativo à câmera e o comportamento nas bordas. O build verifica os tipos e gera o site em `dist/`. O preview serve o build localmente.
+Os testes unitários cobrem o ponto de início, a velocidade de 4 unidades/s, a diagonal normalizada, o mapeamento WASD relativo à câmera, os limites do terreno, a chegada exata ao destino, o redirecionamento e o cancelamento da caminhada automática. O build verifica os tipos e gera o site em `dist/`. O preview serve o build localmente.
 
-Para conferir a jogabilidade, caminhe nas quatro direções e em diagonal, alcance uma borda, altere o zoom e o tamanho da janela e troque de aba enquanto mantém uma tecla de movimento pressionada. Ao voltar, o avatar deve ficar parado até uma nova entrada.
+Para conferir a jogabilidade, caminhe nas quatro direções e em diagonal, clique em diferentes pontos do chão, mude o destino durante o trajeto e use WASD para interrompê-lo. Confira a chegada às bordas e repita os cliques com diferentes níveis de zoom e tamanhos de janela. Troque de aba durante o movimento por teclado ou mouse. Ao voltar, o avatar deve ficar parado até uma nova entrada.
 
 ## Estrutura
 

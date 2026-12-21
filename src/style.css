@@ -45,7 +45,6 @@ canvas {
 .scene-title {
   top: var(--space);
   left: var(--space);
-  pointer-events: none;
 }
 
 h1 {
@@ -65,7 +64,6 @@ h1 {
   right: var(--space);
   display: flex;
   margin: 0;
-  pointer-events: none;
 }
 
 .coordinates div {
@@ -128,6 +126,10 @@ h1 {
 .movement > span,
 .wheel-hint {
   padding-inline-end: 0.3rem;
+}
+
+.movement {
+  pointer-events: auto;
 }
 
 .keys {

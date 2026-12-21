@@ -96,3 +96,85 @@ test('W e D correspondem a cima e direita na câmera isométrica', () => {
   closeTo(left.x, -right.x);
   closeTo(left.z, -right.z);
 });
+
+const noDirection = { x: 0, z: 0 };
+
+test('segue um destino por clique com velocidade normal e para exatamente nele', () => {
+  const session = new GameSession();
+  const destination = { x: spawn.x + 1.3, z: spawn.z + 2.4 };
+  session.moveTo(destination);
+  const first = session.step(noDirection);
+  closeTo(Math.hypot(first.x - spawn.x, first.z - spawn.z), speed * STEP_SECONDS);
+  closeTo(first.heading, Math.atan2(1.3, 2.4));
+
+  for (let tick = 0; tick < prototype.simulationHz; tick++) {
+    session.step(noDirection);
+  }
+
+  const stopped = session.snapshot();
+  assert.equal(stopped.x, destination.x);
+  assert.equal(stopped.z, destination.z);
+  assert.equal(stopped.moving, false);
+  assert.equal(session.destination(), null);
+});
+
+test('chega a um destino mais próximo que a distância de um passo sem ultrapassá-lo', () => {
+  const session = new GameSession();
+  const destination = { x: spawn.x + 0.01, z: spawn.z - 0.01 };
+  session.moveTo(destination);
+
+  const player = session.step(noDirection);
+  assert.equal(player.x, destination.x);
+  assert.equal(player.z, destination.z);
+  assert.equal(session.destination(), null);
+});
+
+test('um segundo clique substitui o destino enquanto o jogador caminha', () => {
+  const session = new GameSession();
+  session.moveTo({ x: spawn.x + 4, z: spawn.z });
+  const first = session.step(noDirection);
+
+  session.moveTo({ x: spawn.x - 4, z: spawn.z });
+  const redirected = session.step(noDirection);
+  assert.ok(redirected.x < first.x);
+  closeTo(redirected.heading, -Math.PI / 2);
+});
+
+test('o teclado assume o controle e o destino anterior não é retomado', () => {
+  const session = new GameSession();
+  session.moveTo({ x: spawn.x + 4, z: spawn.z });
+  session.step(noDirection);
+  const manual = session.step({ x: 0, z: 1 });
+  assert.equal(session.destination(), null);
+
+  const idle = session.step(noDirection);
+  assert.equal(idle.x, manual.x);
+  assert.equal(idle.z, manual.z);
+  assert.equal(idle.moving, false);
+});
+
+test('limita o destino à área navegável, respeitando o raio do personagem', () => {
+  const session = new GameSession();
+  session.moveTo({ x: limit + 10, z: -limit - 10 });
+  assert.deepEqual(session.destination(), { x: limit, z: -limit });
+
+  for (let tick = 0; tick < 200; tick++) {
+    session.step(noDirection);
+  }
+
+  assert.equal(session.snapshot().x, limit);
+  assert.equal(session.snapshot().z, -limit);
+  assert.equal(session.destination(), null);
+});
+
+test('cancelar o destino interrompe a caminhada automática', () => {
+  const session = new GameSession();
+  session.moveTo({ x: spawn.x + 4, z: spawn.z });
+  const moving = session.step(noDirection);
+  session.cancelDestination();
+  const idle = session.step(noDirection);
+
+  assert.equal(idle.x, moving.x);
+  assert.equal(idle.z, moving.z);
+  assert.equal(idle.moving, false);
+});
