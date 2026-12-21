@@ -1,6 +1,6 @@
 # MMORPGG
 
-Protótipo single-player de um RPG 3D isométrico para navegador. O campo de testes mede 32 × 32 unidades, tem três obstáculos sem texturas e usa um avatar provisório com animações de repouso e caminhada.
+Protótipo single-player de um RPG 3D isométrico para navegador. O campo de testes mede 32 × 32 unidades, tem três obstáculos sem texturas e usa um avatar provisório com animações de repouso e corrida.
 
 ## Rodar localmente
 
@@ -17,7 +17,7 @@ Abra o endereço exibido no terminal. Use **WASD** para mover em relação à c�
 
 ### Avatar da M2.2
 
-O avatar padrão usa o modelo de cavaleiro do **KayKit Adventurers 2.0**, de Kay Lousberg, com atlas de 64 × 64. Os clipes `Idle_Loop` e `Walk_Loop` da **Universal Animation Library [Standard]**, de Quaternius, foram adaptados ao esqueleto e exportados como `Idle` e `Walk`. A versão do pacote sem deslocamento da raiz permite que a simulação controle a posição do personagem. O modelo KayKit e as animações Quaternius usam CC0 1.0. [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) · [Visualizador de animações do Quaternius](https://quaternius.com/animviewer.html)
+O avatar padrão usa o modelo de cavaleiro do **KayKit Adventurers 2.0**, de Kay Lousberg, com atlas de 64 × 64. Os clipes `Idle_Loop` e `Jog_Fwd_Loop` da **Universal Animation Library [Standard]**, de Quaternius, foram adaptados ao esqueleto e exportados como `Idle` e `Run`. A versão do pacote sem deslocamento da raiz permite que a simulação controle a posição do personagem. O modelo KayKit e as animações Quaternius usam CC0 1.0. [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) · [Visualizador de animações do Quaternius](https://quaternius.com/animviewer.html)
 
 Os avatares adicionais podem ser comparados no servidor de desenvolvimento sem alterar os arquivos versionados:
 
@@ -26,8 +26,9 @@ Os avatares adicionais podem ser comparados no servidor de desenvolvimento sem a
 | KayKit (padrão) | Já incluído no projeto | Nenhum |
 | Anão | `local-assets/dwarf-local.glb` | `?avatar=dwarf` |
 | Cavaleiro Medieval Europe Starter Pack | `local-assets/medieval-local.glb` | `?avatar=medieval` |
+| Paladino J Nordstrom | `local-assets/paladin-local.glb` | `?avatar=paladin` |
 
-Crie `local-assets/` se necessário e coloque os GLBs preparados nessa pasta. O cavaleiro medieval de teste tem 774 triângulos, esqueleto original do pacote enviado, atlas de 64 × 64 e clipes do Quaternius adaptados ao esqueleto dele. O Anão usa clipes articulados próprios. Os arquivos de teste locais são ignorados pelo Git e excluídos do build de produção; a descrição de um pacote como gratuito não confirma os direitos de redistribuição. Se o avatar local não carregar, o KayKit continua disponível.
+Crie `local-assets/` se necessário e copie os GLBs atualizados. O Paladino usa a variante com elmo do FBX enviado, simplificada para 1.459 triângulos e convertida para GLB com atlas de 64 × 64. Ele e o cavaleiro medieval usam os clipes Quaternius adaptados aos seus esqueletos. A corrida do Anão foi animada por partes. Os arquivos em `local-assets/` ficam restritos ao servidor de desenvolvimento. O carregador aceita `Walk` em arquivos locais antigos até que sejam atualizados. Se um avatar local falhar, o jogo carrega o cavaleiro padrão.
 
 ## Verificar
 
@@ -41,7 +42,7 @@ Os testes unitários cobrem o ponto de início, a velocidade de 4 unidades/s, a 
 
 Para conferir a M2.1, ande contra a parede. Continue em diagonal para deslizar ao longo dela. A partir do ponto inicial, clique no chão atrás da parede e observe o desvio. Clique diretamente sobre uma caixa para verificar o aviso de destino inacessível. Experimente interromper a rota com WASD e repetir o clique após alterar o zoom.
 
-Para conferir a M2.2, caminhe com WASD, solte as teclas e clique no chão. O avatar alterna entre repouso e caminhada conforme o personagem se desloca. Ao parar contra um obstáculo, o avatar volta ao repouso.
+Para conferir a M2.2, mova-se com WASD, solte as teclas e clique no chão. O avatar alterna entre repouso e corrida conforme o deslocamento. A velocidade de navegação continua em 4 unidades/s. Ao parar contra um obstáculo, o avatar volta ao repouso.
 
 ## Estrutura
 
