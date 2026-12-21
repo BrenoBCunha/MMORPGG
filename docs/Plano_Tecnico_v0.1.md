@@ -224,7 +224,7 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 ### M2 — Região piloto
 
 1. **M2.1.** Obstáculos simples, colisão com teclas e rota por clique. Implementada com caixas no campo de testes.
-2. **M2.2.** Avatar humanoide GLB com escala ajustada, animações de repouso e caminhada ligadas ao deslocamento da simulação e transição suave entre os clipes.
+2. **M2.2.** Avatar humanoide GLB com escala ajustada, animações de repouso e corrida ligadas ao deslocamento da simulação e transição suave entre os clipes.
 3. **M2.3.** Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
 4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
 
@@ -235,6 +235,8 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 **Teste comparativo M2.2 (21/12/2026).** Acrescentada a opção local `?avatar=medieval` para o cavaleiro do Medieval Europe Starter Pack enviado (774 triângulos, esqueleto original, atlas 64 × 64 e clipes provisórios). O recurso permanece fora do Git e do build de produção enquanto a licença de redistribuição não for confirmada. A opção do Anão e o KayKit padrão permanecem disponíveis.
 
 **Troca da biblioteca de animações (21/12/2026).** A Universal Animation Library [Standard] de Quaternius (CC0 1.0) fornece os clipes de repouso e caminhada para os dois cavaleiros. As rotações foram adaptadas às poses-base dos esqueletos e a altura dos quadris foi ajustada para apoiar os pés no chão. As malhas, as texturas e as regras de navegação são as da M2.2. O build inclui apenas os dois clipes ativos no avatar padrão.
+
+**Paladino e ciclo de corrida (21/12/2026).** O FBX do Paladino foi convertido em um GLB local com 1.459 triângulos, esqueleto original e atlas de 64 × 64. O clipe `Jog_Fwd_Loop` de Quaternius foi adaptado para os três avatares com rig humanoide. O Anão usa uma corrida articulada própria. A simulação aplica a velocidade existente e o renderizador seleciona `Idle` ou `Run` conforme o deslocamento.
 
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 

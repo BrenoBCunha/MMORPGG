@@ -11,7 +11,7 @@ export function createAvatar() {
   model.add(fallback.model);
 
   let playback: Awaited<ReturnType<typeof loadAnimatedAvatar>> | undefined;
-  let walkWeight = 0;
+  let runWeight = 0;
   let gaitPhase = 0;
   let stride = 0;
 
@@ -24,6 +24,8 @@ export function createAvatar() {
         avatars.unshift({ url: '/local-assets/dwarf-local.glb', height: 1.55, rotation: Math.PI });
       } else if (selected === 'medieval') {
         avatars.unshift({ url: '/local-assets/medieval-local.glb', height: 1.75, rotation: 0 });
+      } else if (selected === 'paladin') {
+        avatars.unshift({ url: '/local-assets/paladin-local.glb', height: 1.75, rotation: 0 });
       }
     }
 
@@ -45,15 +47,15 @@ export function createAvatar() {
     model,
     update(moving: boolean, elapsed: number) {
       if (playback) {
-        walkWeight = MathUtils.damp(walkWeight, Number(moving), 16, elapsed);
-        playback.idle.setEffectiveWeight(1 - walkWeight);
-        playback.walk.setEffectiveWeight(walkWeight);
+        runWeight = MathUtils.damp(runWeight, Number(moving), 16, elapsed);
+        playback.idle.setEffectiveWeight(1 - runWeight);
+        playback.run.setEffectiveWeight(runWeight);
         playback.mixer.update(elapsed);
         return;
       }
 
-      if (moving) gaitPhase += elapsed * 11;
-      const targetStride = moving ? Math.sin(gaitPhase) * 0.43 : 0;
+      if (moving) gaitPhase += elapsed * 14;
+      const targetStride = moving ? Math.sin(gaitPhase) * 0.60 : 0;
       stride = MathUtils.damp(stride, targetStride, 20, elapsed);
       fallback.setStride(stride);
     },
@@ -64,14 +66,15 @@ async function loadAnimatedAvatar(url: string, height: number, rotation: number)
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { scene, animations } = await new GLTFLoader().loadAsync(url);
   const idleClip = animations.find((clip) => clip.name === 'Idle');
-  const walkClip = animations.find((clip) => clip.name === 'Walk');
-  if (!idleClip || !walkClip) {
-    throw new Error('Os clipes Idle e Walk são obrigatórios.');
+  const runClip = animations.find((clip) => clip.name === 'Run')
+    ?? animations.find((clip) => clip.name === 'Walk');
+  if (!idleClip || !runClip) {
+    throw new Error('O avatar precisa de clipes de repouso e locomoção.');
   }
 
   const mixer = new AnimationMixer(scene);
   const idle = mixer.clipAction(idleClip).play();
-  const walk = mixer.clipAction(walkClip).setEffectiveWeight(0).play();
+  const run = mixer.clipAction(runClip).setEffectiveWeight(0).play();
   mixer.update(0);
 
   scene.rotation.y = rotation;
@@ -88,7 +91,7 @@ async function loadAnimatedAvatar(url: string, height: number, rotation: number)
     if (object instanceof Mesh) object.castShadow = true;
   });
 
-  return { scene, mixer, idle, walk };
+  return { scene, mixer, idle, run };
 }
 
 function createProceduralAvatar() {
