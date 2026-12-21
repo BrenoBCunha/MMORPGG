@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   DirectionalLight,
   HemisphereLight,
   MathUtils,
@@ -16,7 +17,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import prototype from '../data/prototype.json' with { type: 'json' };
-import type { PlayerSnapshot, PositionXZ } from '../simulation/game-session.ts';
+import type { PlayerSnapshot } from '../simulation/game-session.ts';
+import type { PositionXZ } from '../simulation/navigation.ts';
 import { createAvatar } from './avatar.ts';
 
 const settings = prototype.camera;
@@ -30,7 +32,7 @@ export class WorldRenderer {
   #cameraOffset = new Vector3();
   #lookAt = new Vector3();
   #avatar = createAvatar();
-  #ground: Mesh;
+  #clickSurfaces: Mesh[];
   #raycaster = new Raycaster();
   #pointer = new Vector2();
   #destinationMarker = new Mesh(
@@ -48,15 +50,24 @@ export class WorldRenderer {
     this.#renderer.shadowMap.type = PCFShadowMap;
     this.canvas = this.#renderer.domElement;
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', 'Campo plano com um avatar em perspectiva isométrica');
+    this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
     const groundSize = prototype.ground.halfSize * 2;
-    this.#ground = new Mesh(
+    const ground = new Mesh(
       new PlaneGeometry(groundSize, groundSize),
       new MeshStandardMaterial({ color: 0x697268, roughness: 1 }),
     );
-    this.#ground.rotation.x = -Math.PI / 2;
-    this.#ground.receiveShadow = true;
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    const boxMaterial = new MeshStandardMaterial({ color: 0x947b62, roughness: 1 });
+    const obstacles = prototype.obstacles.map(({ width, height, depth, x, z }) => {
+      const obstacle = new Mesh(new BoxGeometry(width, height, depth), boxMaterial);
+      obstacle.position.set(x, height / 2, z);
+      obstacle.castShadow = true;
+      obstacle.receiveShadow = true;
+      return obstacle;
+    });
+    this.#clickSurfaces = [...obstacles, ground];
     this.#destinationMarker.rotation.x = -Math.PI / 2;
     this.#destinationMarker.visible = false;
 
@@ -76,7 +87,7 @@ export class WorldRenderer {
     sunlight.shadow.normalBias = 0.025;
 
     this.#scene.add(
-      this.#ground, sunlight, new HemisphereLight(0xe4eefc, 0x6b7168, 1.45),
+      ...this.#clickSurfaces, sunlight, new HemisphereLight(0xe4eefc, 0x6b7168, 1.45),
       this.#avatar.model, this.#destinationMarker,
     );
 
@@ -114,7 +125,7 @@ export class WorldRenderer {
     this.#camera.updateProjectionMatrix();
   }
 
-  groundAt(clientX: number, clientY: number): PositionXZ | null {
+  pointAt(clientX: number, clientY: number): PositionXZ | null {
     const bounds = this.canvas.getBoundingClientRect();
     this.#pointer.set(
       ((clientX - bounds.left) / bounds.width) * 2 - 1,
@@ -122,7 +133,7 @@ export class WorldRenderer {
     );
     this.#camera.updateMatrixWorld();
     this.#raycaster.setFromCamera(this.#pointer, this.#camera);
-    const hit = this.#raycaster.intersectObject(this.#ground, false)[0];
+    const hit = this.#raycaster.intersectObjects(this.#clickSurfaces, false)[0];
     return hit ? { x: hit.point.x, z: hit.point.z } : null;
   }
 

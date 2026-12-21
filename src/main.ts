@@ -45,6 +45,7 @@ function start(): void {
     previous = current;
     keyboard.reset();
     session.cancelDestination();
+    hud.setBlocked(false);
     hud.setPaused(!active);
   }
 
@@ -61,9 +62,9 @@ function start(): void {
       return;
     }
 
-    const destination = world.groundAt(event.clientX, event.clientY);
+    const destination = world.pointAt(event.clientX, event.clientY);
     if (destination) {
-      session.moveTo(destination);
+      hud.setBlocked(!session.moveTo(destination));
     }
   });
 
@@ -92,7 +93,11 @@ function start(): void {
     const beforeFrame = current;
     while (accumulator >= STEP_SECONDS) {
       previous = current;
-      current = session.step(keyboard.direction());
+      const direction = keyboard.direction();
+      if (direction.x !== 0 || direction.z !== 0) {
+        hud.setBlocked(false);
+      }
+      current = session.step(direction);
       accumulator -= STEP_SECONDS;
     }
 

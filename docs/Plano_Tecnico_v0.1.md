@@ -136,7 +136,9 @@ Entidades usarão composição simples: ID/tipo, posição, rotação, vida, atr
 
 Usar Y para altura; chão no plano XZ; unidade de referência 1 m. Normalizar movimento diagonal. Projetar controles na orientação da câmera. Começar com terreno predominantemente plano, inclinações simples, colisores AABB/círculos e obstáculos estáticos; impedir atravessar limites e paredes, usando subdivisão de deslocamento quando necessário. AI inicial usa perseguição local e retorno; não implementar navmesh até obstáculos complexos exigirem.
 
-O explorador aceita clique esquerdo sobre o plano. A renderização converte as coordenadas do cursor em uma posição XZ por raycasting, e a simulação limita o destino à área navegável, caminha à velocidade configurada e encerra a ação exatamente no destino. WASD assume o controle e a perda de foco cancela a ação. O cálculo de rotas ao redor de obstáculos será avaliado na M2, quando houver geometria de colisão.
+O explorador aceita clique esquerdo sobre o plano. A renderização converte as coordenadas do cursor em uma posição XZ por raycasting, e a simulação limita o destino à área navegável, caminha à velocidade configurada e encerra a ação exatamente no destino. WASD assume o controle e a perda de foco cancela a ação.
+
+Na M2.1, as caixas estáticas usam retângulos no plano XZ, ampliados pelo raio do avatar para testar o deslocamento de seu centro. A simulação verifica o segmento inteiro de cada passo e permite deslizar ao longo da face quando há uma componente livre. O clique tenta primeiro o trajeto direto. Se houver bloqueio, a simulação usa Dijkstra em um grafo de visibilidade entre as quinas livres, com folga de 0,02 unidade nas quinas. Cada ligação precisa passar pelo mesmo teste de colisão. O algoritmo foi escolhido para o campo pequeno com caixas estáticas.
 
 Schema inicial de região (exemplo reduzido, campos ilustrativos):
 
@@ -219,12 +221,14 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 
 - Após a inclusão do clique, os 13 testes unitários e o build passaram. O teste no Chromium 158 headless com SwiftShader verificou o destino no mundo, o aro visível, a chegada, o redirecionamento, o cancelamento por WASD e por perda de foco simulada, a projeção com zoom e redimensionamento, os controles de interface e os limites do terreno. A verificação anterior de WASD, câmera, zoom, foco e fallback WebGL também passou. O bundle JS passou a 542 kB minificado (136 kB com gzip), mantendo o aviso de tamanho do Vite.
 
-### Próximo sprint — M2 (região piloto)
+### M2 — Região piloto
 
-1. Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
-2. Introduzir obstáculos simples com colisores na simulação. Validar WASD e movimento por clique, incluindo chegada a destinos bloqueados e desvios quando houver caminho disponível. Avaliar a técnica de busca de rotas com base nesses testes.
-3. Validar escala do personagem, enquadramento e um modelo humanoide GLB/glTF simples com animações de repouso e caminhada, quando disponível.
-4. Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
+1. **M2.1.** Obstáculos simples, colisão com teclas e rota por clique. Implementada com caixas no campo de testes.
+2. **M2.2.** Validar escala do personagem, enquadramento e um modelo humanoide GLB/glTF simples com animações de repouso e caminhada, quando disponível.
+3. **M2.3.** Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
+4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
+
+**Registro da M2.1 (21/12/2026).** Os 19 testes unitários e o build passaram. No Chromium 158 headless com SwiftShader, o build estático em `/MMORPGG/` passou nos testes de colisão e deslizamento com WASD, desvio e chegada por clique, destino bloqueado, cancelamento pelo teclado e por perda de foco simulada, zoom e redimensionamento. O Vite manteve o aviso de tamanho do bundle JS, de aproximadamente 545 kB minificado e 137 kB com gzip.
 
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 
@@ -260,6 +264,7 @@ Nenhum repositório, serviço externo, conta de jogador ou publicação é criad
 | T15 | Explorar e combater por cinco minutos | Sem crescimento contínuo de entidades indevidas, sem erros bloqueantes |
 | T16 | Jogador visita ruína e ganha um nível | Ciclo de exploração e progressão comprovado |
 | T17 | Clicar no chão, escolher outro destino e usar WASD; repetir com zoom e janela alterados | Chegada precisa, redirecionamento, cancelamento e projeção correta; cliques fora do chão ignorados |
+| T18 | Andar contra a parede, clicar atrás dela e depois em cima da caixa | WASD para ou desliza no contato; o clique contorna a parede e rejeita o destino bloqueado |
 
 Automatizar T07–T09, T13 e contratos de movimento/dados; demais podem ter verificações manuais e/ou testes de navegador. Medir performance sem confundir FPS instantâneo com experiência real.
 
