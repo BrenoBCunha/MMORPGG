@@ -18,9 +18,13 @@ export function createAvatar() {
   async function load(): Promise<void> {
     const avatars = [{ url: knightUrl, height: 1.75, rotation: 0 }];
 
-    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('avatar') === 'dwarf') {
-      const path = '/local-assets/dwarf-local.glb';
-      avatars.unshift({ url: path, height: 1.55, rotation: Math.PI });
+    if (import.meta.env.DEV) {
+      const selected = new URLSearchParams(window.location.search).get('avatar');
+      if (selected === 'dwarf') {
+        avatars.unshift({ url: '/local-assets/dwarf-local.glb', height: 1.55, rotation: Math.PI });
+      } else if (selected === 'medieval') {
+        avatars.unshift({ url: '/local-assets/medieval-local.glb', height: 1.75, rotation: 0 });
+      }
     }
 
     for (const avatar of avatars) {

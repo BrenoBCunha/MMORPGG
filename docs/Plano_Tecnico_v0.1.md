@@ -232,6 +232,8 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 
 **Registro da M2.2 (21/12/2026).** O cavaleiro KayKit CC0 é o avatar provisório do build público. O dwarf enviado usa a trilha de teste local documentada no README. Os dois modelos foram preparados com texturas de 64 × 64 e clipes de repouso e caminhada sem deslocamento horizontal da raiz. O teste de animação preserva as medidas do colisor, a velocidade e a câmera da M2.1.
 
+**Teste comparativo M2.2 (21/12/2026).** Acrescentada a opção local `?avatar=medieval` para o cavaleiro do Medieval Europe Starter Pack enviado (774 triângulos, esqueleto original, atlas 64 × 64 e clipes provisórios). O recurso permanece fora do Git e do build de produção enquanto a licença de redistribuição não for confirmada. A opção do Anão e o KayKit padrão permanecem disponíveis.
+
 Critério de aceite da M2. O personagem pode explorar o recorte, contornar obstáculos e chegar aos pontos acessíveis usando os dois controles, com a região carregada a partir dos dados configuráveis.
 
 ## 7. Publicação no GitHub Pages
