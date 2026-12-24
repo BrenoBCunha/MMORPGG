@@ -30,7 +30,7 @@ test('rejeita plantas ambíguas, transparências e tamanhos inválidos', () => {
   paint(16, 16, [0, 0, 255]);
   paint(10, 10, [0, 0, 255]);
   assert.throws(() => convertPlan(32, pixels, 0.38), /azul/);
-  paint(10, 10, [0, 0, 0]);
+  paint(10, 10, [1, 2, 3]);
   assert.throws(() => convertPlan(32, pixels, 0.38), /coluna 11, linha 11/);
   paint(10, 10, [255, 255, 255, 0]);
   assert.throws(() => convertPlan(32, pixels, 0.38), /transparência/);
@@ -44,4 +44,27 @@ test('rejeita blocos em L com o recuo de qualquer lado', () => {
     paint(x, 11, [255, 0, 0]);
     assert.throws(() => convertPlan(32, pixels, 0.38), /retângulos/);
   }
+});
+
+import { drawPilot } from '../tools/pilot.ts';
+import { palette } from '../tools/blueprint.ts';
+import { loadRegion } from '../src/world/region.ts';
+
+test('piloto permite cruzar a passagem e chegar à ruína, bloqueando rio e casas', () => {
+  const pixels = new Uint8ClampedArray(64 * 64 * 4);
+  drawPilot((kind, x, y, w, h) => {
+    const rgb = parseInt(palette[kind].slice(1), 16);
+    for (let row = y; row < y + h; row++) {
+      for (let col = x; col < x + w; col++) {
+        pixels.set([rgb >> 16, rgb >> 8 & 255, rgb & 255, 255], (row * 64 + col) * 4);
+      }
+    }
+  });
+  const data = convertPlan(64, pixels, 0.38);
+  const { navigation, spawn } = loadRegion(data, 0.38);
+  assert.equal(data.terrain?.[20]?.[10], 'f');
+  assert.equal(navigation.isWalkable({ x: -10, z: 2 }), false);
+  assert.equal(navigation.isWalkable({ x: -18, z: 9 }), false);
+  assert.ok(navigation.route(spawn, { x: 18, z: -21 }));
+  assert.throws(() => loadRegion({ ...data, terrain: ['?'] }, 0.38), /Grade/);
 });

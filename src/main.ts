@@ -11,9 +11,11 @@ start();
 
 function start(): void {
   const hud = new Hud(changeZoom);
-  let region;
+  let region: import('./world/region.ts').Region;
   try {
-    region = loadRegion(field, prototype.player.radius);
+    const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('mapa') === 'previa'
+      ? sessionStorage.getItem('region-preview') : null;
+    region = loadRegion(preview ? JSON.parse(preview) : field, prototype.player.radius);
   } catch (error) {
     hud.showUnavailable(error instanceof Error ? error.message : 'Dados de região inválidos.');
     return;
@@ -89,7 +91,7 @@ function start(): void {
 
   new ResizeObserver(() => world.resize()).observe(viewport);
   function updatePosition(): void {
-    hud.updatePosition(current, nearbyExit(field.exits, current)?.name);
+    hud.updatePosition(current, nearbyExit(region.data.exits, current)?.name);
   }
   updatePosition();
   hud.updateZoom(zoom);

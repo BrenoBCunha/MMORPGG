@@ -2,7 +2,7 @@ import { NavigationMap } from '../simulation/navigation.ts';
 import type { ObstacleFootprint, PositionXZ } from '../simulation/navigation.ts';
 
 export type Spawn = PositionXZ & { id: string; headingDegrees: number };
-export type RegionObject = ObstacleFootprint & { id: string; height: number };
+export type RegionObject = ObstacleFootprint & { id: string; height: number; kind?: string };
 export type RegionExit = RegionObject & { name: string; enabled: boolean };
 
 export type RegionData = {
@@ -10,6 +10,7 @@ export type RegionData = {
   id: string;
   name: string;
   halfSize: number;
+  terrain?: string[];
   start: string;
   spawns: Spawn[];
   objects: RegionObject[];
@@ -32,6 +33,13 @@ export function loadRegion(data: RegionData, radius: number) {
   requireValue(Array.isArray(spawns) && Array.isArray(objects) && Array.isArray(exits),
     'A região exige as listas spawns, objects e exits.');
 
+  if (data.terrain !== undefined) {
+    const side = halfSize * 2;
+    requireValue(Array.isArray(data.terrain) && [32, 64, 128].includes(side)
+      && data.terrain.length === side && data.terrain.every(row =>
+        typeof row === 'string' && row.length === side && /^[.gfr]+$/.test(row)),
+      'Grade de terreno inválida.');
+  }
   const ids = new Set<string>();
   for (const item of [...spawns, ...objects, ...exits]) {
     requireValue(hasText(item?.id), 'Há um elemento sem id.');

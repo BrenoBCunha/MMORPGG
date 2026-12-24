@@ -7,7 +7,7 @@
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; background: #172925; color: #fff4d8; font: 16px/1.5 system-ui, sans-serif; }
-      main { max-width: 960px; margin: 7vh auto; padding: 0 28px; }
+      main { max-width: 960px; margin: 2vh auto; padding: 0 28px; }
       h1 { margin: 0; font: 500 clamp(2rem, 5vw, 3.6rem) Georgia, serif; }
       p { color: #c3d5cd; margin: 12px 0 22px; }
       section { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; }
@@ -15,7 +15,7 @@
       canvas { display: block; width: 100%; image-rendering: pixelated; background: white; }
       figcaption { margin-top: 12px; text-align: center; color: #cfddce; }
       ul { list-style: none; padding: 0; margin: 0 0 24px; }
-      li { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #40544d; padding: 10px 0; }
+      li { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #40544d; padding: 4px 0; }
       i { display: block; width: 16px; height: 16px; border-radius: 3px; }
       code { margin-left: auto; color: #bdd2c5; }
       button { border: 1px solid #b19767; border-radius: 6px; background: transparent; color: inherit;
@@ -40,11 +40,11 @@
         </figure>
         <div>
           <ul id="legend"></ul>
-          <button id="example">Baixar PNG de exemplo</button>
+          <button id="pilot">Carregar piloto 64 × 64</button> <button id="example">Baixar PNG da prévia</button>
           <label for="file">Importar PNG de 32, 64 ou 128 pixels de lado</label>
           <input id="file" type="file" accept="image/png" />
           <p id="result" role="status"></p>
-          <button id="export" disabled>Baixar campo-teste.json</button>
+          <button id="play" disabled>Testar no jogo</button> <button id="export" disabled>Baixar campo-teste.json</button>
           <p>Faça uma cópia do JSON anterior. Salve o novo em <code>src/data/regions/</code> e recarregue o jogo.</p>
         </div>
       </section>

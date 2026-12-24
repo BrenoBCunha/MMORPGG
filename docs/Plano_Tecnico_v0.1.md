@@ -305,3 +305,7 @@ Os números de versões são um roteiro inicial, não cronograma de entrega. Se 
 - [Three.js — Textures](https://threejs.org/manual/pages/textures.html): modos de filtragem e mipmaps.
 
 Documentos consultados em 20/12/2026. Decisões de arquitetura e metas de protótipo são propostas originais deste projeto.
+
+### M2.4 em andamento · 23/12/2026
+
+O [piloto experimental](Editar_Mapa.md) usa uma grade opcional terrain com linhas de norte para sul e cores por vértice. Os códigos ponto, g, f e r representam chão padrão, gramado, bosque e estrada. Os obstáculos têm categoria opcional kind. A prévia local usa sessionStorage e preserva o campo ativo. O primeiro teste cobre a rota para a ruína e os bloqueios de água e casa. A próxima etapa proposta é associar modelos GLB a categorias e posições, mantendo as colisões independentes da malha visual.
