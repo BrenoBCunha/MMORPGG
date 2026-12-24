@@ -1,3 +1,4 @@
+import { drawPilot } from './pilot.ts';
 import prototype from '../src/data/prototype.json' with { type: 'json' };
 import { convertPlan, palette } from './blueprint.ts';
 
@@ -7,7 +8,10 @@ const status = document.querySelector<HTMLElement>('#result')!;
 const fileInput = document.querySelector<HTMLInputElement>('#file')!;
 const save = document.querySelector<HTMLButtonElement>('#export')!;
 const legend = document.querySelector('#legend')!;
+const play = document.querySelector<HTMLButtonElement>('#play')!;
 const labels = {
+  grass: 'Gramado livre', woods: 'Bosque livre', road: 'Estrada livre',
+  water: 'Água sólida', limit: 'Rocha sólida', house: 'Casa sólida', ruin: 'Ruína sólida',
   ground: 'Terreno livre',
   building: 'Bloco sólido · retângulo',
   spawn: 'Início · um único pixel',
@@ -36,6 +40,11 @@ function convert() {
   const pixels = context.getImageData(0, 0, size, size).data;
   const region = convertPlan(size, pixels, prototype.player.radius);
   status.textContent = `${size} × ${size} unidades · Blocos: ${region.objects.length} · Saídas: ${region.exits.length}`;
+  play.disabled = false;
+  play.onclick = () => {
+    sessionStorage.setItem('region-preview', JSON.stringify(region));
+    location.href = '/?mapa=previa';
+  };
   save.disabled = false;
   save.onclick = () => {
     const blob = new Blob([JSON.stringify(region, null, 2) + '\n'], { type: 'application/json' });
@@ -55,14 +64,22 @@ context.fillStyle = palette.spawn;
 context.fillRect(16, 16, 1, 1);
 context.fillStyle = palette.exit;
 context.fillRect(14, 0, 4, 1);
-const example = canvas.toDataURL();
-document.querySelector('#example')!.addEventListener('click', () => download(example, 'planta-exemplo.png'));
+document.querySelector('#pilot')!.addEventListener('click', () => {
+  canvas.width = canvas.height = 64;
+  drawPilot((kind, x, y, width, depth) => {
+    context.fillStyle = palette[kind];
+    context.fillRect(x, y, width, depth);
+  });
+  convert();
+});
+document.querySelector('#example')!.addEventListener('click', () => download(canvas.toDataURL(), 'planta-exemplo.png'));
 convert();
 
 fileInput.addEventListener('change', async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
   fileInput.disabled = true;
+  play.disabled = true;
   save.disabled = true;
   save.onclick = null;
   fileInput.value = '';

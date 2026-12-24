@@ -1,5 +1,7 @@
 import {
   BoxGeometry,
+  Color,
+  Float32BufferAttribute,
   DirectionalLight,
   HemisphereLight,
   MathUtils,
@@ -52,13 +54,35 @@ export class WorldRenderer {
     this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
     const groundSize = region.halfSize * 2;
-    const ground = new Mesh(
+    const ground = new Mesh<import('three').BufferGeometry, MeshStandardMaterial>(
       new PlaneGeometry(groundSize, groundSize),
       new MeshStandardMaterial({ color: 0x697268, roughness: 1 }),
     );
+    if (region.terrain) {
+      const colors = new Map([['.', new Color(0x697268)], ['g', new Color(0x89a560)],
+        ['f', new Color(0x426747)], ['r', new Color(0xbd965f)]]);
+      const grid = new PlaneGeometry(groundSize, groundSize, groundSize, groundSize);
+      ground.geometry.dispose();
+      const geometry = grid.toNonIndexed();
+      grid.dispose();
+      const values: number[] = [];
+      for (const row of region.terrain) {
+        for (const cell of row) {
+          const { r, g, b } = colors.get(cell)!;
+          for (let i = 0; i < 6; i++) values.push(r, g, b);
+        }
+      }
+      geometry.setAttribute('color', new Float32BufferAttribute(values, 3));
+      ground.geometry = geometry;
+      ground.material.color.set(0xffffff);
+      ground.material.vertexColors = true;
+    }
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     const boxMaterial = new MeshStandardMaterial({ color: 0x947b62, roughness: 1 });
+    const materials = new Map([['water', 0x468ca8], ['limit', 0x504e48],
+      ['house', 0xb46d44], ['ruin', 0x898491]].map(([key, color]) =>
+      [String(key), new MeshStandardMaterial({ color: Number(color) })]));
     const exitMaterial = new MeshStandardMaterial({ color: 0xc39246, roughness: 1 });
     const box = ({ width, height, depth, x, z }: RegionObject, material: MeshStandardMaterial) => {
       const obstacle = new Mesh(new BoxGeometry(width, height, depth), material);
@@ -68,7 +92,7 @@ export class WorldRenderer {
       return obstacle;
     };
     this.#clickSurfaces = [
-      ...region.objects.map(item => box(item, boxMaterial)),
+      ...region.objects.map(item => box(item, materials.get(item.kind ?? '') ?? boxMaterial)),
       ...region.exits.map(exit => box(exit, exitMaterial)),
       ground,
     ];

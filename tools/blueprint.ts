@@ -2,6 +2,13 @@ import { loadRegion } from '../src/world/region.ts';
 import type { RegionData } from '../src/world/region.ts';
 
 export const palette = {
+  grass: '#80cc60',
+  woods: '#206040',
+  road: '#996633',
+  water: '#00ccff',
+  limit: '#000000',
+  house: '#ff8800',
+  ruin: '#9900cc',
   ground: '#ffffff',
   building: '#ff0000',
   spawn: '#0000ff',
@@ -30,12 +37,18 @@ export function convertPlan(size: number, pixels: Uint8ClampedArray, radius: num
     cells.push(color);
   }
 
+  const groundCodes = new Map([[palette.grass, 'g'], [palette.woods, 'f'], [palette.road, 'r']]);
+  if (cells.some(c => groundCodes.has(c))) {
+    region.terrain = Array.from({ length: size }, (_, row) =>
+      cells.slice(row * size, row * size + size).map(c => groundCodes.get(c) ??
+        (c === palette.spawn ? 'r' : c === palette.ground ? '.' : 'g')).join(''));
+  }
   // Junta retângulos inteiros para evitar um colisor em cada pixel.
   for (let row = 0; row < size; row++) {
     for (let col = 0; col < size; col++) {
       const index = row * size + col;
       const color = cells[index]!;
-      if (color === palette.ground) continue;
+      if (color === palette.ground || groundCodes.has(color)) continue;
       if (color === palette.spawn) {
         region.spawns.push({ id: 'inicio', x: col + 0.5 - halfSize, z: row + 0.5 - halfSize, headingDegrees: 20 });
         continue;
@@ -62,7 +75,9 @@ export function convertPlan(size: number, pixels: Uint8ClampedArray, radius: num
         const number = region.exits.length + 1;
         region.exits.push({ id: 'saida-' + number, name: 'Saída ' + number, enabled: false, ...box, height: 1.2 });
       } else {
-        region.objects.push({ id: 'bloco-' + (region.objects.length + 1), ...box, height: 1.5 });
+        const kind = Object.keys(palette).find(key => palette[key as keyof typeof palette] === color);
+        const height = kind === 'water' ? 0.04 : kind === 'house' ? 2.8 : 1.5;
+        region.objects.push({ ...(kind === 'building' ? {} : { kind }), id: 'bloco-' + (region.objects.length + 1), ...box, height });
       }
     }
   }
