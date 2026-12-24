@@ -1,5 +1,7 @@
 # Como editar o campo de testes
 
+O jogo inicia em **Vale do Alvorecer**. Edite `src/data/regions/vale.json` para alterar o mapa padrão. A planta do conversor é a base sem árvores. Use [campo original](http://localhost:5173/?mapa=campo) para os exercícios com campo-teste.json.
+
 Na M2.3, a região é um terreno plano. As construções aparecem como blocos sólidos para testar distâncias, passagens e rotas antes de criar os modelos da M2.4. Uma única descrição controla o que o jogador vê, onde ele pode passar e como contorna obstáculos.
 
 No PowerShell, abra a pasta do projeto e execute `npm.cmd run dev`. Na primeira instalação, execute `npm.cmd ci` antes. Use a porta indicada pelo Vite se for diferente de 5173.

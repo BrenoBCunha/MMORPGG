@@ -1,3 +1,4 @@
+import vale from "../src/data/regions/vale.json" with { type: "json" };
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import field from '../src/data/regions/campo-teste.json' with { type: 'json' };
@@ -58,4 +59,10 @@ test('rejeita dimensões inválidas, objetos fora da região e início sem espa�
   for (const z of [-3, 15.8]) {
     assert.throws(() => loadRegion({ ...data, spawns: [{ ...fixture.spawn, z }] }, radius), /início/);
   }
+});
+
+test('Vale permite chegar à ruína sem atravessar casas, árvores e rochas', () => {
+  const { navigation, spawn } = loadRegion(vale, radius);
+  assert.ok(navigation.route(spawn, { x: 18, z: -21 }));
+  for (const item of vale.objects) assert.equal(navigation.isWalkable(item), false);
 });

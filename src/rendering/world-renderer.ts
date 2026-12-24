@@ -1,3 +1,4 @@
+import { populate } from './environment.ts';
 import {
   BoxGeometry,
   Color,
@@ -120,6 +121,7 @@ export class WorldRenderer {
       this.#avatar.model, this.#destinationMarker,
     );
 
+    void populate(this.#scene, region.objects, this.#clickSurfaces).catch(console.warn);
     const elevation = MathUtils.degToRad(settings.elevationDegrees);
     const distance = 30;
     const horizontalDistance = Math.cos(elevation) * distance;

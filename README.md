@@ -1,6 +1,6 @@
 # MMORPGG
 
-Protótipo single-player de um RPG 3D isométrico para navegador. O campo de testes mede 32 × 32 unidades, tem três obstáculos e uma saída bloqueada. O Paladino é o avatar base dos testes locais, com animações de repouso e corrida.
+Protótipo single-player de um RPG 3D isométrico para navegador. O Vale do Alvorecer (64 × 64) abre por padrão. Use `?mapa=campo` para testar o campo original de 32 × 32 e as instruções da M2.3. Consulte os [créditos dos modelos de ambiente](docs/Creditos.md).
 
 ## Rodar localmente
 
