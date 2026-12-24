@@ -2,7 +2,7 @@ import { NavigationMap } from '../simulation/navigation.ts';
 import type { ObstacleFootprint, PositionXZ } from '../simulation/navigation.ts';
 
 export type Spawn = PositionXZ & { id: string; headingDegrees: number };
-export type RegionObject = ObstacleFootprint & { id: string; height: number; kind?: string };
+export type RegionObject = ObstacleFootprint & { id: string; height: number; kind?: string; variant?: number };
 export type RegionExit = RegionObject & { name: string; enabled: boolean };
 
 export type RegionData = {
