@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Teste.md",
+                "file": "WORLD.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "Teste"
+              "title": "WORLD"
             }
           }
         ]
@@ -102,7 +102,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Teste.md",
+                "file": "WORLD.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -121,7 +121,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "Teste.md",
+                "file": "WORLD.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -164,7 +164,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Teste.md",
+                "file": "WORLD.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -192,8 +192,15 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "059f305b8102939b",
+  "active": "1003cd053b6db8bc",
   "lastOpenFiles": [
+    "ARCHITECTURE.md",
+    "WORLD.md",
+    "PIPELINE_3D.md",
+    "DECISIONS.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "INDEX.md",
     "Teste.md"
   ]
 }
