@@ -5,3 +5,8 @@
 - O grafo é um índice derivado, não uma fonte de verdade: confira os arquivos apontados e os testes antes de alterar código. Se a busca for insuficiente ou o grafo estiver desatualizado, use busca textual focada.
 - O GitHub Actions regenera o grafo após alterações na main (ver `docs/GRAPHIFY.md`). Em uma branch ainda não integrada, verifique se o grafo está atualizado em relação ao código; regenere localmente se necessário ou use buscas focadas. Antes de confiar no grafo, confira a execução da automação e `graphify-out/SOURCE_COMMIT` quando disponível. Atualize status/decisões/documentos pertinentes sem duplicação. Não exponha segredos, assets privados ou chaves ao indexador.
 - Respeite GDD, Plano Técnico, escopo atual e instruções do autor. Não altere decisões artísticas, arquitetura ou custos sem aprovação. Não implemente multiplayer antes da etapa prevista. Valide mudanças de código com `npm test` e `npm run build`.
+
+## Skills do projeto
+
+- As skills ficam em `.agents/skills/<nome>/SKILL.md`. Use somente as relevantes para a tarefa; no Codex elas podem ser descobertas pelo checkout. No ChatGPT com apenas conector GitHub, leia explicitamente o SKILL.md pertinente. Consulte `docs/SKILLS.md` quando precisar escolher; não carregue todos os arquivos.
+- Use `mmorpg-token-economy` para economia de contexto/RTK e `caveman` quando o usuário solicitar concisão; use `caveman-compress` apenas em arquivo de prosa explicitamente indicado.
