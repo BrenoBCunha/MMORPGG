@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "WORLD.md",
+                "file": "GRAPHIFY.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "WORLD"
+              "title": "GRAPHIFY"
             }
           }
         ]
@@ -102,7 +102,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "WORLD.md",
+                "file": "GRAPHIFY.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -121,7 +121,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "WORLD.md",
+                "file": "GRAPHIFY.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -164,7 +164,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "WORLD.md",
+                "file": "GRAPHIFY.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -192,16 +192,16 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "1003cd053b6db8bc",
+  "active": "059f305b8102939b",
   "lastOpenFiles": [
+    "INDEX.md",
     "GRAPHIFY.md",
-    "ARCHITECTURE.md",
     "WORLD.md",
+    "ARCHITECTURE.md",
     "PIPELINE_3D.md",
     "DECISIONS.md",
     "ROADMAP.md",
     "STATUS.md",
-    "INDEX.md",
     "Teste.md"
   ]
 }
