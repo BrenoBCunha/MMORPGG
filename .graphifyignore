@@ -7,3 +7,5 @@ docs/.obsidian/
 graphify-out/
 package-lock.json
 .env*
+.github/
+tools/graphify/
