@@ -1,0 +1,24 @@
+# Índice do projeto MMORPG
+
+Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documentos canônicos; não crie cópias de seu conteúdo.
+
+- [[STATUS]] — estado atual do protótipo e próxima etapa.
+- [[GDD_v0.1]] — visão, mundo, combate, progressão, direção artística e escopo (seções 1–10).
+- [[Plano_Tecnico_v0.1]] — stack, arquitetura, regras técnicas, roadmap, testes e registros M2 (seções 2–8).
+- [[Editar_Mapa]] — ferramenta de edição de mapas, formato e fluxo de trabalho.
+- [[Creditos]] — origem/licenças dos modelos.
+- [[GRAPHIFY]] — instalação, indexação, atualização e consulta do grafo.
+
+## Localizar código sem varrer o repositório
+
+| Tema | Entrada principal | Testes relacionados |
+|---|---|---|
+| Inicialização | [main.ts](../src/main.ts) | — |
+| Movimento, colisão, rotas | [game-session.ts](../src/simulation/game-session.ts), [navigation.ts](../src/simulation/navigation.ts) | [movement](../tests/movement.test.ts), [navigation](../tests/navigation.test.ts) |
+| Controles | [keyboard.ts](../src/input/keyboard.ts), [movement.ts](../src/input/movement.ts) | [movement](../tests/movement.test.ts) |
+| Câmera, avatar, modelos | [world-renderer.ts](../src/rendering/world-renderer.ts), [avatar.ts](../src/rendering/avatar.ts), [environment.ts](../src/rendering/environment.ts) | validar no navegador |
+| Regiões e parâmetros | [region.ts](../src/world/region.ts), [vale.json](../src/data/regions/vale.json), [prototype.json](../src/data/prototype.json) | [region](../tests/region.test.ts) |
+| Editor de mapas | [mapa.ts](../tools/mapa.ts), [blueprint.ts](../tools/blueprint.ts) | [blueprint](../tests/blueprint.test.ts) |
+| HUD | [hud.ts](../src/ui/hud.ts), [style.css](../src/style.css) | validar no navegador |
+
+Os demais arquivos de notas inicialmente vazios são reservados para futura organização da documentação; não são fonte de requisitos enquanto não preenchidos.
