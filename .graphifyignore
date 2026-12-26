@@ -1,0 +1,9 @@
+node_modules/
+dist/
+local-assets/
+src/assets/
+docs/.obsidian/
+.graphify-venv/
+graphify-out/
+package-lock.json
+.env*
