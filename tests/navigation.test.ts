@@ -39,7 +39,7 @@ test('escolhe o desvio mais curto entre as quinas livres da parede', () => {
   const route = field.route(start, end);
   assert.ok(route && route.length > 1);
   assert.deepEqual(route.at(-1), end);
-  assert.ok(route.slice(0, -1).every(({ x }) => x > wall.width / 2 + radius));
+  assert.ok(route.slice(0, -1).every(({ x }) => x >= wall.width / 2 + radius));
 
   let previous = start;
   for (const point of route) {
@@ -72,12 +72,22 @@ test('a sessão contorna o obstáculo e chega sem atravessá-lo ou ultrapassar a
   assert.equal(session.destination(), null);
 });
 
-test('rejeita um destino no obstáculo ou isolado por uma parede de borda a borda', () => {
+test('clique na parede ou além dela alcança a face acessível e para', () => {
   const barrier = new NavigationMap(halfSize, radius, [{ ...wall, width: halfSize * 2 }]);
-  const session = new GameSession({ navigation: barrier, spawn: region.spawn });
-  assert.equal(session.moveTo({ x: 0, z: 2 }), true);
-  assert.equal(session.moveTo({ x: 0, z: -4 }), false);
-  assert.equal(session.moveTo({ x: 0, z: -7 }), false);
-  assert.equal(session.destination(), null);
-  assert.equal(session.step(idle).moving, false);
+  for (const z of [-4, -7, -100]) {
+    const session = new GameSession({ navigation: barrier, spawn: region.spawn });
+    assert.equal(session.moveTo({ x: 2, z }), true);
+    const target = { x: 2, z: wall.z + wall.depth / 2 + radius };
+    assert.deepEqual(session.destination(), target);
+    for (let i = 0; i < 60; i++) session.step(idle);
+    assert.equal(session.destination(), null);
+    assert.equal(session.snapshot().z, target.z);
+    assert.equal(session.snapshot().moving, false);
+  }
+});
+
+test('o lado mais próximo do clique pode exigir contornar a parede', () => {
+  const route = field.route(idle, { x: 1, z: -4.7 });
+  assert.deepEqual(route?.at(-1), { x: 1, z: wall.z - wall.depth / 2 - radius });
+  assert.ok(route && route.length > 1);
 });

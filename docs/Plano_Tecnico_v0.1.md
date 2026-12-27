@@ -138,7 +138,7 @@ Usar Y para altura; chão no plano XZ; unidade de referência 1 m. Normalizar mo
 
 O explorador aceita clique esquerdo sobre o plano. A renderização converte as coordenadas do cursor em uma posição XZ por raycasting, e a simulação limita o destino à área navegável, caminha à velocidade configurada e encerra a ação exatamente no destino. WASD assume o controle e a perda de foco cancela a ação.
 
-Na M2.1, as caixas estáticas usam retângulos no plano XZ, ampliados pelo raio do avatar para testar o deslocamento de seu centro. A simulação verifica o segmento inteiro de cada passo e permite deslizar ao longo da face quando há uma componente livre. O clique tenta primeiro o trajeto direto. Se houver bloqueio, a simulação usa Dijkstra em um grafo de visibilidade entre as quinas livres, com folga de 0,02 unidade nas quinas. Cada ligação precisa passar pelo mesmo teste de colisão. O algoritmo foi escolhido para o campo pequeno com caixas estáticas.
+Na M2.1, as caixas estáticas usam retângulos no plano XZ, ampliados pelo raio do avatar para testar o deslocamento de seu centro. A simulação verifica o segmento inteiro de cada passo e permite deslizar ao longo da face quando há uma componente livre. O clique tenta primeiro o trajeto direto. Na M2.4 a simulação divide o terreno livre em retângulos conectados por passagens e usa A* para desviar dos obstáculos. Isso evita comparar todas as quinas da floresta entre si. O cursor é projetado no plano XZ infinito. Para cliques bloqueados ou fora da região, a busca compara as projeções nas células alcançáveis pela distância ao clique original. A rota elimina desvios com o mesmo teste de segmento da movimentação.
 
 O [campo de testes](../src/data/regions/campo-teste.json) é a referência executável do formato de região v1. O Vite importa uma região por vez. A origem é o centro de um quadrado de lado `2 × halfSize`. O campo `start` seleciona um dos pontos de `spawns`. As listas `objects` e `exits` descrevem caixas pelos centros X e Z, largura, profundidade e altura. As saídas ficam bloqueadas (`enabled: false`) e sinalizam sua proximidade em até duas unidades.
 
@@ -263,8 +263,8 @@ Nenhum repositório, serviço externo, conta de jogador ou publicação é criad
 | T14 | Abrir jogo no subcaminho do GitHub Pages | JSON, GLB, PNG e JS carregam sem 404 |
 | T15 | Explorar e combater por cinco minutos | Sem crescimento contínuo de entidades indevidas, sem erros bloqueantes |
 | T16 | Jogador visita ruína e ganha um nível | Ciclo de exploração e progressão comprovado |
-| T17 | Clicar no chão, escolher outro destino e usar WASD; repetir com zoom e janela alterados | Chegada precisa, redirecionamento, cancelamento e projeção correta; cliques fora do chão ignorados |
-| T18 | Andar contra a parede, clicar atrás dela e depois em cima da caixa | WASD para ou desliza no contato; o clique contorna a parede e rejeita o destino bloqueado |
+| T17 | Clicar no chão, escolher outro destino e usar WASD; repetir com zoom e janela alterados | Chegada precisa, redirecionamento, cancelamento e projeção correta; cliques fora da região levam à borda alcançável |
+| T18 | Andar contra a parede, clicar atrás dela e depois em cima da caixa | WASD para ou desliza no contato; o clique contorna a parede ou aproxima o avatar até a face alcançável mais próxima |
 
 Automatizar T07–T09, T13 e contratos de movimento/dados; demais podem ter verificações manuais e/ou testes de navegador. Medir performance sem confundir FPS instantâneo com experiência real.
 
@@ -316,6 +316,6 @@ O Vale de 64 × 64 inicia por padrão. O campo anterior usa `?mapa=campo`. O car
 
 ### M2.4 · Pinávia · 26/12/2026
 
-Pinávia substitui o Vale no carregamento padrão. A simulação continua usando os volumes do JSON. O recorte visual dos objetos à frente do avatar preserva as colisões. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
+Pinávia substitui o Vale no carregamento padrão. A simulação usa os volumes do JSON e os troncos gerados com semente fixa. A vegetação usa instâncias por setor, com teste alfa também nas sombras. Um plano de corte por estrutura preserva a base, as sombras e as colisões. As copas usam transparência pontilhada conforme sua posição em relação ao anão. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
 
 Os nove modelos ambientais CC0 selecionados passam a integrar o build padrão. A rocha de Rob permanece opcional, exclusivamente no servidor de desenvolvimento, conforme [[Creditos]].

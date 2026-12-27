@@ -25,18 +25,18 @@ test('mudar o JSON muda o início, a direção, as barreiras e o limite da sess�
   data.objects = [{ id: 'casa', x: 2, z: 1, width: 2, depth: 2, height: 2 }];
   const session = new GameSession(loadRegion(data, radius));
   assert.deepEqual(session.snapshot(), { x: 5, z: 1, heading: Math.PI / 2, moving: false });
-  assert.equal(session.moveTo({ x: 2, z: 1 }), false);
+  assert.equal(session.moveTo({ x: 2, z: 1 }), true);
   assert.equal(session.moveTo({ x: 0, z: -4 }), true);
   session.moveTo({ x: 30, z: 1 });
   assert.equal(session.destination()?.x, 10 - radius);
 });
 
-test('a saída futura bloqueia clique e teclado e tem aviso de proximidade', () => {
+test('a saída futura limita clique e teclado e tem aviso de proximidade', () => {
   const gate = { id: 'norte', name: 'Norte', enabled: false, x: 0, z: -15.5, width: 4, depth: 1, height: 1 };
   const region = loadRegion({ ...fixture.data, objects: [], exits: [gate] }, radius);
   const session = new GameSession(region);
   assert.equal(nearbyExit([gate], session.snapshot()), undefined);
-  assert.equal(session.moveTo(gate), false);
+  assert.equal(session.moveTo(gate), true);
   for (let tick = 0; tick < 100; tick++) session.step({ x: 0, z: -1 });
   assert.ok(Math.abs(session.snapshot().z - (-15 + radius)) < 0.00001);
   assert.equal(nearbyExit([gate], session.snapshot()), gate);
@@ -79,7 +79,8 @@ test('Pinávia mantém o sentinela livre e as três saídas acessíveis e bloque
   }
   for (const exit of pinavia.exits) {
     assert.equal(exit.enabled,false);
-    assert.ok(navigation.route(spawn,{x:exit.x*.98,z:exit.z*.98}),exit.name);
+    const near = {x:exit.x*.98,z:exit.z*.98};
+    assert.deepEqual(navigation.route(spawn,near)?.at(-1), near, exit.name);
   }
 });
 
@@ -88,4 +89,29 @@ test('A travessia de Pinávia passa pela ponte entre os trechos do córrego', ()
   assert.equal(navigation.isWalkable({x:29.5,z:0}),false);
   assert.equal(navigation.isWalkable({x:29.5,z:14}),false);
   assert.deepEqual(navigation.route({x:26,z:10},{x:34,z:10}),[{x:34,z:10}]);
+});
+
+test('a taiga é reproduzível, com troncos sólidos e longe das estradas', () => {
+  const {trees, navigation} = loadRegion(pinavia,radius);
+  assert.ok(trees.length > 500);
+  assert.deepEqual(loadRegion(pinavia,radius).trees,trees);
+  for (const tree of trees) {
+    assert.equal(navigation.isWalkable(tree),false);
+    assert.notEqual(pinavia.terrain[Math.floor(tree.z+64)]![Math.floor(tree.x+64)],'r');
+  }
+  assert.throws(()=>loadRegion({...pinavia,forest:{...pinavia.forest,spacing:0}},radius),/floresta/);
+});
+
+test('sentinela alcança as três passagens por clique, inclusive cruzando a ponte', () => {
+  const region = loadRegion(pinavia,radius);
+  const session = new GameSession(region);
+  for(const exit of pinavia.exits){
+    assert.ok(session.moveTo(exit));
+    for(let i=0;session.destination() && i<1500;i++){
+      const position=session.step({x:0,z:0});
+      assert.ok(region.navigation.isWalkable(position));
+    }
+    assert.equal(session.destination(),null);
+    assert.equal(nearbyExit(pinavia.exits,session.snapshot()),exit);
+  }
 });

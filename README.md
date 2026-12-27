@@ -13,15 +13,15 @@ npm run dev
 
 No PowerShell do Windows, use `npm.cmd ci` e `npm.cmd run dev` se a execução de scripts estiver bloqueada.
 
-Abra o endereço exibido no terminal. Use **WASD** para mover em relação à câmera ou **clique esquerdo no chão** para caminhar até um destino. Um aro temporário marca o ponto escolhido. O personagem contorna os obstáculos quando há passagem. Se o destino estiver bloqueado ou isolado, o jogo mostra **Destino inacessível**. Outro clique muda o destino, e o movimento pelo teclado cancela a caminhada automática. A **roda do mouse** e os botões **− / +** ajustam o zoom. As coordenadas X e Z indicam o deslocamento. A perda de foco pausa a simulação e cancela a caminhada automática.
+Abra o endereço exibido no terminal. Use **WASD** para mover em relação à câmera ou **clique esquerdo no chão** para caminhar até um destino. O personagem contorna obstáculos. Se o clique cair em uma área bloqueada, isolada ou além do mapa, o aro indica o ponto alcançável mais próximo. Outro clique muda o destino, e o movimento pelo teclado cancela a caminhada automática. A **roda do mouse** e os botões **− / +** ajustam o zoom. As coordenadas X e Z indicam o deslocamento. A perda de foco pausa a simulação e cancela a caminhada automática.
 
 ### Pinávia
 
 O anão F14 de 1,40 m usa a textura original de 64 × 64 e os clipes Idle e Run. O avatar geométrico cobre o carregamento e eventuais falhas.
 
-Os nove GLBs CC0 de árvores e peças medievais em `src/assets/environment/pinavia/` são carregados automaticamente em desenvolvimento e produção. Nenhuma cópia manual é necessária.
+Pinávia inclui 687 coníferas com colisão, arbustos, grama, terreno e água texturizados. A câmera baixa estruturas que encobrem o anão e atenua copas em primeiro plano. Os seis GLBs medievais e as seis texturas de vegetação CC0 em `src/assets/environment/pinavia/` são carregados automaticamente.
 
-A rocha do pacote PSX Large Terrain Rock Pack 2 tem licença restritiva para redistribuição. Para testá-la localmente, coloque `SM_RP2_Rock_2m_0.glb` em `local-assets/pinavia/` e inicie o Vite. A produção sempre usa a rocha geométrica original. Consulte [Créditos](docs/Creditos.md).
+A rocha do pacote PSX Large Terrain Rock Pack 2 tem licença restritiva para redistribuição. Para testá-la localmente, coloque `SM_RP2_Rock_2m_0.glb` em `local-assets/pinavia/` e inicie o Vite. O arquivo opcional `gltf/stone/Stone_1.glb` do PSX Nature Foliage Pack funciona na mesma pasta. Reinicie o Vite após copiar os arquivos. A produção sempre usa a rocha geométrica original. Consulte [Créditos](docs/Creditos.md).
 
 ## Editar a região da M2.3
 
@@ -37,9 +37,9 @@ npm run build
 npm run preview
 ```
 
-Os testes unitários cobrem o ponto de início, a velocidade de 4 unidades/s, a diagonal normalizada, o mapeamento WASD, os limites do terreno, as colisões, o deslizamento lateral, as rotas acessíveis e a rejeição de destinos bloqueados ou isolados. O build verifica os tipos e gera o site em `dist/`. O preview serve o build localmente.
+Os testes unitários cobrem o ponto de início, a velocidade de 4 unidades/s, a diagonal normalizada, o mapeamento WASD, os limites do terreno, as colisões, o deslizamento lateral, as rotas acessíveis e a aproximação de destinos bloqueados ou isolados. O build verifica os tipos e gera o site em `dist/`. O preview serve o build localmente.
 
-Para conferir a M2.1, ande contra a parede. Continue em diagonal para deslizar ao longo dela. A partir do ponto inicial, clique no chão atrás da parede e observe o desvio. Clique diretamente sobre uma caixa para verificar o aviso de destino inacessível. Experimente interromper a rota com WASD e repetir o clique após alterar o zoom.
+Para conferir a M2.1, ande contra a parede. Continue em diagonal para deslizar ao longo dela. A partir do ponto inicial, clique no chão atrás da parede e observe o desvio. Clique diretamente sobre uma caixa para conferir a parada junto à face mais próxima. Experimente interromper a rota com WASD e repetir o clique após alterar o zoom.
 
 Para conferir a M2.2, mova-se com WASD, solte as teclas e clique no chão. O avatar alterna entre repouso e corrida conforme o deslocamento. A velocidade de navegação continua em 4 unidades/s. Ao parar contra um obstáculo, o avatar volta ao repouso.
 

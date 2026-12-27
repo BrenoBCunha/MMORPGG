@@ -60,7 +60,7 @@ O mundo deve parecer contínuo ao jogador, porém seu conteúdo será organizado
 
 ### Região piloto — Pinávia
 
-A aldeia de 128 × 128 unidades é a região piloto. O sentinela começa junto à torre de vigia. O anão F14 é o avatar provisório. As três passagens permanecem bloqueadas.
+A aldeia de 128 × 128 unidades é a região piloto. O sentinela começa junto à torre de vigia. O anão F14 é o avatar provisório. As três passagens permanecem bloqueadas. A taiga de Pinávia tem bosques densos de pinheiros, clareiras, grama e arbustos. Estruturas em primeiro plano ocultam a parte superior quando encobrem o personagem. As copas que interferem na visão perdem opacidade.
 
 ### Proposta anterior — Vale do Alvorecer
 
@@ -157,7 +157,7 @@ O jogador seleciona uma criatura hostil e utiliza ações dirigidas a ela. Não 
 | Esc | Limpar alvo / abrir menu quando não houver alvo |
 | Roda do mouse | Aproximar/afastar a câmera dentro dos limites |
 
-O movimento por clique foi aprovado para implementação no explorador 3D em 21/12/2026. Um novo clique substitui o destino. O movimento por WASD assume o controle, e perder o foco cancela a caminhada automática. A seleção de inimigos terá prioridade sobre o movimento por clique quando o combate for implementado. Habilidades adicionais e remapeamento poderão ser avaliados depois.
+O movimento por clique foi aprovado para implementação no explorador 3D em 21/12/2026. Cliques em áreas inacessíveis ou fora do mapa aproximam o personagem até o ponto alcançável mais próximo. Um novo clique substitui o destino. O movimento por WASD assume o controle, e perder o foco cancela a caminhada automática. A seleção de inimigos terá prioridade sobre o movimento por clique quando o combate for implementado. Habilidades adicionais e remapeamento poderão ser avaliados depois.
 
 ### Fluxo de combate
 

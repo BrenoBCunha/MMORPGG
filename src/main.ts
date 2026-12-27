@@ -31,7 +31,7 @@ function start(): void {
   let world: WorldRenderer;
 
   try {
-    world = new WorldRenderer(viewport, current, region.data);
+    world = new WorldRenderer(viewport, current, region.data, region.trees);
     world.render(current, current, 0, 0, null);
   } catch (error) {
     console.error(error);
