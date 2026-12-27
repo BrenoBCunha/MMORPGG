@@ -9,4 +9,11 @@
 ## Skills do projeto
 
 - As skills ficam em `.agents/skills/<nome>/SKILL.md`. Use somente as relevantes para a tarefa; no Codex elas podem ser descobertas pelo checkout. No ChatGPT com apenas conector GitHub, leia explicitamente o SKILL.md pertinente. Consulte `docs/SKILLS.md` quando precisar escolher; não carregue todos os arquivos.
-- Use `mmorpg-token-economy` para economia de contexto/RTK e `caveman` quando o usuário solicitar concisão; use `caveman-compress` apenas em arquivo de prosa explicitamente indicado.
+- Leia e aplique `mmorpg-token-economy` e `caveman` em toda sessão de desenvolvimento. Consulte `docs/SKILLS.md` e carregue todas as demais skills pertinentes à tarefa, sem carregar as irrelevantes. Use Caveman por padrão (lite para explicações didáticas, full para respostas curtas), preservando precisão, avisos, testes e detalhes solicitados. Use `caveman-compress` apenas em arquivo de prosa explicitamente indicado.
+
+## RTK — protocolo obrigatório de desenvolvimento
+
+- No início de cada sessão com terminal, verifique `rtk --version`, `rtk help` e `rtk gain` antes dos comandos de exploração. Se disponível, prefixe sistematicamente com `rtk` os comandos suportados (Git, leitura/busca e testes/build, conforme a ajuda da versão instalada). Comandos não suportados usam saída normal ou filtragem direcionada.
+- Se RTK estiver ausente, informe a limitação e use consultas focadas e logs compactos; instale o binário oficial no ambiente da sessão somente se permitido e viável. Não altere hooks, proxies ou configurações globais sem autorização. A instalação local não disponibiliza RTK automaticamente em sessões remotas ou no conector GitHub.
+- Preserve códigos de saída, erros e avisos relevantes; consulte a saída integral quando necessário para diagnóstico, segurança ou validação. Não sacrifique cobertura de testes para reduzir tokens.
+- Ao concluir uma implementação, consulte `rtk gain` quando disponível e informe a economia estimada atribuída ao RTK (não ao consumo total de tokens do modelo), ou declare que não foi possível medir. Registre a indisponibilidade quando aplicável, sem inventar métricas.
