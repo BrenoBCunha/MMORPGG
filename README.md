@@ -17,9 +17,9 @@ Abra o endereço exibido no terminal. Use **WASD** para mover em relação à c�
 
 ### Pinávia
 
-O anão F14 de 1,40 m usa a textura original de 64 × 64 e os clipes Idle e Run. O avatar geométrico cobre o carregamento e eventuais falhas.
+O anão F14 de 1,40 m usa a textura original de 64 × 64 e os clipes de repouso e corrida do Quaternius adaptados ao seu esqueleto. Veja o [processo de adaptação](docs/PIPELINE_3D.md). O avatar geométrico cobre o carregamento e eventuais falhas.
 
-Pinávia inclui 687 coníferas com colisão, arbustos, grama, terreno e água texturizados. A câmera baixa estruturas que encobrem o anão e atenua copas em primeiro plano. Os seis GLBs medievais e as seis texturas de vegetação CC0 em `src/assets/environment/pinavia/` são carregados automaticamente.
+Pinávia inclui 687 coníferas com colisão, arbustos, grama, terreno e água texturizados. O gramado escuro recebe sombras de contato. Seis barris têm posição e colisão na planta. A câmera baixa estruturas que encobrem o anão e atenua copas em primeiro plano. Os seis GLBs medievais e as seis texturas de vegetação CC0 em `src/assets/environment/pinavia/` são carregados automaticamente.
 
 A rocha do pacote PSX Large Terrain Rock Pack 2 tem licença restritiva para redistribuição. Para testá-la localmente, coloque `SM_RP2_Rock_2m_0.glb` em `local-assets/pinavia/` e inicie o Vite. O arquivo opcional `gltf/stone/Stone_1.glb` do PSX Nature Foliage Pack funciona na mesma pasta. Reinicie o Vite após copiar os arquivos. A produção sempre usa a rocha geométrica original. Consulte [Créditos](docs/Creditos.md).
 

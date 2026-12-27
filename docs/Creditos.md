@@ -1,15 +1,17 @@
 # Pinávia
 
-Planta e anão Dwarf_Textured_v01 fornecidos pelo autor do projeto (F14, atlas 64 × 64, Idle e Run). As versões geométricas do cenário foram criadas para o jogo.
+Planta e anão Dwarf_Textured_v01 fornecidos pelo autor do projeto (F14, atlas 64 × 64). As versões geométricas do cenário foram criadas para o jogo.
 
 ## Recursos versionados
+
+- [Universal Animation Library Standard](https://quaternius.com/packs/universalanimationlibrary.html) — Quaternius, CC0 1.0. Repouso e corrida (Jog_Fwd_Loop) reaproveitados da adaptação da M2.2 e transferidos para o esqueleto F14. Ver [[PIPELINE_3D]].
 
 - [PSX style going medieval](https://valsekamerplant.itch.io/psx-style-going-medieval) — valsekamerplant, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Arquivo PSX Modular Medieval Pack. Inclui roof_red, roof_straw, door_wood, window_square, barrel e chimney.
 - [Ultimate Retro PSX Tree Pack](https://elegantcrow.itch.io/ultimate-retro-psx-tree-pack) — Elegant Crow, CC0 1.0. Usa as texturas de coníferas tree056, tree061 e tree066 extraídas dos GLBs em planos cruzados. O autor declara usar imagens de Pixabay e Pexels. São mantidas as texturas transformadas do pacote, sem distribuir imagens-fonte avulsas.
 
 - [Retro PSX Nature Pack](https://elegantcrow.itch.io/retro-psx-nature-pack) — Elegant Crow, CC0 1.0. Texturas de verão bush2, bush5 e grass_bush do arquivo retro_nature_pack.zip. Créditos adicionais do autor para ambientCG.
 
-Arquivos selecionados dos pacotes fornecidos pelo autor do MMORPG. A vegetação usa PNGs de 128 × 128. As texturas procedurais de terreno, água e superfícies são originais do projeto.
+Arquivos selecionados dos pacotes fornecidos pelo autor do MMORPG. A vegetação usa PNGs de 128 × 128. As texturas procedurais de terreno, água e superfícies são originais do projeto e têm 256 × 256.
 
 ## Recursos somente locais
 

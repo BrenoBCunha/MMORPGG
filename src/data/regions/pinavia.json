@@ -713,7 +713,13 @@
       "depth": 1,
       "height": 8,
       "variant": 2
-    }
+    },
+    {"kind": "barrel", "id": "barril-bloco-6", "x": -8.35, "z": -24.36, "width": 0.86, "depth": 0.86, "height": 1},
+    {"kind": "barrel", "id": "barril-bloco-8", "x": 9.65, "z": -24.36, "width": 0.86, "depth": 0.86, "height": 1},
+    {"kind": "barrel", "id": "barril-bloco-12", "x": 13.75, "z": -11.36, "width": 0.86, "depth": 0.86, "height": 1},
+    {"kind": "barrel", "id": "barril-bloco-16", "x": 38.35, "z": -0.36, "width": 0.86, "depth": 0.86, "height": 1},
+    {"kind": "barrel", "id": "barril-bloco-20", "x": -32.35, "z": 14.64, "width": 0.86, "depth": 0.86, "height": 1},
+    {"kind": "barrel", "id": "barril-bloco-24", "x": -22.5, "z": 27.64, "width": 0.86, "depth": 0.86, "height": 1}
   ],
   "exits": [
     {

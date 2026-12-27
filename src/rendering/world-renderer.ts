@@ -38,7 +38,7 @@ export class WorldRenderer {
   #scene = new Scene();
   #camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   #cameraOffset = new Vector3();
-  #sun = new DirectionalLight(0xffe6c4, 2);
+  #sun = new DirectionalLight(0xffe6c4, 2.15);
   #lightOffset = new Vector3(-18, 32, 22);
   #lightRotation = new Quaternion().setFromRotationMatrix(
     new Matrix4().lookAt(this.#lightOffset, new Vector3(), new Vector3(0, 1, 0)),
@@ -72,7 +72,8 @@ export class WorldRenderer {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
-    this.#scene.add(terrainMesh(region));
+    const terrain = terrainMesh(region);
+    this.#scene.add(terrain);
     const addBox = (object: RegionObject, color: number) => {
       const { width, depth, height, x, z } = object;
       const material = new MeshStandardMaterial({ color });
@@ -86,18 +87,20 @@ export class WorldRenderer {
       if (item.kind === 'water') {
         const water = new Mesh(
           new PlaneGeometry(item.width, item.depth),
-          new MeshStandardMaterial({ color: 0x55969e, map: grain(item.width, item.depth, true) }),
+          new MeshStandardMaterial({ color: 0x426e71, map: grain(item.width, item.depth, true) }),
         );
         water.rotation.x = -Math.PI / 2;
         water.position.set(item.x, item.height, item.z);
         water.receiveShadow = true;
         this.#scene.add(water);
-      } else if (!['tree', 'house', 'shed', 'limit', 'tower', 'well'].includes(item.kind ?? '')) {
+      } else if (
+        !['tree', 'house', 'shed', 'limit', 'tower', 'well', 'barrel'].includes(item.kind ?? '')
+      ) {
         addBox(item, item.kind === 'ruin' ? 0x898491 : 0x947b62);
       }
     }
     for (const exit of region.exits) addBox(exit, 0xc39246);
-    vegetation(
+    terrain.material.aoMap = vegetation(
       this.#scene,
       region,
       [...region.objects.filter((o) => o.kind === 'tree'), ...trees],
@@ -124,7 +127,7 @@ export class WorldRenderer {
     this.#scene.add(
       sunlight,
       sunlight.target,
-      new HemisphereLight(0xe4eefc, 0x6b7168, 1.45),
+      new HemisphereLight(0xe4eefc, 0x615b49, 1.27),
       this.#avatar.model,
       this.#destinationMarker,
     );
