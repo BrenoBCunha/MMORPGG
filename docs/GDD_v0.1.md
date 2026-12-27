@@ -58,7 +58,11 @@ A primeira versão precisa demonstrar o ciclo curto completo e uma pequena explo
 
 O mundo deve parecer contínuo ao jogador, porém seu conteúdo será organizado em arquivos de região independentes, conectados por caminhos físicos, pontes e passagens. Quando possível, a transição ocorrerá sem tela de carregamento longa.
 
-### Região piloto — Vale do Alvorecer (nome provisório)
+### Região piloto — Pinávia
+
+A aldeia de 128 × 128 unidades é a região piloto. O sentinela começa junto à torre de vigia. O anão F14 é o avatar provisório. As três passagens permanecem bloqueadas.
+
+### Proposta anterior — Vale do Alvorecer
 
 Proposta de uma região autoral com aproximadamente 128 × 128 unidades de mundo (1 unidade ≈ 1 metro de referência), com caminhos que possam ser percorridos a pé. O tamanho será revisto com testes de câmera.
 
@@ -200,7 +204,7 @@ A estética combinará formas simples, volumes definidos e texturas originais, p
 | Fundo | Céu e neblina suaves e discretos; sem efeitos que escondam gameplay |
 | Interface | Medieval sóbria, contrastada, legível e distinta das referências |
 
-Orçamento artístico experimental: 500–1.500 triângulos por personagem principal, 200–800 por criatura, 100–600 por árvore modular, 100–2.000 por casa, a ajustar por repetição, distância e testes. Texturas artísticas respeitam o máximo de 256×256; resolução do canvas, tela, framebuffer e mapas de sombra não são texturas artísticas e não precisam ter 64 pixels.
+Orçamento artístico experimental: 500–1.500 triângulos por personagem principal, 200–800 por criatura, 100–600 por árvore modular, 100–2.000 por casa, a ajustar por repetição, distância e testes. Texturas artísticas respeitam o máximo de 256×256; resolução do canvas, tela, framebuffer e mapas de sombra não são texturas artísticas e não seguem esse limite.
 
 ### Produção de recursos com ChatGPT
 

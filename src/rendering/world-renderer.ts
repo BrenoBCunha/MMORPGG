@@ -35,6 +35,7 @@ export class WorldRenderer {
   #camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   #cameraOffset = new Vector3();
   #lookAt = new Vector3();
+  #focus = new Vector3();
   #avatar = createAvatar();
   #clickSurfaces: Mesh[];
   #raycaster = new Raycaster();
@@ -121,7 +122,7 @@ export class WorldRenderer {
       this.#avatar.model, this.#destinationMarker,
     );
 
-    void populate(this.#scene, region.objects, this.#clickSurfaces).catch(console.warn);
+    void populate(this.#scene, region.objects, this.#clickSurfaces, this.#focus, region.bridge).catch(console.warn);
     const elevation = MathUtils.degToRad(settings.elevationDegrees);
     const distance = 30;
     const horizontalDistance = Math.cos(elevation) * distance;
@@ -178,6 +179,7 @@ export class WorldRenderer {
     const x = MathUtils.lerp(previous.x, current.x, alpha);
     const z = MathUtils.lerp(previous.z, current.z, alpha);
     const avatar = this.#avatar.model;
+    this.#focus.set(x, 0.7, z);
     avatar.position.set(x, 0, z);
 
     // Escolhe o giro curto quando o ângulo cruza -π ou π.

@@ -1,4 +1,17 @@
-# Ambiente do Vale
+# Pinávia
+
+Planta e anão Dwarf_Textured_v01 fornecidos pelo autor do projeto (F14, atlas 64 × 64, Idle e Run). As versões geométricas do cenário foram criadas para o jogo.
+
+Complementos locais enviados pelo autor, fora do Git enquanto a redistribuição não for confirmada.
+
+- PSX Modular Medieval — telhados de palha e telha, porta, janela, barril e chaminé.
+- Ultimate Retro Tree Pack — tree031, tree037 e tree055.
+- GLB Exports — SM_RP2_Rock_2m_0.
+
+As imagens embutidas maiores que 256 × 256 foram reduzidas para o pacote local. O arquivo rocks.rar não foi necessário.
+
+## Histórico do Vale (modelos removidos)
+
 
 Modelos do Sketchfab sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptações para o protótipo incluem texturas de 64 × 64, simplificação dos materiais, seleção de peças e ajustes de escala e posição.
 

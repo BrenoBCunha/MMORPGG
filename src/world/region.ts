@@ -10,6 +10,7 @@ export type RegionData = {
   id: string;
   name: string;
   halfSize: number;
+  bridge?: RegionObject;
   terrain?: string[];
   start: string;
   spawns: Spawn[];
@@ -53,6 +54,11 @@ export function loadRegion(data: RegionData, radius: number) {
     requireValue(exit.enabled === false, `A saída ${exit.id} deve usar enabled: false nesta versão.`);
   }
   const solids = [...objects, ...exits];
+  if (data.bridge) {
+    const {x,z,width,depth} = data.bridge;
+    requireValue([x,z,width,depth].every(Number.isFinite) && width > 0 && depth > 0 && Number.isFinite(data.bridge.height) && data.bridge.height > 0
+      && Math.abs(x)+width/2 <= halfSize && Math.abs(z)+depth/2 <= halfSize, 'Ponte inválida.');
+  }
   for (const item of solids) {
     const { width, depth, height, x, z } = item;
     requireValue([width, depth, height].every(n => Number.isFinite(n) && n > 0),

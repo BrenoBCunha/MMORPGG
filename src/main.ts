@@ -1,4 +1,4 @@
-import vale from './data/regions/vale.json' with { type: 'json' };
+import pinavia from './data/regions/pinavia.json' with { type: 'json' };
 import './style.css';
 import prototype from './data/prototype.json' with { type: 'json' };
 import field from './data/regions/campo-teste.json' with { type: 'json' };
@@ -16,7 +16,7 @@ function start(): void {
   try {
     const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('mapa') === 'previa'
       ? sessionStorage.getItem('region-preview') : null;
-    region = loadRegion(preview ? JSON.parse(preview) : new URLSearchParams(location.search).get('mapa') === 'campo' ? field : vale, prototype.player.radius);
+    region = loadRegion(preview ? JSON.parse(preview) : new URLSearchParams(location.search).get('mapa') === 'campo' ? field : pinavia, prototype.player.radius);
   } catch (error) {
     hud.showUnavailable(error instanceof Error ? error.message : 'Dados de região inválidos.');
     return;

@@ -18,7 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 | Movimento, colisão, rotas | [game-session.ts](../src/simulation/game-session.ts), [navigation.ts](../src/simulation/navigation.ts) | [movement](../tests/movement.test.ts), [navigation](../tests/navigation.test.ts) |
 | Controles | [keyboard.ts](../src/input/keyboard.ts), [movement.ts](../src/input/movement.ts) | [movement](../tests/movement.test.ts) |
 | Câmera, avatar, modelos | [world-renderer.ts](../src/rendering/world-renderer.ts), [avatar.ts](../src/rendering/avatar.ts), [environment.ts](../src/rendering/environment.ts) | validar no navegador |
-| Regiões e parâmetros | [region.ts](../src/world/region.ts), [vale.json](../src/data/regions/vale.json), [prototype.json](../src/data/prototype.json) | [region](../tests/region.test.ts) |
+| Regiões e parâmetros | [region.ts](../src/world/region.ts), [pinavia.json](../src/data/regions/pinavia.json), [prototype.json](../src/data/prototype.json) | [region](../tests/region.test.ts) |
 | Editor de mapas | [mapa.ts](../tools/mapa.ts), [blueprint.ts](../tools/blueprint.ts) | [blueprint](../tests/blueprint.test.ts) |
 | HUD | [hud.ts](../src/ui/hud.ts), [style.css](../src/style.css) | validar no navegador |
 
