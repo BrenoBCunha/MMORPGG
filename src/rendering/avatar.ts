@@ -12,6 +12,7 @@ export function createAvatar() {
 
   let playback: Awaited<ReturnType<typeof loadAnimatedAvatar>> | undefined;
   let runWeight = 0;
+  let running = false;
   let gaitPhase = 0;
   let stride = 0;
 
@@ -31,6 +32,9 @@ export function createAvatar() {
     model,
     update(moving: boolean, elapsed: number) {
       if (playback) {
+        // O clipe do Quaternius começa no contato do pé esquerdo.
+        if (moving && !running && runWeight < 0.1) playback.run.reset().play();
+        running = moving;
         runWeight = MathUtils.damp(runWeight, Number(moving), 16, elapsed);
         playback.idle.setEffectiveWeight(1 - runWeight);
         playback.run.setEffectiveWeight(runWeight);
@@ -59,6 +63,8 @@ async function loadAnimatedAvatar(url: string, height: number, rotation: number)
   const mixer = new AnimationMixer(scene);
   const idle = mixer.clipAction(idleClip).play();
   const run = mixer.clipAction(runClip).setEffectiveWeight(0).play();
+  // Cadência do F14 para a velocidade de 4 unidades/s.
+  run.setEffectiveTimeScale(1.18);
   mixer.update(0);
 
   scene.rotation.y = rotation;
