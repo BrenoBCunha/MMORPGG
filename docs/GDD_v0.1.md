@@ -20,8 +20,8 @@ Um MMORPG original de fantasia medieval clássica, em 3D com câmera isométrica
 | Gênero final | MMORPG 3D de fantasia medieval clássica |
 | Perspectiva | Isométrica |
 | Combate | Seleção de alvos (tab target) |
-| Visual | Ambiente 3D low poly com referência em Age of Empires II: Definitive Edition. Personagens em estilo PS2 estilizado |
-| Texturas | Máximo de 256 × 256 pixels por textura artística, inclusive atlas; usar mais de um arquivo se necessário |
+| Visual | Mundo 3D com renderização ambiental híbrida (sprites 2D em posições 3D), referência visual geral de Age of Empires II: Definitive Edition e personagens 3D estilizados |
+| Texturas | Resolução adaptativa por recurso; sprites de casas 256 px e árvores 512 px no maior lado como referência aprovada; sem teto universal de texturas ou atlas |
 | Mundo | Aberto, dividido em regiões |
 | Inspirações | Tibia: progressão de longo prazo; World of Warcraft: riqueza do mundo e exploração |
 | Produção | ChatGPT para design, código, testes, documentação e criação de recursos originais; GitHub para versionamento e hospedagem do cliente |
@@ -182,9 +182,9 @@ Usar valores testáveis e ajustar com partidas. Inimigos podem ficar ociosos, pa
 
 ## 6. Direção visual
 
-Para o ambiente, Age of Empires II: Definitive Edition orienta a leitura dos telhados, o contraste entre caminhos e vegetação e o agrupamento de detalhes à distância. Manter arte original, motor 3D, geometria econômica e limite de 256 × 256 por textura, inclusive atlas. Ver [[M2.5.1a]].
+Para o ambiente, Age of Empires II: Definitive Edition orienta a leitura isométrica, os materiais naturais, a iluminação incorporada à imagem, as sombras próprias, os telhados e o agrupamento orgânico da vegetação. Em 27/12/2026 o autor aprovou sprites para o ambiente estático em mundo 3D, preservando arte original, terreno tridimensional, personagens animados 3D e simulação independente. Ver [[M2.5.1b-Sprites]] e [[PIPELINE_3D]].
 
-A estética combinará formas simples, volumes definidos e texturas originais, pixeladas e pintadas à mão/proceduralmente geradas. Não é necessário simular todos os defeitos técnicos do hardware antigo.
+A estética prioriza volumes convincentes, detalhes de materiais, silhuetas reconhecíveis e leitura no enquadramento real. Pixelização controlada é uma escolha visual, não obrigação de reduzir resolução ou geometria até prejudicar a qualidade. A imagem pode vir de renderização de modelos de alta resolução; geração direta por IA é alternativa experimental, não requisito.
 
 ### Câmera e enquadramento
 
@@ -196,23 +196,23 @@ A estética combinará formas simples, volumes definidos e texturas originais, p
 
 | Elemento | Direção inicial |
 |---|---|
-| Textura | 16×16, 32×32, 64×64, 128×128 ou 256×256; máximo de 256 em largura e altura |
+| Textura e sprite | Dimensionar conforme categoria, projeção, zoom e custo. Casas: 256 px; árvores: 512 px (maior lado, proporção preservada), referências aprovadas a 1080p, não limites. Atlas e texturas de materiais têm orçamento por recurso. |
 | Filtro | Nearest na ampliação; testar mipmaps na redução para conter cintilação |
-| Geometria | Silhuetas low poly; usar poucos materiais e reaproveitar componentes |
+| Geometria | Econômica para malhas em tempo real; fontes offline podem ser detalhadas. Reutilizar recursos e manter colisores independentes da representação visual. |
 | Personagem | Modelo humanoide articulado simples com roupa original, leitura clara em vista superior |
-| Vegetação | Copas e galhos simplificados, agrupamentos variados, escala coerente |
-| Construções | Kit modular: parede, telhado, porta, janela, cerca e ruína |
-| Luz | Sol direcional e luz ambiente/hemisférica, sombras simples |
+| Vegetação | Sprites com volume, autossombreamento, transparência entre galhos, variação natural e escala coerente; malhas quando justificadas. |
+| Construções | Sprites originais para estruturas estáticas, materiais ricos e implantação coerente; malhas quando a interação ou geometria exigir. |
+| Luz | Luz coerente entre sprites e 3D; autossombras incorporadas nos sprites, sombras projetadas separadas, sem dupla iluminação. |
 | Fundo | Céu e neblina suaves e discretos; sem efeitos que escondam gameplay |
 | Interface | Medieval sóbria, contrastada, legível e distinta das referências |
 
-Orçamento artístico experimental: 500–1.500 triângulos por personagem principal, 200–800 por criatura, 100–600 por árvore modular, 100–2.000 por casa, a ajustar por repetição, distância e testes. Texturas artísticas respeitam o máximo de 256×256; resolução do canvas, tela, framebuffer e mapas de sombra não são texturas artísticas e não seguem esse limite.
+Orçamentos geométricos experimentais anteriores servem apenas como referência para malhas em tempo real, não para modelos fonte offline. Não há teto universal de resolução artística; validar cada escolha com comparação visual no jogo, tamanho de download, memória GPU, filtragem e desempenho. Resolução de tela e mapas auxiliares têm orçamentos próprios.
 
 ### Produção de recursos com ChatGPT
 
 1. Definir ficha de cada modelo (dimensões, material, silhueta e função).
-2. Criar protótipo de malha e UV por código; gerar texturas originais ou procedurais.
-3. Validar dimensão real e aparência do arquivo, inclusive na câmera do jogo.
+2. Para ambiente estático, pré-renderizar modelo original na câmera e luz do jogo ou testar geração direta de sprite original. Para recursos 3D, preparar malha e UV, rig quando necessário e texturas.
+3. Validar escala, pivô, recorte alfa, sombra, oclusão e aparência na câmera do jogo. Mapas de profundidade e colisores devem ser validados separadamente.
 4. Exportar recursos em GLB quando fizer sentido; registrar origem e licença.
 5. Criar variantes reaproveitando geometria e materiais, sem copiar conteúdo protegido.
 
@@ -234,7 +234,7 @@ Na v0.1, é aceitável usar malhas provisórias de boa leitura. Modelagem detalh
 
 - [x] Um avatar controlável e câmera isométrica funcional.
 - [ ] Terreno navegável com refúgio, bosque, ruína, trilhas e saída futura.
-- [ ] Colisões, modelos originais simples e texturas no máximo 256×256.
+- [ ] Colisões independentes, recursos originais e resolução artística validada por categoria.
 - [ ] Seleção Tab/clique, ataque básico, golpe especial, inimigos e feedback.
 - [ ] XP, nível, moedas, derrota, reaparecimento e retorno ao refúgio.
 - [ ] HUD mínima e progresso salvo localmente.

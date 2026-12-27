@@ -6,6 +6,8 @@
 - O GitHub Actions regenera o grafo após alterações na main (ver `docs/GRAPHIFY.md`). Em uma branch ainda não integrada, verifique se o grafo está atualizado em relação ao código; regenere localmente se necessário ou use buscas focadas. Antes de confiar no grafo, confira a execução da automação e `graphify-out/SOURCE_COMMIT` quando disponível. Atualize status/decisões/documentos pertinentes sem duplicação. Não exponha segredos, assets privados ou chaves ao indexador.
 - Respeite GDD, Plano Técnico, escopo atual e instruções do autor. Não altere decisões artísticas, arquitetura ou custos sem aprovação. Não implemente multiplayer antes da etapa prevista. Valide mudanças de código com `npm test` e `npm run build`.
 
+- Direção artística aprovada em 27/12/2026: ambiente híbrido, com sprites 2D de arte original em mundo 3D e referência visual geral de Age of Empires II: Definitive Edition. Para recursos estáticos, prefira sprites; mantenha personagens animados, terreno e simulação 3D. Resoluções de referência (maior lado): casas 256 px, árvores 512 px, avaliadas a 1080p; não são tetos. Não imponha limite universal às texturas ou atlas. Escolha conforme legibilidade, zoom, memória e desempenho. Geração direta de sprites por IA é um fluxo experimental, sujeito aos mesmos critérios de integração e licença. Consulte `docs/GDD_v0.1.md` §6 e `docs/PIPELINE_3D.md`.
+
 ## Skills do projeto
 
 - As skills ficam em `.agents/skills/<nome>/SKILL.md`. Use somente as relevantes para a tarefa; no Codex elas podem ser descobertas pelo checkout. No ChatGPT com apenas conector GitHub, leia explicitamente o SKILL.md pertinente. Consulte `docs/SKILLS.md` quando precisar escolher; não carregue todos os arquivos.
