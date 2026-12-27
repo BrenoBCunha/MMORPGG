@@ -19,7 +19,7 @@ O GitHub Pages distribui HTML, CSS, JavaScript e recursos estáticos; não execu
 | Vite | Servidor de desenvolvimento e geração estática do diretório dist |
 | JSON | Dados de regiões, criaturas, itens futuros, habilidades e configuração |
 | GLB/glTF | Modelos tridimensionais reutilizáveis; inicialmente geometria procedural quando mais simples |
-| PNG | Texturas artísticas originais de 16, 32 ou 64 pixels por dimensão |
+| PNG | Texturas artísticas originais de 16, 32, 64, 128 ou 256 pixels por dimensão |
 | localStorage | Único slot de salvamento local versionado; inválidos são tratados sem travar |
 | Vitest ou equivalente | Testes unitários da simulação, progressão e serialização |
 | Git + GitHub + GitHub Actions | Histórico, revisão, teste, build e publicação do cliente |
@@ -149,7 +149,7 @@ O carregador valida versão, IDs, dimensões, limites e espaço para o personage
 - `OrthographicCamera`, acompanhando o jogador; câmera inicial a 45° de azimute e 35,3° de elevação; altura aparente e zoom controláveis via frustum.
 - Criar recursos reutilizáveis e catalogados por ID; compartilhar geometrias, materiais e texturas.
 - Definir `NearestFilter` para ampliação e testar `NearestMipmapNearestFilter` ou mipmaps mais suaves na redução. Marcar texturas de cor em sRGB.
-- Validar largura e altura de todas as texturas artísticas, inclusive as embutidas em GLB, no máximo 64. Mapas de sombra e framebuffer são recursos de renderização, não arte.
+- Validar largura e altura de todas as texturas artísticas, inclusive as embutidas em GLB, no máximo 256. Mapas de sombra e framebuffer são recursos de renderização, não arte.
 - Luz hemisférica + direcional; sombras moderadas e configuração para reduzir custo.
 - Reutilizar objetos repetidos com `InstancedMesh` quando medição mostrar necessidade; limitar draw calls, descartar geometrias fora de uso e evitar alocações por frame.
 - HUD em HTML, atualizada sem reconstruir toda a interface a cada quadro.
@@ -177,7 +177,7 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 |---|---|---|
 | M0 — Fundação | GDD aprovado | Skeleton TypeScript/Vite, lint/typecheck conforme configuração, testes e build; documentação no Git |
 | M1 — Explorador 3D | M0 | Terreno plano, personagem placeholder, câmera isométrica, WASD, movimento por clique e zoom; navegação sem queda |
-| M2 — Região piloto | M1 | Dados JSON, colisões, vila, bosque e ruína; passagem bloqueada; primeiros modelos e texturas ≤64 |
+| M2 — Região piloto | M1 | Dados JSON, colisões, vila, bosque e ruína; passagem bloqueada; primeiros modelos e texturas ≤256 |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |
@@ -214,7 +214,7 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 1. **M2.1.** Obstáculos simples, colisão com teclas e rota por clique. Implementada com caixas no campo de testes.
 2. **M2.2.** Avatar humanoide GLB com escala ajustada, animações de repouso e corrida ligadas ao deslocamento da simulação e transição suave entre os clipes.
 3. **M2.3.** Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
-4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 64 × 64. Validar a navegação e a legibilidade antes de introduzir o combate.
+4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 256 × 256. Validar a navegação e a legibilidade antes de introduzir o combate.
 
 **Registro da M2.1 (21/12/2026).** Os 19 testes unitários e o build passaram. No Chromium 158 headless com SwiftShader, o build estático em `/MMORPGG/` passou nos testes de colisão e deslizamento com WASD, desvio e chegada por clique, destino bloqueado, cancelamento pelo teclado e por perda de foco simulada, zoom e redimensionamento. O Vite manteve o aviso de tamanho do bundle JS, de aproximadamente 545 kB minificado e 137 kB com gzip.
 
@@ -251,7 +251,7 @@ Nenhum repositório, serviço externo, conta de jogador ou publicação é criad
 | T02 | Andar com WASD e duas teclas juntas | Direção coerente; velocidade diagonal não aumenta |
 | T03 | Andar contra parede, limites e árvores | Não passa pelos obstáculos; não cai do mundo |
 | T04 | Alterar zoom e janela | Câmera acompanha, HUD continua legível |
-| T05 | Verificar tamanhos de texturas | Todas as texturas artísticas têm largura e altura ≤64 |
+| T05 | Verificar tamanhos de texturas | Todas as texturas artísticas têm largura e altura ≤256 |
 | T06 | Percorrer Tab e clicar em hostis | Seleção previsível, feedback e vida corretos |
 | T07 | Atacar fora de alcance, atrás de obstáculo ou em cooldown | Ataque rejeitado e nenhuma recompensa gerada |
 | T08 | Derrotar inimigo, repetir comando no mesmo tick | Recompensa computada uma vez; respawn ocorre conforme configuração |
