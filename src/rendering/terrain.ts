@@ -14,11 +14,11 @@ import { randomSequence } from '../world/forest.ts';
 
 // Textura original, repetível, com variação em três escalas e pigmentos agrupados.
 export function grain(width: number, depth: number, water = false) {
-  const size = 128;
+  const size = 256;
   const pixels = new Uint8Array(size * size * 4);
   const random = randomSequence(water ? 79 : 3021);
   const noise = Array.from({ length: size * size }, () => random() - 0.5);
-  const sample = (x: number, y: number) => noise[(x & 127) + (y & 127) * size]!;
+  const sample = (x: number, y: number) => noise[(x & 255) + (y & 255) * size]!;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const fleck = sample(x, y);
@@ -26,8 +26,12 @@ export function grain(width: number, depth: number, water = false) {
       const patch = sample((x >> 3) + 50, (y >> 3) + 50);
       const shade = water
         ? 199 + sample(x >> 1, y) * 50 + sample(x >> 3, y) * 45
-        : 193 + patch * 33 + group * 46 + fleck * 34;
-      const tone = Math.round(shade / 8) * 8;
+        : 181 +
+          patch * 32 +
+          group * 67 +
+          fleck * 64 +
+          sample((x + Math.round(group * 4)) >> 2, (y + Math.round(fleck * 5)) >> 2) * 48;
+      const tone = Math.min(255, Math.round(shade / 8) * 8);
       pixels.set(
         [tone, tone, Math.min(255, tone + (water ? 14 : Math.round(group * 22))), 255],
         (x + y * size) * 4,
@@ -38,7 +42,7 @@ export function grain(width: number, depth: number, water = false) {
   map.magFilter = NearestFilter;
   map.minFilter = NearestMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.repeat.set(width / 8, depth / 8);
+  map.repeat.set(width / 12, depth / 12);
   map.needsUpdate = true;
   return map;
 }
@@ -51,9 +55,9 @@ export function terrainMesh({ halfSize, terrain }: RegionData) {
   if (terrain) {
     const colors = new Map([
       ['.', new Color(0x697268)],
-      ['g', new Color(0x93a563)],
-      ['f', new Color(0x557458)],
-      ['r', new Color(0xdaab70)],
+      ['g', new Color(0x657c45)],
+      ['f', new Color(0x425735)],
+      ['r', new Color(0xbe9968)],
     ]);
     const values: number[] = [];
     for (let y = 0; y <= side; y++)
@@ -68,7 +72,9 @@ export function terrainMesh({ halfSize, terrain }: RegionData) {
               count++;
             }
           }
-        color.multiplyScalar(1 / count);
+        const variation = Math.sin(x * 0.53 + y * 0.31) * Math.sin(y * 0.78 - x * 0.19);
+        color.multiplyScalar((0.96 + variation * 0.23) / count);
+        color.r *= 1 + variation * 0.11;
         values.push(color.r, color.g, color.b);
       }
     geometry.setAttribute('color', new Float32BufferAttribute(values, 3));

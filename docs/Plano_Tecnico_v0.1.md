@@ -316,6 +316,6 @@ O Vale de 64 × 64 inicia por padrão. O campo anterior usa `?mapa=campo`. O car
 
 ### M2.4 · Pinávia · 26/12/2026
 
-Pinávia substitui o Vale no carregamento padrão. A simulação usa os volumes do JSON e os troncos gerados com semente fixa. A vegetação usa instâncias por setor, com teste alfa também nas sombras. Um plano de corte por estrutura preserva a base, as sombras e as colisões. As copas usam transparência pontilhada conforme sua posição em relação ao anão. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
+Pinávia substitui o Vale no carregamento padrão. A simulação usa os volumes do JSON e os troncos gerados com semente fixa. A folhagem usa instâncias por setor, com teste alfa também nas sombras. Uma máscara técnica de oclusão no solo usa oito amostras por unidade, calculadas no carregamento. A planta posiciona seis barris com colisão fora das fachadas. A cobertura repete a faixa do atlas na escala da superfície inclinada, com alvo de 24 texels por unidade. Ver [[PIPELINE_3D]]. Um plano de corte por estrutura preserva a base, as sombras e as colisões. As copas usam transparência pontilhada conforme sua posição em relação ao anão. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
 
 Os nove modelos ambientais CC0 selecionados passam a integrar o build padrão. A rocha de Rob permanece opcional, exclusivamente no servidor de desenvolvimento, conforme [[Creditos]].

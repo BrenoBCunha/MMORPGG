@@ -1,5 +1,9 @@
+import { ContactMap } from './contact.ts';
+import { grain } from './terrain.ts';
 import {
   CylinderGeometry,
+  Color,
+  Float32BufferAttribute,
   DoubleSide,
   InstancedMesh,
   MeshLambertMaterial,
@@ -42,7 +46,7 @@ function canopy(material: MeshLambertMaterial, player: Vector3) {
       float t = clamp(-base.y / axis.y,0.,1.);
       vec3 nearPoint = base + t*axis;
       float width = length(instanceMatrix[0].xyz) * 0.26;
-      cover = smoothstep(0.0,0.65,nearPoint.z)
+      cover = smoothstep(0.04,0.14,position.y) * smoothstep(0.0,0.65,nearPoint.z)
         * (1.0-smoothstep(width,width+0.55,abs(nearPoint.x)))
         * (1.0-smoothstep(0.55,1.15,abs(nearPoint.y)));
     `,
@@ -65,9 +69,21 @@ function canopy(material: MeshLambertMaterial, player: Vector3) {
 
 export function vegetation(scene: Scene, region: RegionData, trees: RegionObject[], player: Vector3) {
   const { terrain, forest, halfSize } = region;
+  const contact = new ContactMap(halfSize);
+  for (const o of region.objects) {
+    if (['house', 'shed', 'well', 'limit', 'ruin', 'barrel'].includes(o.kind ?? ''))
+      contact.shade(o.x, o.z, 1.35, 0.85, o.width, o.depth);
+  }
   const random = randomSequence(forest?.seed ?? 1);
   const batches = new Map<string, Plant[]>();
   function include(url: string, plant: Plant) {
+    const { x, z, height } = plant;
+    if (pines.includes(url)) {
+      contact.shade(x, z, height * 0.43, 0.46);
+      contact.shade(x, z, 0.74, 0.88);
+    } else {
+      contact.shade(x, z, url === grass ? height * 1.18 : height * 1.36, url === grass ? 0.74 : 0.78);
+    }
     if (!batches.has(url)) batches.set(url, []);
     batches.get(url)!.push(plant);
   }
@@ -99,17 +115,26 @@ export function vegetation(scene: Scene, region: RegionData, trees: RegionObject
       }
     });
   }
-  // A base sólida permanece quando os dois planos da copa desaparecem.
+  // O tronco afunila dentro da copa e compartilha a mesma oclusão.
+  // O alargamento junto ao solo evita uma base cilíndrica cortada.
   if (trees.length) {
-    const trunks = new InstancedMesh(
-      new CylinderGeometry(0.31, 0.47, 1, 6).translate(0, 0.5, 0),
-      new MeshLambertMaterial({ color: 0x67442d }),
-      trees.length,
-    );
+    const bark = grain(1.3, 6);
+    const wood = new MeshLambertMaterial({ map: bark, color: 0x604731, flatShading: true });
+    canopy(wood, player);
+    const shape = new CylinderGeometry(0.005, 0.031, 0.78, 7, 5).translate(0, 0.39, 0);
+    const vertices = shape.attributes.position!;
+    for (let i = 0; i < vertices.count; i++) {
+      const y = vertices.getY(i);
+      const flare = y < 0.01 ? 1.35 : 1;
+      vertices.setXYZ(i, vertices.getX(i) * flare + 0.009 * y, y, vertices.getZ(i) * flare);
+    }
+    shape.computeVertexNormals();
+    const trunks = new InstancedMesh(shape, wood, trees.length);
     const trunk = new Object3D();
-    trees.forEach(({ x, z, width, depth, height }, i) => {
+    trees.forEach(({ x, z, height }, i) => {
       trunk.position.set(x, 0, z);
-      trunk.scale.set(width, Math.min(0.95, height * 0.17), depth);
+      trunk.scale.set(height * 1.08, height, height * 1.08);
+      trunk.rotation.y = i * 2.4;
       trunk.updateMatrix();
       trunks.setMatrixAt(i, trunk.matrix);
     });
@@ -133,13 +158,33 @@ export function vegetation(scene: Scene, region: RegionData, trees: RegionObject
       map,
       side: DoubleSide,
       alphaTest: 0.4,
-      emissive: tuft ? 0x53622c : tree ? 0x192c24 : 0x344620,
+      vertexColors: true,
+      emissive: tuft ? 0x5e702f : tree ? 0x14251e : 0x465c21,
       color: tree ? 0xe1fbff : 0xebedae,
     });
     material.shadowSide = DoubleSide;
-    material.color.multiplyScalar(tuft ? 2.1 : 1.35);
+    material.color.multiplyScalar(tree ? 1.6 : 2.1);
     if (tree) canopy(material, player);
-    const geometry = new PlaneGeometry().translate(0, 0.5, 0);
+    else
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\n totalEmissiveRadiance *= vColor.rgb;',
+        );
+      };
+    const geometry = new PlaneGeometry(1, tree ? 0.9 : 1, 1, 2).translate(0, tree ? 0.55 : 0.5, 0);
+    const tint: number[] = [];
+    const base = new Color(tree ? 0x657664 : 0x343415);
+    const tip = new Color(tree ? 0xfaffed : 0xfff5b5);
+    const positions = geometry.attributes.position!;
+    for (let i = 0; i < positions.count; i++) {
+      const y = positions.getY(i);
+      const c = base.clone().lerp(tip, y);
+      tint.push(c.r, c.g, c.b);
+      // Três leques tangentes envolvem o tronco em vez de atravessá-lo.
+      positions.setZ(i, tree ? 0.052 * (1 - y) : 0.16 * y * y);
+    }
+    geometry.setAttribute('color', new Float32BufferAttribute(tint, 3));
     // A câmera e a luz descartam setores inteiros fora do enquadramento.
     const sectors = new Map<string, Plant[]>();
     for (const plant of plants) {
@@ -148,24 +193,26 @@ export function vegetation(scene: Scene, region: RegionData, trees: RegionObject
       sectors.get(key)!.push(plant);
     }
     for (const sector of sectors.values()) {
-      const faces = tuft ? 1 : 2;
+      const faces = tree ? 3 : 2;
       const mesh = new InstancedMesh(geometry, material, sector.length * faces);
       const transform = new Object3D();
       sector.forEach(({ x, z, height }, i) => {
         const yaw = Math.PI / 4 + (random() - 0.5) * 0.95;
-        const bottom = tree ? Math.min(0.47, height * 0.09) : 0;
-        transform.position.set(x, bottom, z);
+        transform.position.set(x, 0, z);
         const width = height * (tuft ? 2 : tree ? 1.08 : 1.48);
-        transform.scale.set(width, height - bottom, width);
+        transform.scale.set(width, height, width);
         for (let face = 0; face < faces; face++) {
-          transform.rotation.y = yaw + (face * Math.PI) / 2;
+          transform.rotation.y = yaw + (face * Math.PI * (tree ? 2 : 1)) / faces;
           transform.updateMatrix();
           mesh.setMatrixAt(i * faces + face, transform.matrix);
+          const shade = 0.82 + 0.22 * Math.sin(x * 28 + z * 21);
+          mesh.setColorAt(i * faces + face, new Color(shade, shade * 0.98, shade * 0.85));
         }
       });
-      mesh.castShadow = !tuft;
+      mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
     }
   }
+  return contact.texture;
 }

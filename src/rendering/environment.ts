@@ -1,3 +1,4 @@
+import { tileRoof } from './roof.ts';
 import { grain } from './terrain.ts';
 import {
   Box3,
@@ -95,6 +96,8 @@ export async function populate(
         node.castShadow = node.receiveShadow = true;
         const prepare = (material: Material) => {
           const copy = material.clone();
+          if (name === 'roof_red' || name === 'roof_straw')
+            tileRoof(copy, name === 'roof_straw', w, h, d);
           materials.add(copy);
           return copy;
         };
@@ -135,6 +138,9 @@ export async function populate(
   flush();
   objects.forEach(({ x, z, width: w, depth: d, height: h, kind }, i) => {
     switch (kind) {
+      case 'barrel':
+        add(x,h/2,z,w,h,d,timber,'barrel');
+        break;
       case 'limit':
         add(
           x,
@@ -205,7 +211,6 @@ export async function populate(
             for (const y of [0.98, 1.65, 2.32]) add(x + w / 2 + 0.1, y, side, 0.16, 0.12, 1.42, timber);
           }
           add(x + w * 0.31, wall + 1, z - 0.9, 1, 4, 1, slate, 'chimney');
-          if (i % 2) add(x - w * 0.39, 0.5, front - 0.12, 0.86, 1, 0.86, timber, 'barrel');
         }
         break;
       }
