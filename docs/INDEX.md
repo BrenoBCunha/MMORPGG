@@ -9,7 +9,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[Creditos]] — origem/licenças dos modelos.
 - [[M2.5.1a]] — inventário, miniaturas locais e seleção de arte ambiental.
 - [[M2.5.1b]] — processamento, comparativos e validação das casas.
-- [[M2.5.1b-Sprites]] — revisão experimental com pré-renderização local no Cycles.
+- [[M2.5.1b-Sprites]] — revisão com pré-renderização local no Cycles; direção híbrida aprovada, ver [[STATUS]] e [[PIPELINE_3D]].
 - [[SKILLS]] — catálogo e utilização das skills do projeto.
 - [[GRAPHIFY]] — instalação, indexação, atualização e consulta do grafo.
 
