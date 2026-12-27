@@ -22,3 +22,17 @@ test('apenas a estrutura em primeiro plano baixa e volta sem recortar sua sombra
   occlusion.update(new Vector3(8, 0.7, 0), camera, 0.25);
   assert.equal(plane.constant, initial);
 });
+
+test('pedra, barril e barreira baixa continuam inteiros atrás do anão e à sua frente', () => {
+  const occlusion = new Occlusion();
+  for (const kind of ['limit', 'barrel', undefined, 'well']) {
+    const material = new MeshStandardMaterial();
+    occlusion.register(
+      { id: 'teste', kind, x: 1, z: 1, width: 1, depth: 1, height: 1.5 },
+      new Set([material]),
+    );
+    occlusion.update(new Vector3(0, 0.7, 0), new Vector3(1, 1, 1), 0.25);
+    if (kind === 'well') assert.ok(material.clippingPlanes![0]!.constant < 1);
+    else assert.equal(material.clippingPlanes, null);
+  }
+});

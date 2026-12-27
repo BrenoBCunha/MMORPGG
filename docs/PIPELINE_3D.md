@@ -17,8 +17,10 @@ Use os arquivos intermediários apenas para conferência. O script transfere as 
 
 ## Cenário
 
-- Os troncos afunilam até 78% da altura da árvore. Três planos de folhagem envolvem a madeira. A oclusão da copa e do tronco usa a posição do avatar e mantém a base visível.
-- A máscara de contato ocupa 1 MiB em Pinávia (1024 × 1024, um canal, sem mipmaps). É um recurso interno de iluminação. A textura artística do terreno continua limitada a 256 × 256.
+- Os troncos afunilam até 78% da altura da árvore. Cada copa tem sete camadas radiais com 224 triângulos, variação de cor por altura e recorte alfa das texturas originais. A luz lateral quente e o preenchimento do céu diferenciam as faces. Troncos e copas são instanciados por setor de 16 unidades. A oclusão da copa e do tronco usa a posição do avatar e mantém a base visível.
+- A máscara de contato ocupa 3,06 MiB em Pinávia (1792 × 1792, um canal, sem mipmaps). É um recurso interno de iluminação. A textura artística do terreno continua limitada a 256 × 256.
+- A faixa de cenário usa `forest.borderWidth` em unidades inteiras de 0 a 64 (ausente ou zero desativa). Em Pinávia, 48 unidades de cada lado cobrem a projeção no zoom de 70% até 32:9. Os 2.475 pinheiros externos usam uma sequência aleatória separada. Para testar, confira X −63,6 e Z −28,1, os quatro cantos, as cercas e a continuidade do rio.
+- Objetos de até 1,8 unidade de altura ficam fora do corte de estruturas. A cobertura do poço excede a altura da base no JSON e permanece elegível.
 - Os telhados vermelho e de palha usam uma área interna de 23 × 46 pixels do atlas. Ao substituir esses GLBs, confira o eixo da cumeeira, as dimensões locais, as normais e as coordenadas da faixa em `src/rendering/roof.ts`.
 - Para inspecionar o barril da casa oeste, aproxime-se de X −29, Z 17. Para conferir a sombra e a oclusão dos pinheiros, visite X −21, Z 51.
 

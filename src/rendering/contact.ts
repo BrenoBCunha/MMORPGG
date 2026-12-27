@@ -29,9 +29,10 @@ export class ContactMap {
           dy = Math.max(0, Math.abs(j - cy) - h);
         const falloff = Math.max(0, 1 - (dx * dx + dy * dy) / (r * r));
         const index = j * size + i;
-        this.#data[index] = Math.max(
-          32,
-          Math.round(this.#data[index]! * (1 - strength * falloff * falloff)),
+        // A amostra mais próxima domina, sem acumular manchas em áreas densas.
+        this.#data[index] = Math.min(
+          this.#data[index]!,
+          Math.round(255 * (1 - strength * falloff * falloff)),
         );
       }
     }

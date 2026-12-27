@@ -47,7 +47,7 @@ export function grain(width: number, depth: number, water = false) {
   return map;
 }
 
-export function terrainMesh({ halfSize, terrain }: RegionData) {
+export function terrainMesh({ halfSize, terrain }: Pick<RegionData, 'halfSize' | 'terrain'>) {
   const side = halfSize * 2;
   const segments = terrain ? side : 1;
   const geometry = new PlaneGeometry(side, side, segments, segments);

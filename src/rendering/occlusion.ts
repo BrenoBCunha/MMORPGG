@@ -9,6 +9,8 @@ export class Occlusion {
 
   register(object: RegionObject, materials: Set<Material>) {
     const { x, z, width, depth, height } = object;
+    // O poço inclui uma cobertura acima da altura da base no mapa.
+    if (height <= 1.8 && object.kind !== 'well') return;
     const top = Math.max(height + 1.5, object.kind === 'well' ? 4.4 : 0);
     const base =
       object.kind === 'tower' ? 0.78 : object.kind === 'house' || object.kind === 'shed' ? 0.56 : 0.22;
