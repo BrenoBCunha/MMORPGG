@@ -1,4 +1,5 @@
 import {
+  CylinderGeometry,
   DoubleSide,
   InstancedMesh,
   MeshLambertMaterial,
@@ -31,7 +32,6 @@ function canopy(material: MeshLambertMaterial, player: Vector3) {
     shader.vertexShader =
       `uniform vec3 focusPoint;
       varying float cover;
-      varying float level;
       ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -45,16 +45,15 @@ function canopy(material: MeshLambertMaterial, player: Vector3) {
       cover = smoothstep(0.0,0.65,nearPoint.z)
         * (1.0-smoothstep(width,width+0.55,abs(nearPoint.x)))
         * (1.0-smoothstep(0.55,1.15,abs(nearPoint.y)));
-      level = position.y;
     `,
       );
     shader.fragmentShader =
-      'varying float cover; varying float level;\n' +
+      'varying float cover;\n' +
       shader.fragmentShader.replace(
         '#include <alphatest_fragment>',
         `
       #include <alphatest_fragment>
-      if (level > 0.055 && cover > 0.0) {
+      if (cover > 0.0) {
         vec2 pixel = floor(gl_FragCoord.xy);
         float threshold = fract(dot(pixel,vec2(0.75487766,0.56984029)));
         if (threshold < cover) discard;
@@ -100,6 +99,23 @@ export function vegetation(scene: Scene, region: RegionData, trees: RegionObject
       }
     });
   }
+  // A base sólida permanece quando os dois planos da copa desaparecem.
+  if (trees.length) {
+    const trunks = new InstancedMesh(
+      new CylinderGeometry(0.31, 0.47, 1, 6).translate(0, 0.5, 0),
+      new MeshLambertMaterial({ color: 0x67442d }),
+      trees.length,
+    );
+    const trunk = new Object3D();
+    trees.forEach(({ x, z, width, depth, height }, i) => {
+      trunk.position.set(x, 0, z);
+      trunk.scale.set(width, Math.min(0.95, height * 0.17), depth);
+      trunk.updateMatrix();
+      trunks.setMatrixAt(i, trunk.matrix);
+    });
+    trunks.castShadow = trunks.receiveShadow = true;
+    scene.add(trunks);
+  }
   const loader = new TextureLoader();
   for (const [url, plants] of batches) {
     const tree = pines.includes(url);
@@ -137,9 +153,10 @@ export function vegetation(scene: Scene, region: RegionData, trees: RegionObject
       const transform = new Object3D();
       sector.forEach(({ x, z, height }, i) => {
         const yaw = Math.PI / 4 + (random() - 0.5) * 0.95;
-        transform.position.set(x, 0, z);
+        const bottom = tree ? Math.min(0.47, height * 0.09) : 0;
+        transform.position.set(x, bottom, z);
         const width = height * (tuft ? 2 : tree ? 1.08 : 1.48);
-        transform.scale.set(width, height, width);
+        transform.scale.set(width, height - bottom, width);
         for (let face = 0; face < faces; face++) {
           transform.rotation.y = yaw + (face * Math.PI) / 2;
           transform.updateMatrix();
