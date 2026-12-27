@@ -19,7 +19,9 @@ Abra o endereço exibido no terminal. Use **WASD** para mover em relação à c�
 
 O anão F14 de 1,40 m usa a textura original de 64 × 64 e os clipes Idle e Run. O avatar geométrico cobre o carregamento e eventuais falhas.
 
-As construções, árvores e rochas têm versões geométricas próprias. A versão local completa inclui peças em `local-assets/pinavia/`. Para usá-las em outro checkout, copie essa pasta para a raiz preservando o caminho e reinicie o Vite. O build inclui os GLBs locais presentes na compilação. Não distribua o build com esses arquivos sem confirmar as licenças. Consulte [Créditos](docs/Creditos.md).
+Os nove GLBs CC0 de árvores e peças medievais em `src/assets/environment/pinavia/` são carregados automaticamente em desenvolvimento e produção. Nenhuma cópia manual é necessária.
+
+A rocha do pacote PSX Large Terrain Rock Pack 2 tem licença restritiva para redistribuição. Para testá-la localmente, coloque `SM_RP2_Rock_2m_0.glb` em `local-assets/pinavia/` e inicie o Vite. A produção sempre usa a rocha geométrica original. Consulte [Créditos](docs/Creditos.md).
 
 ## Editar a região da M2.3
 

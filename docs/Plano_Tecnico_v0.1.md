@@ -317,3 +317,5 @@ O Vale de 64 × 64 inicia por padrão. O campo anterior usa `?mapa=campo`. O car
 ### M2.4 · Pinávia · 26/12/2026
 
 Pinávia substitui o Vale no carregamento padrão. A simulação continua usando os volumes do JSON. O recorte visual dos objetos à frente do avatar preserva as colisões. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
+
+Os nove modelos ambientais CC0 selecionados passam a integrar o build padrão. A rocha de Rob permanece opcional, exclusivamente no servidor de desenvolvimento, conforme [[Creditos]].

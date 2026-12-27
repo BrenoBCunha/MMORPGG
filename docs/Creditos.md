@@ -2,13 +2,18 @@
 
 Planta e anão Dwarf_Textured_v01 fornecidos pelo autor do projeto (F14, atlas 64 × 64, Idle e Run). As versões geométricas do cenário foram criadas para o jogo.
 
-Complementos locais enviados pelo autor, fora do Git enquanto a redistribuição não for confirmada.
+## Recursos versionados
 
-- PSX Modular Medieval — telhados de palha e telha, porta, janela, barril e chaminé.
-- Ultimate Retro Tree Pack — tree031, tree037 e tree055.
-- GLB Exports — SM_RP2_Rock_2m_0.
+- [PSX style going medieval](https://valsekamerplant.itch.io/psx-style-going-medieval) — valsekamerplant, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Arquivo PSX Modular Medieval Pack. Inclui roof_red, roof_straw, door_wood, window_square, barrel e chimney.
+- [Ultimate Retro PSX Tree Pack](https://elegantcrow.itch.io/ultimate-retro-psx-tree-pack) — Elegant Crow, CC0 1.0. Inclui tree031, tree037 e tree055. O autor declara usar imagens de Pixabay e Pexels. São mantidas as texturas transformadas do pacote, sem distribuir imagens-fonte avulsas.
 
-As imagens embutidas maiores que 256 × 256 foram reduzidas para o pacote local. O arquivo rocks.rar não foi necessário.
+GLBs selecionados da cópia fornecida pelo autor do MMORPG. Texturas artísticas limitadas a 256 × 256. A geometria e os UVs das peças são preservados.
+
+## Recurso somente local
+
+- [PSX Large Terrain Rock Pack 2](https://caliberuk.itch.io/psx-large-terrain-rock-pack-2) — Rob. Licença própria permite uso e adaptação em jogos, mas limita o repasse dos GLBs como recursos avulsos. O arquivo GLB_Exports.zip corresponde ao download indicado nessa página. Por cautela, SM_RP2_Rock_2m_0 fica em local-assets/pinavia, fora do Git e do build público. A rocha geométrica original cobre sua ausência.
+
+O arquivo rocks.rar não foi utilizado.
 
 ## Histórico do Vale (modelos removidos)
 

@@ -14,11 +14,16 @@ import {
 } from 'three';
 import type { RegionObject } from '../world/region.ts';
 
-const files = import.meta.glob<string>('../../local-assets/pinavia/*.glb', {
+const files = import.meta.glob<string>('../assets/environment/pinavia/*.glb', {
   query: '?url',
   import: 'default',
   eager: true,
 });
+
+// O GLB de Rob pode ser usado no desenvolvimento local, sem entrar no bundle público.
+if (import.meta.env.DEV && import.meta.env.HAS_LOCAL_ROCK) {
+  files['SM_RP2_Rock_2m_0.glb'] = '/local-assets/pinavia/SM_RP2_Rock_2m_0.glb';
+}
 
 export async function populate(
   scene: Scene,
