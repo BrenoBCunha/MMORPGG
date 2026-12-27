@@ -20,7 +20,7 @@ Um MMORPG original de fantasia medieval clássica, em 3D com câmera isométrica
 | Gênero final | MMORPG 3D de fantasia medieval clássica |
 | Perspectiva | Isométrica |
 | Combate | Seleção de alvos (tab target) |
-| Visual | Low poly, PS2 estilizado |
+| Visual | Ambiente 3D low poly com referência em Age of Empires II: Definitive Edition. Personagens em estilo PS2 estilizado |
 | Texturas | Máximo de 256 × 256 pixels por textura artística, inclusive atlas; usar mais de um arquivo se necessário |
 | Mundo | Aberto, dividido em regiões |
 | Inspirações | Tibia: progressão de longo prazo; World of Warcraft: riqueza do mundo e exploração |
@@ -181,6 +181,8 @@ Valores de teste: ataque básico a cada 1,5 s, golpe especial com dano base × 1
 Usar valores testáveis e ajustar com partidas. Inimigos podem ficar ociosos, patrulhar, detectar o jogador, perseguir, atacar, retornar à origem e reaparecer. O retorno impede arrastar criaturas pelo mapa inteiro.
 
 ## 6. Direção visual
+
+Para o ambiente, Age of Empires II: Definitive Edition orienta a leitura dos telhados, o contraste entre caminhos e vegetação e o agrupamento de detalhes à distância. Manter arte original, motor 3D, geometria econômica e limite de 256 × 256 por textura, inclusive atlas. Ver [[M2.5.1a]].
 
 A estética combinará formas simples, volumes definidos e texturas originais, pixeladas e pintadas à mão/proceduralmente geradas. Não é necessário simular todos os defeitos técnicos do hardware antigo.
 

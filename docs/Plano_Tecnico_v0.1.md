@@ -215,6 +215,8 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 2. **M2.2.** Avatar humanoide GLB com escala ajustada, animações de repouso e corrida ligadas ao deslocamento da simulação e transição suave entre os clipes.
 3. **M2.3.** Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
 4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 256 × 256. Validar a navegação e a legibilidade antes de introduzir o combate.
+5. **M2.5.1a.** Inventariar e selecionar arte ambiental em isolamento. Ver [[M2.5.1a]].
+6. **M2.5.1b.** Ensaio de simplificação reprovado artisticamente em [[M2.5.1b]]. Revisão local com pré-renderização de seis modelos originais em [[M2.5.1b-Sprites]]. Nenhuma decisão de renderizador híbrido. Implementação e M2.5.1c dependem de aprovação.
 
 **Registro da M2.1 (21/12/2026).** Os 19 testes unitários e o build passaram. No Chromium 158 headless com SwiftShader, o build estático em `/MMORPGG/` passou nos testes de colisão e deslizamento com WASD, desvio e chegada por clique, destino bloqueado, cancelamento pelo teclado e por perda de foco simulada, zoom e redimensionamento. O Vite manteve o aviso de tamanho do bundle JS, de aproximadamente 545 kB minificado e 137 kB com gzip.
 

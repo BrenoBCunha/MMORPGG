@@ -1,5 +1,7 @@
 # Recursos 3D de Pinávia
 
+Construções simplificadas reprovadas em [[M2.5.1b]]. Geração experimental de imagens a partir dos originais em [[M2.5.1b-Sprites]]. Ambas as experiências permanecem fora do mapa.
+
 ## Anão F14
 
 O GLB de 469.744 bytes preserva a malha de 1.994 triângulos, o atlas 64 × 64, o esqueleto e os clipes de ação originais. Apenas `Idle` (76 amostras) e `Run` (29 amostras) recebem o movimento do Quaternius adaptado na M2.2. O jogo carrega somente o GLB final do anão. Consulte [[Creditos]].
