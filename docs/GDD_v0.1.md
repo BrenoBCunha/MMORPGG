@@ -21,7 +21,7 @@ Um MMORPG original de fantasia medieval clássica, em 3D com câmera isométrica
 | Perspectiva | Isométrica |
 | Combate | Seleção de alvos (tab target) |
 | Visual | Low poly, PS2 estilizado |
-| Texturas | Máximo de 64 × 64 pixels por textura artística, inclusive atlas; usar mais de um arquivo se necessário |
+| Texturas | Máximo de 256 × 256 pixels por textura artística, inclusive atlas; usar mais de um arquivo se necessário |
 | Mundo | Aberto, dividido em regiões |
 | Inspirações | Tibia: progressão de longo prazo; World of Warcraft: riqueza do mundo e exploração |
 | Produção | ChatGPT para design, código, testes, documentação e criação de recursos originais; GitHub para versionamento e hospedagem do cliente |
@@ -190,7 +190,7 @@ A estética combinará formas simples, volumes definidos e texturas originais, p
 
 | Elemento | Direção inicial |
 |---|---|
-| Textura | 16×16, 32×32 ou 64×64; máximo de 64 em largura e altura |
+| Textura | 16×16, 32×32, 64×64, 128×128 ou 256×256; máximo de 256 em largura e altura |
 | Filtro | Nearest na ampliação; testar mipmaps na redução para conter cintilação |
 | Geometria | Silhuetas low poly; usar poucos materiais e reaproveitar componentes |
 | Personagem | Modelo humanoide articulado simples com roupa original, leitura clara em vista superior |
@@ -200,7 +200,7 @@ A estética combinará formas simples, volumes definidos e texturas originais, p
 | Fundo | Céu e neblina suaves e discretos; sem efeitos que escondam gameplay |
 | Interface | Medieval sóbria, contrastada, legível e distinta das referências |
 
-Orçamento artístico experimental: 500–1.500 triângulos por personagem principal, 200–800 por criatura, 100–600 por árvore modular, 100–2.000 por casa, a ajustar por repetição, distância e testes. Texturas artísticas respeitam 64×64; resolução do canvas, tela, framebuffer e mapas de sombra não são texturas artísticas e não precisam ter 64 pixels.
+Orçamento artístico experimental: 500–1.500 triângulos por personagem principal, 200–800 por criatura, 100–600 por árvore modular, 100–2.000 por casa, a ajustar por repetição, distância e testes. Texturas artísticas respeitam o máximo de 256×256; resolução do canvas, tela, framebuffer e mapas de sombra não são texturas artísticas e não precisam ter 64 pixels.
 
 ### Produção de recursos com ChatGPT
 
@@ -228,7 +228,7 @@ Na v0.1, é aceitável usar malhas provisórias de boa leitura. Modelagem detalh
 
 - [x] Um avatar controlável e câmera isométrica funcional.
 - [ ] Terreno navegável com refúgio, bosque, ruína, trilhas e saída futura.
-- [ ] Colisões, modelos originais simples e texturas no máximo 64×64.
+- [ ] Colisões, modelos originais simples e texturas no máximo 256×256.
 - [ ] Seleção Tab/clique, ataque básico, golpe especial, inimigos e feedback.
 - [ ] XP, nível, moedas, derrota, reaparecimento e retorno ao refúgio.
 - [ ] HUD mínima e progresso salvo localmente.
