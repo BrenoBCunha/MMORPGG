@@ -1,3 +1,4 @@
+import { forestTrees, type Forest } from './forest.ts';
 import { NavigationMap } from '../simulation/navigation.ts';
 import type { ObstacleFootprint, PositionXZ } from '../simulation/navigation.ts';
 
@@ -12,6 +13,7 @@ export type RegionData = {
   halfSize: number;
   bridge?: RegionObject;
   terrain?: string[];
+  forest?: Forest;
   start: string;
   spawns: Spawn[];
   objects: RegionObject[];
@@ -67,7 +69,9 @@ export function loadRegion(data: RegionData, radius: number) {
       `${item.id} ultrapassa os limites da região.`);
   }
 
-  const navigation = new NavigationMap(halfSize, radius, solids);
+  const trees = forestTrees(data);
+  for (const tree of trees) requireValue(!ids.has(tree.id), `ID repetido: ${tree.id}.`);
+  const navigation = new NavigationMap(halfSize, radius, [...solids, ...trees]);
   for (const spawn of spawns) {
     requireValue(Number.isFinite(spawn.headingDegrees), `Direção inválida em ${spawn.id}.`);
     requireValue(navigation.isWalkable(spawn), `Ponto de início bloqueado ou fora da região: ${spawn.id}.`);
@@ -75,7 +79,7 @@ export function loadRegion(data: RegionData, radius: number) {
   const spawn = spawns.find(point => point.id === data.start);
   requireValue(spawn !== undefined, 'O campo start precisa indicar um ponto de início existente.');
 
-  return { data, spawn, navigation };
+  return { data, spawn, navigation, trees };
 }
 
 export type Region = ReturnType<typeof loadRegion>;

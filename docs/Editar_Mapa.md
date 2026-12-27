@@ -1,6 +1,10 @@
 # Como editar o campo de testes
 
-O jogo inicia em **Pinávia**. Edite `src/data/regions/pinavia.json`. A planta forneceu terreno, obstáculos, início e saídas. A versão enriquecida inclui árvores com colisão, torre, poço e ponte visual no vão entre os dois trechos de água. O conversor gera apenas a base. Use [campo original](http://localhost:5173/?mapa=campo) para os exercícios com campo-teste.json.
+O jogo inicia em **Pinávia**. Edite `src/data/regions/pinavia.json`. A planta forneceu terreno, obstáculos, início e saídas. A versão enriquecida inclui árvores com colisão, torre, poço e ponte visual no vão entre os dois trechos de água. O conversor gera apenas a base.
+
+O bloco opcional `forest` mantém os troncos manuais da planta e gera os demais antes de calcular as colisões. A mesma `seed` reproduz a distribuição. Ajuste `spacing` (mínimo 2), `minHeight`, `maxHeight` e as probabilidades de cada área em `forestChance` (bosque) e `meadowChance` (prado). A geração reserva os caminhos, a ponte, os inícios, as construções e as saídas. `grassChance` e `bushChance` controlam vegetação baixa sem colisão. Use valores de 0 a 1 para as probabilidades.
+
+Use [campo original](http://localhost:5173/?mapa=campo) para os exercícios com campo-teste.json.
 
 Na M2.3, a região é um terreno plano. As construções aparecem como blocos sólidos para testar distâncias, passagens e rotas antes de criar os modelos da M2.4. Uma única descrição controla o que o jogador vê, onde ele pode passar e como contorna obstáculos.
 

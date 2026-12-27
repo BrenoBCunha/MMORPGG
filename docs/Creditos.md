@@ -5,11 +5,15 @@ Planta e anão Dwarf_Textured_v01 fornecidos pelo autor do projeto (F14, atlas 6
 ## Recursos versionados
 
 - [PSX style going medieval](https://valsekamerplant.itch.io/psx-style-going-medieval) — valsekamerplant, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Arquivo PSX Modular Medieval Pack. Inclui roof_red, roof_straw, door_wood, window_square, barrel e chimney.
-- [Ultimate Retro PSX Tree Pack](https://elegantcrow.itch.io/ultimate-retro-psx-tree-pack) — Elegant Crow, CC0 1.0. Inclui tree031, tree037 e tree055. O autor declara usar imagens de Pixabay e Pexels. São mantidas as texturas transformadas do pacote, sem distribuir imagens-fonte avulsas.
+- [Ultimate Retro PSX Tree Pack](https://elegantcrow.itch.io/ultimate-retro-psx-tree-pack) — Elegant Crow, CC0 1.0. Usa as texturas de coníferas tree056, tree061 e tree066 extraídas dos GLBs em planos cruzados. O autor declara usar imagens de Pixabay e Pexels. São mantidas as texturas transformadas do pacote, sem distribuir imagens-fonte avulsas.
 
-GLBs selecionados da cópia fornecida pelo autor do MMORPG. Texturas artísticas limitadas a 256 × 256. A geometria e os UVs das peças são preservados.
+- [Retro PSX Nature Pack](https://elegantcrow.itch.io/retro-psx-nature-pack) — Elegant Crow, CC0 1.0. Texturas de verão bush2, bush5 e grass_bush do arquivo retro_nature_pack.zip. Créditos adicionais do autor para ambientCG.
 
-## Recurso somente local
+Arquivos selecionados dos pacotes fornecidos pelo autor do MMORPG. A vegetação usa PNGs de 128 × 128. As texturas procedurais de terreno, água e superfícies são originais do projeto.
+
+## Recursos somente locais
+
+- [PSX Nature Asset Pack](https://snowycocoon.itch.io/psx-nature-free-foliage) — Dominik Strzałko / SnowyCocoon. A licença v1.0 em `License and Info.txt` do PSX Nature Foliage Pack autoriza jogos comerciais e não comerciais e adaptações. Só permite redistribuir os recursos dentro de um jogo compilado e jogável. O carregador de desenvolvimento reconhece `local-assets/pinavia/Stone_1.glb`. Não versionar o arquivo ou o ZIP. A versão pública usa a alternativa geométrica.
 
 - [PSX Large Terrain Rock Pack 2](https://caliberuk.itch.io/psx-large-terrain-rock-pack-2) — Rob. Licença própria permite uso e adaptação em jogos, mas limita o repasse dos GLBs como recursos avulsos. O arquivo GLB_Exports.zip corresponde ao download indicado nessa página. Por cautela, SM_RP2_Rock_2m_0 fica em local-assets/pinavia, fora do Git e do build público. A rocha geométrica original cobre sua ausência.
 

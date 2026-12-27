@@ -7,20 +7,77 @@ export type ObstacleFootprint = Readonly<{
   depth: number;
 }>;
 
-type Block = Readonly<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
+type Block = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+type Cell = Block & { neighbors: Cell[] };
 
 type RouteNode = {
+  cell: Cell;
   position: PositionXZ;
   cost: number;
   previous: RouteNode | null;
 };
 
 const CONTACT_MARGIN = 1e-6;
-const CORNER_CLEARANCE = 0.02;
+const distance = (a: PositionXZ, b: PositionXZ) => Math.hypot(a.x - b.x, a.z - b.z);
+const constrain = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+function project({ x, z }: PositionXZ, cell: Block) {
+  return { x: constrain(x, cell.minX, cell.maxX), z: constrain(z, cell.minZ, cell.maxZ) };
+}
+
+// Divide o chão nas bordas dos obstáculos já ampliados pelo raio do personagem.
+// Une faixas vizinhas iguais e guarda apenas as passagens entre retângulos livres.
+function partition(limit: number, blocks: Block[]): Cell[] {
+  const edges = new Set([-limit, limit]);
+  for (const { minX, maxX } of blocks) {
+    if (minX > -limit) edges.add(minX);
+    if (maxX < limit) edges.add(maxX);
+  }
+  const cells: Cell[] = [];
+  let left: Cell[] = [];
+  let minX = -limit;
+  for (const maxX of [...edges].sort((a, b) => a - b).slice(1)) {
+    const strip: Cell[] = [];
+    function free(minZ: number, maxZ: number) {
+      if (minZ >= maxZ) return;
+      const same = left.find((cell) => cell.minZ === minZ && cell.maxZ === maxZ);
+      if (same) {
+        same.maxX = maxX;
+        strip.push(same);
+        return;
+      }
+      const neighbors = left.filter((cell) => cell.minZ < maxZ && cell.maxZ > minZ);
+      const cell = { minX, maxX, minZ, maxZ, neighbors };
+      for (const other of neighbors) other.neighbors.push(cell);
+      strip.push(cell);
+      cells.push(cell);
+    }
+    let z = -limit;
+    for (const block of blocks
+      .filter((b) => b.minX < maxX && b.maxX > minX)
+      .sort((a, b) => a.minZ - b.minZ)) {
+      free(z, block.minZ);
+      z = Math.max(z, block.maxZ);
+    }
+    free(z, limit);
+    left = strip;
+    minX = maxX;
+  }
+  return cells;
+}
+
+function passage(from: Cell, to: Cell, z: number): PositionXZ {
+  return {
+    x: Math.max(from.minX, to.minX),
+    z: constrain(z, Math.max(from.minZ, to.minZ), Math.min(from.maxZ, to.maxZ)),
+  };
+}
 
 export class NavigationMap {
   readonly #limit: number;
   readonly #blocks: Block[];
+  readonly #cells: Cell[];
 
   constructor(halfSize: number, radius: number, obstacles: readonly ObstacleFootprint[]) {
     this.#limit = halfSize - radius;
@@ -30,6 +87,7 @@ export class NavigationMap {
       minZ: z - depth / 2 - radius,
       maxZ: z + depth / 2 + radius,
     }));
+    this.#cells = partition(this.#limit, this.#blocks);
   }
 
   clamp({ x, z }: PositionXZ): PositionXZ {
@@ -62,58 +120,72 @@ export class NavigationMap {
   }
 
   route(start: PositionXZ, requested: PositionXZ): PositionXZ[] | null {
+    if (![requested.x, requested.z].every(Number.isFinite)) return null;
     const end = this.clamp(requested);
-    if (!this.isWalkable(end)) return null;
     if (this.#clearFraction(start, end) === 1) return [end];
 
-    const corners = this.#blocks.flatMap(({ minX, maxX, minZ, maxZ }) => [
-      { x: minX - CORNER_CLEARANCE, z: minZ - CORNER_CLEARANCE },
-      { x: maxX + CORNER_CLEARANCE, z: minZ - CORNER_CLEARANCE },
-      { x: minX - CORNER_CLEARANCE, z: maxZ + CORNER_CLEARANCE },
-      { x: maxX + CORNER_CLEARANCE, z: maxZ + CORNER_CLEARANCE },
-    ]).filter((point) => this.isWalkable(point));
-
-    // Há poucas caixas estáticas no protótipo. Arestas ligam pontos com passagem livre.
-    const goal: RouteNode = { position: end, cost: Infinity, previous: null };
-    const pending = new Set<RouteNode>([
-      { position: start, cost: 0, previous: null },
-      goal,
-      ...corners.map((position) => ({ position, cost: Infinity, previous: null })),
-    ]);
-
-    while (pending.size > 0) {
-      let current: RouteNode | null = null;
-      for (const node of pending) {
-        if (node.cost < (current?.cost ?? Infinity)) current = node;
+    // Busca A* pelas passagens. Se o clique estiver isolado, a busca termina
+    // com a projeção mais próxima dentre todas as células alcançáveis.
+    const pending = new Map<Cell, RouteNode>();
+    const closed = new Set<Cell>();
+    let lowerBound = Infinity;
+    for (const cell of this.#cells) {
+      lowerBound = Math.min(lowerBound, distance(project(end, cell), requested));
+      if (start.x >= cell.minX && start.x <= cell.maxX && start.z >= cell.minZ && start.z <= cell.maxZ)
+        pending.set(cell, { cell, position: start, cost: 0, previous: null });
+    }
+    let best: RouteNode | null = null;
+    let gap = Infinity;
+    while (pending.size) {
+      let current: RouteNode | undefined;
+      let score = Infinity;
+      for (const node of pending.values()) {
+        const estimate = node.cost + distance(node.position, end);
+        if (estimate < score) {
+          score = estimate;
+          current = node;
+        }
       }
       if (!current) break;
-      if (current === goal) {
-        const route: PositionXZ[] = [];
-        for (let node = goal; node.previous; node = node.previous) route.push(node.position);
-        return route.reverse();
+      const { cell, position, cost } = current;
+      pending.delete(cell);
+      closed.add(cell);
+      const point = project(end, cell);
+      const remaining = distance(point, requested);
+      const total = cost + distance(position, point);
+      if (remaining < gap || (remaining === gap && total < (best?.cost ?? Infinity))) {
+        best = { cell, position: point, cost: total, previous: current };
+        gap = remaining;
       }
-
-      pending.delete(current);
-      for (const next of pending) {
-        const cost = current.cost + Math.hypot(
-          current.position.x - next.position.x,
-          current.position.z - next.position.z,
-        );
-        if (cost < next.cost && this.#clearFraction(current.position, next.position) === 1) {
-          next.cost = cost;
-          next.previous = current;
+      // A menor distância geométrica só é uma solução após provar o acesso.
+      if (remaining === lowerBound) break;
+      for (const next of cell.neighbors) {
+        if (closed.has(next)) continue;
+        const entry = passage(cell, next, position.z);
+        const travel = cost + distance(position, entry);
+        if (travel < (pending.get(next)?.cost ?? Infinity)) {
+          pending.set(next, { cell: next, position: entry, cost: travel, previous: current });
         }
       }
     }
-
-    return null;
+    if (!best) return null;
+    // Elimina passagens intermediárias sempre que há linha livre até a próxima.
+    const reverse: PositionXZ[] = [best.position];
+    for (let node = best.previous; node?.previous; node = node.previous) {
+      if (this.#clearFraction(node.previous.position, reverse.at(-1)!) < 1) reverse.push(node.position);
+    }
+    return reverse.reverse();
   }
 
   isWalkable(point: PositionXZ): boolean {
-    return Math.abs(point.x) <= this.#limit && Math.abs(point.z) <= this.#limit
-      && !this.#blocks.some(({ minX, maxX, minZ, maxZ }) =>
-        point.x > minX && point.x < maxX && point.z > minZ && point.z < maxZ,
-      );
+    return (
+      Math.abs(point.x) <= this.#limit &&
+      Math.abs(point.z) <= this.#limit &&
+      !this.#blocks.some(
+        ({ minX, maxX, minZ, maxZ }) =>
+          point.x > minX && point.x < maxX && point.z > minZ && point.z < maxZ,
+      )
+    );
   }
 
   #clearFraction(start: PositionXZ, end: PositionXZ): number {

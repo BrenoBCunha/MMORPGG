@@ -1,3 +1,4 @@
+import { grain } from './terrain.ts';
 import {
   Box3,
   BoxGeometry,
@@ -12,6 +13,7 @@ import {
   type Scene,
   type Material,
 } from 'three';
+import type { Occlusion } from './occlusion.ts';
 import type { RegionObject } from '../world/region.ts';
 
 const files = import.meta.glob<string>('../assets/environment/pinavia/*.glb', {
@@ -25,26 +27,23 @@ if (import.meta.env.DEV && import.meta.env.HAS_LOCAL_ROCK) {
   files['SM_RP2_Rock_2m_0.glb'] = '/local-assets/pinavia/SM_RP2_Rock_2m_0.glb';
 }
 
+if (import.meta.env.DEV && import.meta.env.HAS_LOCAL_STONE) {
+  files['Stone_1.glb'] = '/local-assets/pinavia/Stone_1.glb';
+}
+
 export async function populate(
   scene: Scene,
   objects: RegionObject[],
-  proxies: Mesh[],
-  player: Vector3,
+  occlusion: Occlusion,
   bridge?: RegionObject,
 ) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
   const parts = new Map<string, Group>();
-  const prepared = new Set<Material>();
+
   await Promise.all(
     Object.entries(files).map(async ([path, url]) => {
       const name = path.split('/').pop()!.slice(0, -4);
-      if (
-        !/^(tree031|tree037|tree055|roof_red|roof_straw|door_wood|window_square|chimney|barrel|SM_RP2_Rock_2m_0)$/.test(
-          name,
-        )
-      )
-        return;
       try {
         const { scene: part } = await loader.loadAsync(url);
         const bounds = new Box3().setFromObject(part);
@@ -53,7 +52,7 @@ export async function populate(
           if (!(node instanceof Mesh)) return;
           for (const material of [node.material].flat()) {
             if (material.map) material.map.magFilter = NearestFilter;
-            cutaway(material);
+            if (material.map) material.alphaTest = 0.4;
           }
         });
         const unit = new Group();
@@ -66,25 +65,9 @@ export async function populate(
     }),
   );
 
-  // Recorte local no espaço de câmera. A profundidade evita apagar o fundo.
-  function cutaway(material: Material) {
-    if (prepared.has(material)) return;
-    prepared.add(material);
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.playerPosition = { value: player };
-      shader.fragmentShader =
-        'uniform vec3 playerPosition;\n' +
-        shader.fragmentShader.replace(
-          '#include <clipping_planes_fragment>',
-          `#include <clipping_planes_fragment>
-        vec3 delta = vViewPosition + (viewMatrix * vec4(playerPosition, 1.)).xyz;
-        if (delta.z < -0.15 && length(delta.xy) < 1.42) discard;`,
-        );
-    };
-  }
-
   const cube = new BoxGeometry();
-  const pine = new ConeGeometry(0.5, 1, 7);
+  const surface = grain(4, 4);
+  const materials = new Set<Material>();
   const stone = new DodecahedronGeometry(0.55);
   const roof = new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);
   const batches = new Map<number, Mesh[]>();
@@ -108,7 +91,16 @@ export async function populate(
       copy.scale.multiply(new Vector3(w, h, d));
       copy.position.set(x, y, z);
       copy.traverse((node) => {
-        if (node instanceof Mesh) node.castShadow = node.receiveShadow = true;
+        if (!(node instanceof Mesh)) return;
+        node.castShadow = node.receiveShadow = true;
+        const prepare = (material: Material) => {
+          const copy = material.clone();
+          materials.add(copy);
+          return copy;
+        };
+        node.material = Array.isArray(node.material)
+          ? node.material.map(prepare)
+          : prepare(node.material);
       });
       scene.add(copy);
       return;
@@ -117,7 +109,7 @@ export async function populate(
     const batch = batches.get(key) ?? [];
     const mesh = new Mesh(
       geometry,
-      batch[0]?.material ?? new MeshStandardMaterial({ color, flatShading: true }),
+      batch[0]?.material ?? new MeshStandardMaterial({ color, map: surface, flatShading: true }),
     );
     mesh.position.set(x, y, z);
     mesh.scale.set(w, h, d);
@@ -140,32 +132,23 @@ export async function populate(
       );
     }
   }
-  objects.forEach(({ x, z, width: w, depth: d, height: h, kind, variant }, i) => {
+  flush();
+  objects.forEach(({ x, z, width: w, depth: d, height: h, kind }, i) => {
     switch (kind) {
-      case 'tree': {
-        const tree = ['tree031', 'tree037', 'tree055'][(variant ?? i) % 3]!;
-        if (parts.has(tree)) add(x, h / 2, z, h * 0.43, h, h * 0.43, 0, tree);
-        else {
-          add(x, h * 0.23, z, 0.56, h * 0.46, 0.56, timber);
-          for (let j = 0; j < 3; j++) {
-            const span = h * (0.55 - j * 0.09);
-            add(
-              x,
-              h * (0.4 + j * 0.19),
-              z,
-              span,
-              h * 0.44,
-              span,
-              [0x234537, 0x285940, 0x397453][j]!,
-              '',
-              pine,
-            );
-          }
-        }
-        break;
-      }
       case 'limit':
-        add(x, h * 0.4, z, w, h, d, slate, 'SM_RP2_Rock_2m_0', stone);
+        add(
+          x,
+          h * 0.4,
+          z,
+          w,
+          h,
+          d,
+          slate,
+          parts.has('Stone_1') && (i % 2 || !parts.has('SM_RP2_Rock_2m_0'))
+            ? 'Stone_1'
+            : 'SM_RP2_Rock_2m_0',
+          stone,
+        );
         break;
       case 'tower':
       case 'well': {
@@ -184,7 +167,8 @@ export async function populate(
         } else add(x, floor / 2, z, w * 0.8, floor, d * 0.8, slate);
         add(x, floor, z, w, 0.3, d, 0x975933);
         for (const a of [-1, 1])
-          for (const b of [-1, 1]) add(x + a * w * 0.42, floor + 1, z + b * d * 0.42, 0.24, 2, 0.24, timber);
+          for (const b of [-1, 1])
+            add(x + a * w * 0.42, floor + 1, z + b * d * 0.42, 0.24, 2, 0.24, timber);
         add(x, floor + 2.6, z, w * 1.12, 1.4, d * 1.12, 0x873d25, tower ? 'roof_straw' : '', roof);
         break;
       }
@@ -196,6 +180,7 @@ export async function populate(
         const front = z + d / 2;
         add(x, wall / 2, z, w, wall, d, small ? 0x996438 : 0xe1be89);
         add(x, 0.27, z, w + 0.1, 0.54, d + 0.1, slate);
+        add(x, wall - 0.19, z, w + 0.15, 0.22, d + 0.15, timber);
         for (const a of [-1, 1])
           for (const b of [-1, 1])
             add(x + a * (w / 2 - 0.1), wall / 2, z + b * (d / 2 - 0.1), 0.38, wall, 0.38, timber);
@@ -214,7 +199,10 @@ export async function populate(
         if (!small) {
           for (const a of [-1, 1]) {
             add(x + a * w * 0.29, 1.65, front + 0.07, 1.45, 1.35, 0.24, 0x394342, 'window_square');
-            add(x + w / 2, 1.65, z + a * d * 0.25, 0.14, 1.3, 1.2, 0x394342);
+            const side = z + a * d * 0.25;
+            add(x + w / 2, 1.65, side, 0.14, 1.3, 1.2, 0x394342);
+            add(x + w / 2 + 0.1, 1.65, side, 0.12, 1.4, 0.1, timber);
+            for (const y of [0.98, 1.65, 2.32]) add(x + w / 2 + 0.1, y, side, 0.16, 0.12, 1.42, timber);
           }
           add(x + w * 0.31, wall + 1, z - 0.9, 1, 4, 1, slate, 'chimney');
           if (i % 2) add(x - w * 0.39, 0.5, front - 0.12, 0.86, 1, 0.86, timber, 'barrel');
@@ -224,14 +212,20 @@ export async function populate(
       default:
         return;
     }
-    proxies[i]!.visible = false;
+    flush(objects[i]);
   });
-  for (const group of batches.values()) {
-    const first = group[0]!;
-    [first.material].flat().forEach(cutaway);
-    const instances = new InstancedMesh(first.geometry, first.material, group.length);
-    group.forEach((mesh, i) => instances.setMatrixAt(i, mesh.matrix));
-    instances.castShadow = instances.receiveShadow = true;
-    scene.add(instances);
+
+  function flush(object?: RegionObject) {
+    for (const group of batches.values()) {
+      const first = group[0]!;
+      [first.material].flat().forEach((m) => materials.add(m));
+      const instances = new InstancedMesh(first.geometry, first.material, group.length);
+      group.forEach((mesh, i) => instances.setMatrixAt(i, mesh.matrix));
+      instances.castShadow = instances.receiveShadow = true;
+      scene.add(instances);
+    }
+    if (object) occlusion.register(object, materials);
+    materials.clear();
+    batches.clear();
   }
 }

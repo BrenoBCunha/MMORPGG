@@ -1,8 +1,12 @@
+import { vegetation } from './vegetation.ts';
+import { Occlusion } from './occlusion.ts';
+import { terrainMesh, grain } from './terrain.ts';
 import { populate } from './environment.ts';
 import {
+  Matrix4,
+  Quaternion,
   BoxGeometry,
-  Color,
-  Float32BufferAttribute,
+  Plane,
   DirectionalLight,
   HemisphereLight,
   MathUtils,
@@ -34,10 +38,17 @@ export class WorldRenderer {
   #scene = new Scene();
   #camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   #cameraOffset = new Vector3();
+  #sun = new DirectionalLight(0xffe6c4, 2);
+  #lightOffset = new Vector3(-18, 32, 22);
+  #lightRotation = new Quaternion().setFromRotationMatrix(
+    new Matrix4().lookAt(this.#lightOffset, new Vector3(), new Vector3(0, 1, 0)),
+  );
+  #inverseLight = this.#lightRotation.clone().invert();
   #lookAt = new Vector3();
   #focus = new Vector3();
   #avatar = createAvatar();
-  #clickSurfaces: Mesh[];
+  #floor = new Plane(new Vector3(0, 1, 0), 0);
+  #occlusion = new Occlusion();
   #raycaster = new Raycaster();
   #pointer = new Vector2();
   #destinationMarker = new Mesh(
@@ -45,84 +56,80 @@ export class WorldRenderer {
     new MeshBasicMaterial({ color: 0xffd79a }),
   );
 
-  constructor(private readonly viewport: HTMLElement, spawn: PlayerSnapshot, region: RegionData) {
+  constructor(
+    private readonly viewport: HTMLElement,
+    spawn: PlayerSnapshot,
+    region: RegionData,
+    trees: RegionObject[],
+  ) {
     this.#renderer = new WebGLRenderer({ antialias: true });
     this.#renderer.setClearColor(0x252d30);
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.#renderer.localClippingEnabled = true;
     this.#renderer.shadowMap.enabled = true;
     this.#renderer.shadowMap.type = PCFShadowMap;
     this.canvas = this.#renderer.domElement;
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
-    const groundSize = region.halfSize * 2;
-    const ground = new Mesh<import('three').BufferGeometry, MeshStandardMaterial>(
-      new PlaneGeometry(groundSize, groundSize),
-      new MeshStandardMaterial({ color: 0x697268, roughness: 1 }),
-    );
-    if (region.terrain) {
-      const colors = new Map([['.', new Color(0x697268)], ['g', new Color(0x89a560)],
-        ['f', new Color(0x426747)], ['r', new Color(0xbd965f)]]);
-      const grid = new PlaneGeometry(groundSize, groundSize, groundSize, groundSize);
-      ground.geometry.dispose();
-      const geometry = grid.toNonIndexed();
-      grid.dispose();
-      const values: number[] = [];
-      for (const row of region.terrain) {
-        for (const cell of row) {
-          const { r, g, b } = colors.get(cell)!;
-          for (let i = 0; i < 6; i++) values.push(r, g, b);
-        }
-      }
-      geometry.setAttribute('color', new Float32BufferAttribute(values, 3));
-      ground.geometry = geometry;
-      ground.material.color.set(0xffffff);
-      ground.material.vertexColors = true;
-    }
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    const boxMaterial = new MeshStandardMaterial({ color: 0x947b62, roughness: 1 });
-    const materials = new Map([['water', 0x468ca8], ['limit', 0x504e48],
-      ['house', 0xb46d44], ['ruin', 0x898491]].map(([key, color]) =>
-      [String(key), new MeshStandardMaterial({ color: Number(color) })]));
-    const exitMaterial = new MeshStandardMaterial({ color: 0xc39246, roughness: 1 });
-    const box = ({ width, height, depth, x, z }: RegionObject, material: MeshStandardMaterial) => {
-      const obstacle = new Mesh(new BoxGeometry(width, height, depth), material);
-      obstacle.position.set(x, height / 2, z);
-      obstacle.castShadow = true;
-      obstacle.receiveShadow = true;
-      return obstacle;
+    this.#scene.add(terrainMesh(region));
+    const addBox = (object: RegionObject, color: number) => {
+      const { width, depth, height, x, z } = object;
+      const material = new MeshStandardMaterial({ color });
+      const mesh = new Mesh(new BoxGeometry(width, height, depth), material);
+      mesh.position.set(x, height / 2, z);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.#occlusion.register(object, new Set([material]));
+      this.#scene.add(mesh);
     };
-    this.#clickSurfaces = [
-      ...region.objects.map(item => box(item, materials.get(item.kind ?? '') ?? boxMaterial)),
-      ...region.exits.map(exit => box(exit, exitMaterial)),
-      ground,
-    ];
+    for (const item of region.objects) {
+      if (item.kind === 'water') {
+        const water = new Mesh(
+          new PlaneGeometry(item.width, item.depth),
+          new MeshStandardMaterial({ color: 0x55969e, map: grain(item.width, item.depth, true) }),
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(item.x, item.height, item.z);
+        water.receiveShadow = true;
+        this.#scene.add(water);
+      } else if (!['tree', 'house', 'shed', 'limit', 'tower', 'well'].includes(item.kind ?? '')) {
+        addBox(item, item.kind === 'ruin' ? 0x898491 : 0x947b62);
+      }
+    }
+    for (const exit of region.exits) addBox(exit, 0xc39246);
+    vegetation(
+      this.#scene,
+      region,
+      [...region.objects.filter((o) => o.kind === 'tree'), ...trees],
+      this.#focus,
+    );
     this.#destinationMarker.rotation.x = -Math.PI / 2;
     this.#destinationMarker.visible = false;
 
-    const sunlight = new DirectionalLight(0xffe6c4, 2);
-    const lightScale = Math.max(1, region.halfSize / 16);
-    sunlight.position.set(-9, 16, 11).multiplyScalar(lightScale);
+    const sunlight = this.#sun;
     sunlight.castShadow = true;
     sunlight.shadow.mapSize.set(1024, 1024);
-    const shadowExtent = region.halfSize * 1.6;
+    const shadowExtent = 32;
     Object.assign(sunlight.shadow.camera, {
       left: -shadowExtent,
       right: shadowExtent,
       top: shadowExtent,
       bottom: -shadowExtent,
-      far: 60 * lightScale,
+      far: 96,
     });
     sunlight.shadow.camera.updateProjectionMatrix();
-    sunlight.shadow.normalBias = 0.025;
+    sunlight.shadow.normalBias = 0.035;
+    sunlight.shadow.bias = -0.00018;
 
     this.#scene.add(
-      ...this.#clickSurfaces, sunlight, new HemisphereLight(0xe4eefc, 0x6b7168, 1.45),
-      this.#avatar.model, this.#destinationMarker,
+      sunlight,
+      sunlight.target,
+      new HemisphereLight(0xe4eefc, 0x6b7168, 1.45),
+      this.#avatar.model,
+      this.#destinationMarker,
     );
 
-    void populate(this.#scene, region.objects, this.#clickSurfaces, this.#focus, region.bridge).catch(console.warn);
+    void populate(this.#scene, region.objects, this.#occlusion, region.bridge).catch(console.warn);
     const elevation = MathUtils.degToRad(settings.elevationDegrees);
     const distance = 30;
     const horizontalDistance = Math.cos(elevation) * distance;
@@ -165,8 +172,9 @@ export class WorldRenderer {
     );
     this.#camera.updateMatrixWorld();
     this.#raycaster.setFromCamera(this.#pointer, this.#camera);
-    const hit = this.#raycaster.intersectObjects(this.#clickSurfaces, false)[0];
-    return hit ? { x: hit.point.x, z: hit.point.z } : null;
+    // Projeta inclusive além da borda e por trás de telhados e copas.
+    const hit = this.#raycaster.ray.intersectPlane(this.#floor, new Vector3());
+    return hit ? { x: hit.x, z: hit.z } : null;
   }
 
   render(
@@ -198,6 +206,16 @@ export class WorldRenderer {
     this.#lookAt.z = MathUtils.damp(this.#lookAt.z, z, 9, elapsed);
     this.#camera.position.copy(this.#lookAt).add(this.#cameraOffset);
     this.#camera.lookAt(this.#lookAt);
+    // Centro quantizado no espaço da luz para não deslocar a grade de sombras.
+    const shadow = this.#sun.shadow;
+    const texel = (2 * shadow.camera.right) / shadow.mapSize.x;
+    const target = this.#sun.target.position;
+    target.set(x, 0, z).applyQuaternion(this.#inverseLight);
+    target.x = Math.round(target.x / texel) * texel;
+    target.y = Math.round(target.y / texel) * texel;
+    target.applyQuaternion(this.#lightRotation);
+    this.#sun.position.copy(target).add(this.#lightOffset);
+    this.#occlusion.update(this.#focus, this.#cameraOffset, elapsed);
     this.#renderer.render(this.#scene, this.#camera);
   }
 }
