@@ -66,3 +66,26 @@ test('Vale permite chegar à ruína sem atravessar casas, árvores e rochas', ()
   assert.ok(navigation.route(spawn, { x: 18, z: -21 }));
   for (const item of vale.objects) assert.equal(navigation.isWalkable(item), false);
 });
+
+import pinavia from '../src/data/regions/pinavia.json' with { type: 'json' };
+
+test('Pinávia mantém o sentinela livre e as três saídas acessíveis e bloqueadas', () => {
+  const {navigation,spawn} = loadRegion(pinavia, radius);
+  assert.equal(pinavia.halfSize,64);
+  assert.equal(pinavia.exits.length,3);
+  assert.deepEqual([spawn.x,spawn.z],[17.5,20.5]);
+  for (const item of [...pinavia.objects,...pinavia.exits]) {
+    assert.equal(navigation.isWalkable(item),false,item.id);
+  }
+  for (const exit of pinavia.exits) {
+    assert.equal(exit.enabled,false);
+    assert.ok(navigation.route(spawn,{x:exit.x*.98,z:exit.z*.98}),exit.name);
+  }
+});
+
+test('A travessia de Pinávia passa pela ponte entre os trechos do córrego', () => {
+  const {navigation} = loadRegion(pinavia,radius);
+  assert.equal(navigation.isWalkable({x:29.5,z:0}),false);
+  assert.equal(navigation.isWalkable({x:29.5,z:14}),false);
+  assert.deepEqual(navigation.route({x:26,z:10},{x:34,z:10}),[{x:34,z:10}]);
+});

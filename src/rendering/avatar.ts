@@ -1,7 +1,7 @@
 import {
-  AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial,
+  NearestFilter, AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial,
 } from 'three';
-import knightUrl from '../assets/knight.glb?url';
+import dwarfUrl from '../assets/dwarf.glb?url';
 
 type Triple = [number, number, number];
 
@@ -16,28 +16,12 @@ export function createAvatar() {
   let stride = 0;
 
   async function load(): Promise<void> {
-    const avatars = [{ url: knightUrl, height: 1.75, rotation: 0 }];
-
-    if (import.meta.env.DEV) {
-      const selected = new URLSearchParams(window.location.search).get('avatar');
-      if (selected === 'dwarf') {
-        avatars.unshift({ url: '/local-assets/dwarf-local.glb', height: 1.55, rotation: Math.PI });
-      } else if (selected === 'medieval') {
-        avatars.unshift({ url: '/local-assets/medieval-local.glb', height: 1.75, rotation: 0 });
-      } else if (selected === 'paladin' || (selected === null && import.meta.env.HAS_PALADIN)) {
-        avatars.unshift({ url: '/local-assets/paladin-local.glb', height: 1.75, rotation: 0 });
-      }
-    }
-
-    for (const avatar of avatars) {
-      try {
-        playback = await loadAnimatedAvatar(avatar.url, avatar.height, avatar.rotation);
-        model.remove(fallback.model);
-        model.add(playback.scene);
-        return;
-      } catch (error) {
-        console.warn('Falha ao carregar o avatar.', avatar.url, error);
-      }
+    try {
+      playback = await loadAnimatedAvatar(dwarfUrl, 1.4, 0);
+      model.remove(fallback.model);
+      model.add(playback.scene);
+    } catch (error) {
+      console.warn('Falha ao carregar o anão F14.', error);
     }
   }
 
@@ -88,7 +72,10 @@ async function loadAnimatedAvatar(url: string, height: number, rotation: number)
   scene.scale.multiplyScalar(scale);
   scene.position.y -= bounds.min.y * scale;
   scene.traverse((object) => {
-    if (object instanceof Mesh) object.castShadow = true;
+    if (object instanceof Mesh) {
+      object.castShadow = true;
+      if (object.material.map) object.material.map.magFilter = NearestFilter;
+    }
   });
 
   return { scene, mixer, idle, run };

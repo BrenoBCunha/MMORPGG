@@ -313,3 +313,9 @@ O [piloto experimental](Editar_Mapa.md) usa uma grade opcional terrain com linha
 ### M2.4 · 24/12/2026
 
 O Vale de 64 × 64 inicia por padrão. O campo anterior usa `?mapa=campo`. O carregador reutiliza cada GLB por URL e seleciona peças por variante. Casas, árvores e rochas mantêm volumes retangulares aproximados para colisões e cliques, inclusive durante o carregamento. Consulte os [créditos](Creditos.md).
+
+### M2.4 · Pinávia · 26/12/2026
+
+Pinávia substitui o Vale no carregamento padrão. A simulação continua usando os volumes do JSON. O recorte visual dos objetos à frente do avatar preserva as colisões. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
+
+Os nove modelos ambientais CC0 selecionados passam a integrar o build padrão. A rocha de Rob permanece opcional, exclusivamente no servidor de desenvolvimento, conforme [[Creditos]].

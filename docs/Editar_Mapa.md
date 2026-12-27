@@ -1,6 +1,6 @@
 # Como editar o campo de testes
 
-O jogo inicia em **Vale do Alvorecer**. Edite `src/data/regions/vale.json` para alterar o mapa padrão. A planta do conversor é a base sem árvores. Use [campo original](http://localhost:5173/?mapa=campo) para os exercícios com campo-teste.json.
+O jogo inicia em **Pinávia**. Edite `src/data/regions/pinavia.json`. A planta forneceu terreno, obstáculos, início e saídas. A versão enriquecida inclui árvores com colisão, torre, poço e ponte visual no vão entre os dois trechos de água. O conversor gera apenas a base. Use [campo original](http://localhost:5173/?mapa=campo) para os exercícios com campo-teste.json.
 
 Na M2.3, a região é um terreno plano. As construções aparecem como blocos sólidos para testar distâncias, passagens e rotas antes de criar os modelos da M2.4. Uma única descrição controla o que o jogador vê, onde ele pode passar e como contorna obstáculos.
 

@@ -2,9 +2,10 @@
 
 Atualizado em 26/12/2026 a partir do código e dos registros versionados.
 
-- Etapa de referência: M2.4, região piloto. Vale de 64 × 64 padrão, campo teste via `?mapa=campo`. Movimentação WASD/clique, câmera e colisões estão implementadas; modelos de ambiente são provisórios.
+- M2.4 em validação. Pinávia 128 × 128 é o piloto padrão. Anão F14 jogável, campo alternativo via `?mapa=campo`. Ver [[Editar_Mapa]] e [[Creditos]].
+- Os nove GLBs CC0 de Pinávia estão versionados. Rocha de Rob disponível apenas em desenvolvimento local.
 - Próximo marco do roadmap: concluir/validar M2 antes da M3 (Tab Target). Multiplayer permanece fora do escopo.
-- Testes anteriores estão registrados em [[Plano_Tecnico_v0.1]]; nesta integração documental não foram executados novamente os testes do jogo.
+- 31 testes passaram. Build local verificado no Chromium com renderização por software. Desempenho em GPU física pendente.
 - GDD e Plano Técnico no Git possuem atualizações posteriores às cópias iniciais anexadas ao projeto ChatGPT. Priorizar as versões versionadas e decisões aprovadas.
 
 Voltar ao [[INDEX]].

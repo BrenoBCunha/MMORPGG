@@ -4,6 +4,8 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   define: {
-    'import.meta.env.HAS_PALADIN': existsSync(new URL('./local-assets/paladin-local.glb', import.meta.url)),
+    'import.meta.env.HAS_LOCAL_ROCK': existsSync(
+      new URL('./local-assets/pinavia/SM_RP2_Rock_2m_0.glb', import.meta.url),
+    ),
   },
 });

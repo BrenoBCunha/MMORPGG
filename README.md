@@ -1,6 +1,6 @@
 # MMORPGG
 
-Protótipo single-player de um RPG 3D isométrico para navegador. O Vale do Alvorecer (64 × 64) abre por padrão. Use `?mapa=campo` para testar o campo original de 32 × 32 e as instruções da M2.3. Consulte os [créditos dos modelos de ambiente](docs/Creditos.md).
+Protótipo single-player de um RPG 3D isométrico para navegador. Pinávia (128 × 128) abre por padrão. Use `?mapa=campo` para testar o campo original de 32 × 32 e as instruções da M2.3. Consulte os [créditos dos modelos de ambiente](docs/Creditos.md).
 
 ## Rodar localmente
 
@@ -15,24 +15,13 @@ No PowerShell do Windows, use `npm.cmd ci` e `npm.cmd run dev` se a execução d
 
 Abra o endereço exibido no terminal. Use **WASD** para mover em relação à câmera ou **clique esquerdo no chão** para caminhar até um destino. Um aro temporário marca o ponto escolhido. O personagem contorna os obstáculos quando há passagem. Se o destino estiver bloqueado ou isolado, o jogo mostra **Destino inacessível**. Outro clique muda o destino, e o movimento pelo teclado cancela a caminhada automática. A **roda do mouse** e os botões **− / +** ajustam o zoom. As coordenadas X e Z indicam o deslocamento. A perda de foco pausa a simulação e cancela a caminhada automática.
 
-### Personagem base
+### Pinávia
 
-Copie o GLB preparado para `local-assets/paladin-local.glb` **antes de iniciar o Vite**. Reinicie o servidor se já estiver aberto. Sem parâmetros na URL, o jogo local seleciona o Paladino quando encontra o arquivo. Se ele estiver ausente ou falhar, o jogo usa o cavaleiro KayKit. O build de produção inclui apenas o KayKit.
+O anão F14 de 1,40 m usa a textura original de 64 × 64 e os clipes Idle e Run. O avatar geométrico cobre o carregamento e eventuais falhas.
 
-Os metadados do FBX de Paladin J Nordstrom indicam origem no Mixamo. A [Adobe permite o uso em jogos](https://helpx.adobe.com/br/creative-cloud/faq/mixamo-faq.html), inclusive comerciais. A [orientação de distribuição na comunidade Adobe](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400) restringe a entrega dos arquivos avulsos. Por cautela, mantemos o FBX e o GLB do Paladino fora do repositório e do site público.
+Os nove GLBs CC0 de árvores e peças medievais em `src/assets/environment/pinavia/` são carregados automaticamente em desenvolvimento e produção. Nenhuma cópia manual é necessária.
 
-O avatar do build usa o modelo de cavaleiro do **KayKit Adventurers 2.0**, de Kay Lousberg, com atlas de 64 × 64. Os clipes `Idle_Loop` e `Jog_Fwd_Loop` da **Universal Animation Library [Standard]**, de Quaternius, foram adaptados ao esqueleto e exportados como `Idle` e `Run`. A versão do pacote sem deslocamento da raiz permite que a simulação controle a posição do personagem. O modelo KayKit e as animações Quaternius usam CC0 1.0. [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) · [Visualizador de animações do Quaternius](https://quaternius.com/animviewer.html)
-
-Os avatares adicionais podem ser comparados no servidor de desenvolvimento sem alterar os arquivos versionados:
-
-| Avatar | Arquivo na raiz do projeto | Parâmetro da URL |
-|---|---|---|
-| KayKit | Já incluído no projeto | `?avatar=kaykit` |
-| Anão | `local-assets/dwarf-local.glb` | `?avatar=dwarf` |
-| Cavaleiro Medieval Europe Starter Pack | `local-assets/medieval-local.glb` | `?avatar=medieval` |
-| Paladino J Nordstrom | `local-assets/paladin-local.glb` | Nenhum ou `?avatar=paladin` |
-
-Crie `local-assets/` se necessário e copie os GLBs atualizados. O Paladino usa a variante com elmo do FBX enviado, simplificada para 1.459 triângulos e convertida para GLB com atlas de 64 × 64. Ele e o cavaleiro medieval usam os clipes Quaternius adaptados aos seus esqueletos. A corrida do Anão foi animada por partes. Os arquivos em `local-assets/` ficam restritos ao servidor de desenvolvimento. O carregador aceita `Walk` em arquivos locais antigos até que sejam atualizados.
+A rocha do pacote PSX Large Terrain Rock Pack 2 tem licença restritiva para redistribuição. Para testá-la localmente, coloque `SM_RP2_Rock_2m_0.glb` em `local-assets/pinavia/` e inicie o Vite. A produção sempre usa a rocha geométrica original. Consulte [Créditos](docs/Creditos.md).
 
 ## Editar a região da M2.3
 
