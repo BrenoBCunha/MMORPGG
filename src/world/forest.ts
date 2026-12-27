@@ -1,6 +1,7 @@
 import type { RegionData, RegionObject } from './region.ts';
 
 export type Forest = {
+  borderWidth?: number;
   seed: number;
   spacing: number;
   forestChance: number;
@@ -27,6 +28,9 @@ export function forestTrees(data: RegionData): RegionObject[] {
     forest;
   if (
     !terrain ||
+    !Number.isInteger(forest.borderWidth ?? 0) ||
+    (forest.borderWidth ?? 0) < 0 ||
+    (forest.borderWidth ?? 0) > 64 ||
     !Number.isInteger(seed) ||
     !Number.isFinite(spacing) ||
     spacing < 2 ||

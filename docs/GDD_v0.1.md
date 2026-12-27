@@ -60,7 +60,7 @@ O mundo deve parecer contínuo ao jogador, porém seu conteúdo será organizado
 
 ### Região piloto — Pinávia
 
-A aldeia de 128 × 128 unidades é a região piloto. O sentinela começa junto à torre de vigia. O anão F14 é o avatar provisório. As três passagens permanecem bloqueadas. A taiga de Pinávia tem bosques densos de pinheiros, clareiras, grama e arbustos. Estruturas em primeiro plano ocultam a parte superior quando encobrem o personagem. As copas que interferem na visão perdem opacidade. O gramado escuro e as sombras na base da vegetação dão profundidade à taiga. As telhas mantêm densidade visual semelhante entre construções de tamanhos diferentes.
+A aldeia de 128 × 128 unidades é a região piloto. O sentinela começa junto à torre de vigia. O anão F14 é o avatar provisório. As três passagens permanecem bloqueadas. A taiga de Pinávia tem bosques densos de pinheiros, clareiras, grama e arbustos. Estruturas em primeiro plano ocultam a parte superior quando encobrem o personagem. As copas que interferem na visão perdem opacidade. Pedras, barris e cercas baixas permanecem visíveis. Luz lateral, sombras suaves de contato e galhos em camadas separam as silhuetas dos pinheiros. A mata, as estradas e o rio continuam além da área jogável, com cercas de madeira nas passagens fechadas. As telhas mantêm densidade visual semelhante entre construções de tamanhos diferentes.
 
 ### Proposta anterior — Vale do Alvorecer
 

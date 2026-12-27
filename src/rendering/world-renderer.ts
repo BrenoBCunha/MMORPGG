@@ -1,3 +1,4 @@
+import { landscape } from './landscape.ts';
 import { vegetation } from './vegetation.ts';
 import { Occlusion } from './occlusion.ts';
 import { terrainMesh, grain } from './terrain.ts';
@@ -9,6 +10,7 @@ import {
   Plane,
   DirectionalLight,
   HemisphereLight,
+  Fog,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
@@ -38,8 +40,8 @@ export class WorldRenderer {
   #scene = new Scene();
   #camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   #cameraOffset = new Vector3();
-  #sun = new DirectionalLight(0xffe6c4, 2.15);
-  #lightOffset = new Vector3(-18, 32, 22);
+  #sun = new DirectionalLight(0xffe6c4, 2.22);
+  #lightOffset = new Vector3(-24, 31, 18);
   #lightRotation = new Quaternion().setFromRotationMatrix(
     new Matrix4().lookAt(this.#lightOffset, new Vector3(), new Vector3(0, 1, 0)),
   );
@@ -72,7 +74,9 @@ export class WorldRenderer {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
-    const terrain = terrainMesh(region);
+    const { ground, objects, pines } = landscape(region);
+    const terrain = terrainMesh(ground);
+    if (pines.length) this.#scene.fog = new Fog(0x94a798, 31, 82);
     this.#scene.add(terrain);
     const addBox = (object: RegionObject, color: number) => {
       const { width, depth, height, x, z } = object;
@@ -83,7 +87,7 @@ export class WorldRenderer {
       this.#occlusion.register(object, new Set([material]));
       this.#scene.add(mesh);
     };
-    for (const item of region.objects) {
+    for (const item of objects) {
       if (item.kind === 'water') {
         const water = new Mesh(
           new PlaneGeometry(item.width, item.depth),
@@ -99,12 +103,34 @@ export class WorldRenderer {
         addBox(item, item.kind === 'ruin' ? 0x898491 : 0x947b62);
       }
     }
-    for (const exit of region.exits) addBox(exit, 0xc39246);
+    for (const exit of region.exits) {
+      if (!pines.length || exit.enabled) {
+        addBox(exit, 0xc39246);
+        continue;
+      }
+      // Cerca de madeira na passagem fechada, dentro do volume já reservado.
+      const horizontal = exit.width > exit.depth;
+      for (const sign of [-1, 1]) {
+        const x = exit.x + (horizontal ? sign * (exit.width / 2 - 0.28) : 0);
+        const z = exit.z + (horizontal ? 0 : sign * (exit.depth / 2 - 0.28));
+        addBox({ ...exit, x, z, width: 0.24, depth: 0.24 }, 0x563b29);
+      }
+      for (const y of [0.39, 0.9]) {
+        const beam = new Mesh(
+          new BoxGeometry(horizontal ? exit.width : 0.16, 0.2, horizontal ? 0.16 : exit.depth),
+          new MeshStandardMaterial({ color: 0x8d633e }),
+        );
+        beam.position.set(exit.x, y, exit.z);
+        beam.castShadow = beam.receiveShadow = true;
+        this.#scene.add(beam);
+      }
+    }
     terrain.material.aoMap = vegetation(
       this.#scene,
       region,
-      [...region.objects.filter((o) => o.kind === 'tree'), ...trees],
+      [...region.objects.filter((o) => o.kind === 'tree'), ...trees, ...pines],
       this.#focus,
+      ground.halfSize,
     );
     this.#destinationMarker.rotation.x = -Math.PI / 2;
     this.#destinationMarker.visible = false;
@@ -127,7 +153,7 @@ export class WorldRenderer {
     this.#scene.add(
       sunlight,
       sunlight.target,
-      new HemisphereLight(0xe4eefc, 0x615b49, 1.27),
+      new HemisphereLight(0xe4eefc, 0x877556, 1.58),
       this.#avatar.model,
       this.#destinationMarker,
     );
