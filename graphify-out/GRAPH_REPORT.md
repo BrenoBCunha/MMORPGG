@@ -1,4 +1,4 @@
-# Graph Report - game  (2026-12-26)
+# Graph Report - MMORPGG  (2026-12-27)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
@@ -9,7 +9,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d3bf4a79`
+- Built from commit: `93a45adf`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
