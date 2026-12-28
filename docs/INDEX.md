@@ -12,6 +12,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.1b-Sprites]] — revisão experimental com pré-renderização local no Cycles.
 - [[M2.5.1c.1]] — Laboratório Híbrido, controles, comparações e medições.
 - [[M2.5.7]] — Timberstone 3D, baking e pixelização no Bosque v4. Laboratório local.
+- [[M2.5.8-Revisao]] — laboratório integral, validação e [[Catalogo_M258]].
 - [[M2.5.8]] — Pinávia Bosque com pinheiros 3D e casas em escala humana.
 - [[SKILLS]] — catálogo e utilização das skills do projeto.
 - [[GRAPHIFY]] — instalação, indexação, atualização e consulta do grafo.

@@ -35,3 +35,9 @@ Modelos do Sketchfab sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0
 - [Lowpoly medieval house](https://sketchfab.com/3d-models/lowpoly-medieval-house-bb5406594f4d4dd59daf1e19cb08e88c) — v_pustote (https://sketchfab.com/v_pustote)
 - [Medieval House 1](https://sketchfab.com/3d-models/medieval-house-1-0bbda345359349ea95280f597c8a4bd4) — Olosta (https://sketchfab.com/Olosta)
 - [Medieval House 3](https://sketchfab.com/3d-models/medieval-house-3-cf179aa6dc0944f1974ce3f7812031a6) — Olosta (https://sketchfab.com/Olosta)
+
+## [[M2.5.8-Revisao]]
+
+[Realistic fir trees pack (LODS, gameready)](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7) de [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), conforme asset.extras do GLB local. Ajustes de escala, pivô, LOD, cor, recorte, oclusão, iluminação e instâncias. Atribuição também no painel.
+
+Meshy AI de 28/12/2026, arquivos fornecidos localmente em [[Catalogo_M258]]. Cinco estruturas, derivados GLB, mapas AO e HTML composto permanecem privados. Autorização de distribuição pendente.

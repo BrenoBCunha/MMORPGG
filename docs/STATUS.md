@@ -2,7 +2,7 @@
 
 Atualizado em 28/12/2026 a partir do código e dos ensaios locais.
 
-- [[M2.5.7]] aprovada para a Timberstone 3D em PBR + AO, 80 px/m projetado e escala humana. [[M2.5.8]] jogável em `local-assets/m258/Bosque.html`. Pinheiros 3D e ajustes da vila aguardam avaliação artística. Piloto e relevo preservados.
+- [[M2.5.7]] aprovada para a Timberstone 3D em PBR + AO, 80 px/m projetado e escala humana. [[M2.5.8]] jogável em `local-assets/m258/Bosque.html`. [[M2.5.8-Revisao]] disponível em `local-assets/m258r/Pinavia-Bosque-M258-Revisao.html`. Cinco estruturas e nove coníferas em avaliação. M2.5.9 aguarda aprovação artística. Piloto e relevo preservados.
 
 - [[M2.5.1b-Sprites]] aprovada artisticamente. Timberhaven e as simplificações de [[M2.5.1b]] continuam reprovadas. [[M2.5.1c.1]] jogável localmente em `?mapa=hybrid` com planta provisória. Pendentes os dois arquivos de referência e a conferência dos 12 pontos oficiais. Arquitetura experimental. Teto definitivo de 256 × 256 mantido. Licenças Meshy Pro pendentes. Sem publicação ou início da M2.5.1c.2.
 

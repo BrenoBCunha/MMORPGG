@@ -27,3 +27,16 @@ Use os arquivos intermediários apenas para conferência. O script transfere as 
 - Para inspecionar o barril da casa oeste, aproxime-se de X −29, Z 17. Para conferir a sombra e a oclusão dos pinheiros, visite X −21, Z 51.
 
 Voltar ao [[INDEX]].
+
+## [[M2.5.8-Revisao]] · Execução privada
+
+Na raiz, manter o Bosque anterior com SHA-256 verificado por build.py, o GLB e AO aprovados em local-assets/m257 e os originais de [[Catalogo_M258]] em local-assets. Usar Blender 5.3.1, Cycles OptiX, 32 amostras e margem de quatro texels. O preparo lê os BLEND sem autoexec, transforma coordenadas para metros, preserva UV0 e exporta GLB com UV1 para AO após checagem de sobreposição. AO PNG separado no canal UV1 do material Three. Inspeção das árvores em Blender, GLB original embutido e transformação dos vértices em memória no carregamento. O HTML depende de nomes internos do bundle antigo, por isso outra versão exige revisar os pontos de integração.
+
+```powershell
+& 'D:/Blender 5.3/blender.exe' -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/m258r/prepare.py
+python tools/m258r/build.py
+$env:NODE_PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules"
+node tools/m258r/check.cjs
+```
+
+Usar Playwright com Edge. Rodar separadamente com DPR=2 para alta densidade, OLD=1 para reproduzir o near original ou BENCH=1 para gerar results.json. Sem variáveis, inclui caminhada prolongada. Exclusão pelo .gitignore e .graphifyignore de local-assets deve ser mantida.
