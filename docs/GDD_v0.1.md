@@ -182,6 +182,8 @@ Usar valores testáveis e ajustar com partidas. Inimigos podem ficar ociosos, pa
 
 ## 6. Direção visual
 
+**Residências humanas.** A referência aprovada em [[M2.5.7]] é a Timberstone 3D com PBR + AO, luz e sombras dinâmicas, 80 pixels por metro projetado e escala humana. Usar portas de 2,20–2,40 m e pavimentos de aproximadamente 2,80–3,20 m como guias. Escalar uniformemente em relação ao humano de 1,80 m e ao F14 de 1,40 m. A densidade projetada independe da resolução UV. A exceção de mapas maiores nos laboratórios não redefine o limite geral de texturas. Pinheiros 3D de [[M2.5.8]] continuam em avaliação.
+
 Para o ambiente, Age of Empires II: Definitive Edition orienta a leitura dos telhados, o contraste entre caminhos e vegetação e o agrupamento de detalhes à distância. Manter arte original, motor 3D, geometria econômica e limite de 256 × 256 por textura, inclusive atlas. Ver [[M2.5.1a]].
 
 A estética combinará formas simples, volumes definidos e texturas originais, pixeladas e pintadas à mão/proceduralmente geradas. Não é necessário simular todos os defeitos técnicos do hardware antigo.

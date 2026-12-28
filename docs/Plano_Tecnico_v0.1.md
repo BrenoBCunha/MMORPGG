@@ -216,7 +216,10 @@ O autor confirmou o primeiro teste de jogabilidade e solicitou o movimento por c
 3. **M2.3.** Organizar os dados de uma região em JSON com limites, pontos de início, objetos e saídas. Carregar uma região de teste antes de expandir o cenário.
 4. **M2.4.** Construir um pequeno recorte do refúgio, bosque e ruína com recursos originais low poly e texturas de até 256 × 256. Validar a navegação e a legibilidade antes de introduzir o combate.
 5. **M2.5.1a.** Inventariar e selecionar arte ambiental em isolamento. Ver [[M2.5.1a]].
-6. **M2.5.1b.** Ensaio de simplificação reprovado artisticamente em [[M2.5.1b]]. Revisão local com pré-renderização de seis modelos originais em [[M2.5.1b-Sprites]]. Nenhuma decisão de renderizador híbrido. Implementação e M2.5.1c dependem de aprovação.
+6. **M2.5.1b.** Simplificação reprovada artisticamente em [[M2.5.1b]]. Pré-renderização dos seis originais aprovada em [[M2.5.1b-Sprites]].
+7. **M2.5.1c.1.** Integração inicial local em [[M2.5.1c.1]]. Planta provisória. A arquitetura híbrida segue experimental até o encerramento da M2.5.1c. A M2.5.1c.2 depende de aprovação.
+
+**Construções e vegetação.** Timberstone aprovada em [[M2.5.7]], variante B em escala humana com PBR + AO na segunda UV, luz dinâmica e 80 px/m projetado. [[M2.5.8]] conserva essa referência na vila experimental, usa instâncias e testa um alvo de cor e profundidade compartilhado pelos pinheiros. LOD e vegetação 3D aguardam aprovação. Sem substituição do piloto.
 
 **Registro da M2.1 (21/12/2026).** Os 19 testes unitários e o build passaram. No Chromium 158 headless com SwiftShader, o build estático em `/MMORPGG/` passou nos testes de colisão e deslizamento com WASD, desvio e chegada por clique, destino bloqueado, cancelamento pelo teclado e por perda de foco simulada, zoom e redimensionamento. O Vite manteve o aviso de tamanho do bundle JS, de aproximadamente 545 kB minificado e 137 kB com gzip.
 

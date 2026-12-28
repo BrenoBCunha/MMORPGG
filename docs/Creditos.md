@@ -2,6 +2,10 @@
 
 Planta e anão Dwarf_Textured_v01 fornecidos pelo autor do projeto (F14, atlas 64 × 64). As versões geométricas do cenário foram criadas para o jogo.
 
+## Laboratório local [[M2.5.8]]
+
+[Pine trees pack (lowpoly, game ready, LODs)](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) de [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GLB fornecido pelo autor do projeto. Adaptações locais de orientação, pivôs, escala, recorte de alfa, luz por vértice e agrupamento dos LODs originais. Excluídos os dois planos de apresentação.
+
 ## Recursos versionados
 
 - [Universal Animation Library Standard](https://quaternius.com/packs/universalanimationlibrary.html) — Quaternius, CC0 1.0. Repouso e corrida (Jog_Fwd_Loop) reaproveitados da adaptação da M2.2 e transferidos para o esqueleto F14. Ver [[PIPELINE_3D]].
