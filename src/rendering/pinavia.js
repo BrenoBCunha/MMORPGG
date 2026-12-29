@@ -40,7 +40,7 @@ export async function createPinavia() {
   }
   const params = new URLSearchParams(location.search);
   const relief = params.get('mapa') === 'relevo'
-    ? (await import('./relief-lab.js')).createLab(params)
+    ? await (await import('./relief-lab.js')).createLab(params)
     : undefined;
   const ground = relief?.height ?? (() => 0);
   const [base, architecturePNG, ambientPNG, urls] = await Promise.all(
@@ -202,6 +202,26 @@ export async function createPinavia() {
       if (decor.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < (t.radius + radius + 0.15) ** 2)) continue;
       decor.push({ id, x, z, s, radius });
       if (decor.length >= 890) break;
+    }
+    if (relief && relief.mode !== 'O') {
+      for (const t of decor) {
+        const bank = Math.abs(t.x - 29.5);
+        if (bank < 3.25) t.x += Math.sign(t.x-29.5)*(3.25-bank);
+        if (bank < 4.5 && Math.sin(t.z*7) > .23) t.id = 'Fern';
+        if (bank >= 4.5 && relief.slope(t.x,t.z) > 14 && trailDistance(t.x,t.z) > 2.2 && Math.cos(t.z*3) > .24) {
+          t.id = t.x > 0 ? 'Moss' : 'Stone';
+          t.s = .72 + .27 * Math.cos(t.x);
+        }
+      }
+    }
+    if (relief && relief.mode !== 'O') {
+      for (let i = 0; i < 98; i++) {
+        const z = -63 + i * 1.29;
+        if (Math.abs(z - 10) < 3.6) continue;
+        const sign = i % 2 ? 1 : -1;
+        const x = relief.channel(z) + sign * (1.65 + .54 * Math.sin(i*2.85));
+        decor.push({ x,z, id: i%3 ? 'Stone' : 'Moss', s:.29+.13*Math.sin(i), radius:.24 });
+      }
     }
     state.decor = decor;
     return decor;
@@ -370,6 +390,10 @@ export async function createPinavia() {
       w = cam.right / cam.zoom + 0.6,
       h = cam.top / cam.zoom + 0.6;
     for (const { card, shadow, points } of batches) {
+      if (relief?.bare && ['Bush','Grass','Herb','Fern'].includes(card.name)) {
+        card.count = shadow.count = 0;
+        continue;
+      }
       let n = 0;
       for (const t of points) {
         if (
@@ -437,6 +461,8 @@ export async function createPinavia() {
     function available(t, x, z) {
       const r = t.width / Math.SQRT2,
         h = t.meters;
+      if (relief && relief.mode !== 'O' && (Math.abs(x-29.5) < 3.1+r ||
+          (x > 27 && x < 39 && z > 0 && z < 20 && (h > 3 || x < 34)))) return false;
       if (Math.max(Math.abs(x), Math.abs(z)) > extent - 0.3 || Math.abs(x - 29.5) < 2.2 + r || inPlot(x, z, r))
         return false;
       if (
@@ -468,7 +494,8 @@ export async function createPinavia() {
           dz = v - z;
         if (Math.hypot(dx, dz) < 1.56 + r) return true;
         if (dx + dz > 0) return false;
-        const cover = (i, j) => lol(i, j, h) || ph(i, j, h);
+        const lift = relief ? ground(x,z) - ground(u,v) : 0;
+        const cover = (i, j) => lol(i+lift, j+lift, h) || ph(i+lift, j+lift, h);
         return cover(dx, dz) || (cover(dx + a, dz + b) && cover(dx - a, dz - b));
       });
     }
@@ -557,7 +584,10 @@ export async function createPinavia() {
   }
   function configureMap(spawn) {
     active = all;
-    const { objects, trunks, nav } = villageNavigation(region.data, active, relief?.blocks);
+    const terrain = relief && relief.mode !== 'O'
+      ? { ...region.data, objects: region.data.objects.filter(o => o.kind !== 'water') }
+      : region.data;
+    const { objects, trunks, nav } = villageNavigation(terrain, active, relief?.blocks);
     state.nav = nav;
     state.active = active;
     const point = spawn || {
@@ -565,7 +595,8 @@ export async function createPinavia() {
       z: hero.position.z,
       headingDegrees: (hero.rotation.y * 180) / Math.PI,
     };
-    reset(nav, nav.isWalkable(point) ? point : clearing);
+    const fallback = relief && !nav.isWalkable(point) ? nav.route(start, point)?.at(-1) : null;
+    reset(nav, nav.isWalkable(point) ? point : fallback ? { ...fallback, headingDegrees: 45 } : clearing);
     state.refreshMap?.();
     if (!import.meta.env.DEV) return;
     if (guide) {
@@ -820,7 +851,9 @@ export async function createPinavia() {
           const dz = t.z - z - d / 2;
           return dz > 0 && dz < 9 && Math.abs(t.x - x - dz) < w * 0.6;
         });
-      const small = r < 0.095 || opening || facade,
+      const riparian = relief && relief.mode !== 'O' && ((t.x > 25 && t.x < 42 && t.z > -6 && t.z < 24) ||
+        (t.x > -44 && t.x < -31 && t.z > -32 && t.z < -18));
+      const small = r < 0.095 || opening || facade || riparian,
         adult = !small && r > 0.52 && trail > 3.2;
       t.tint = new Color().setRGB(0.86 + 0.21 * seed, 0.92 + 0.13 * seed, 0.96 + 0.15 * (1 - seed));
       t.idFir = (small ? 6 : adult ? 0 : 3) + (i % 3);
@@ -920,7 +953,7 @@ export async function createPinavia() {
     const groups = new Map(),
       counts = [0, 0, 0],
       visible = [];
-    for (const t of active) {
+    for (const t of relief?.bare ? [] : active) {
       const hit = intersects(t, cam);
       if (!hit) continue;
       if (hit === 1) visible.push(t);
@@ -983,7 +1016,7 @@ export async function createPinavia() {
     prepareTrees();
     await placeEnvironment(load);
     configureMap(relief?.spawn ?? start);
-    relief?.connect(state.nav, reset, hero);
+    relief?.connect(state.nav, reset, hero, camera, () => { dirty = true; });
     window.addEventListener('resize', () => {
       dirty = true;
     });
@@ -1018,7 +1051,7 @@ export async function createPinavia() {
       models,
       transitions: 0,
     });
-    setZoom(0.8);
+    setZoom(relief?.zoom ?? 0.8);
     change();
     if (import.meta.env.DEV) window.forest = state;
     ready = true;

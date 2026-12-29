@@ -180,6 +180,7 @@ land=vec2(position.x,-position.y);`,
     const originalLand = material.onBeforeCompile;
     material.onBeforeCompile = (shader) => {
       originalLand(shader);
+      lab.relief?.banks(shader);
       Object.assign(shader.uniforms, { canopyMap: lab.canopy, canopyWeight: lab.weight });
       shader.fragmentShader =
         'uniform sampler2D canopyMap;uniform float canopyWeight;\n' +
@@ -193,13 +194,14 @@ land=vec2(position.x,-position.y);`,
     ((floor.rotation.x = -Math.PI / 2), (floor.receiveShadow = true), world.add(floor));
   }
   function addBridgeAndFences(world, maps, region, extent) {
+    let crossing = false;
     let random = randomSequence(242),
       batches = new Map();
     function collect(e, n, r) {
       if (lab.relief) {
         const p = e.attributes.position;
         for (let j = 0; j < p.count; j++)
-          p.setY(j, p.getY(j) + lab.relief.height(p.getX(j), p.getZ(j)));
+          p.setY(j, p.getY(j) + (crossing ? lab.relief.deck : lab.relief.terrain(p.getX(j), p.getZ(j))));
       }
       let i = e.getAttribute(`uv`);
       if (n === maps.wall) for (let e = 0; e < i.count; e++) i.setXY(e, i.getX(e) * 0.68, i.getY(e) * 0.48);
@@ -258,6 +260,7 @@ land=vec2(position.x,-position.y);`,
       if (kind === 'fence' || !kind) fence(x, z, width, depth);
     }
     let bridge = region.bridge;
+    crossing = true;
     for (let plank = 0; plank < 22; plank++)
       beam(
         bridge.x + bridge.width * ((plank + 0.5) / 22 - 0.5),
@@ -268,6 +271,13 @@ land=vec2(position.x,-position.y);`,
         bridge.depth,
         0xf5ddbc,
       );
+    if (lab.relief?.deck) {
+      for (const side of [-1,1]) {
+        beam(bridge.x, -.1, bridge.z + side*2.82, 5,.26,.25,0x8f6950);
+        for (const x of [28.15,30.85])
+          beam(x,-1.75,bridge.z + side*2.82,.22,3.5,.24,0x856042);
+      }
+    }
     for (let e of [-1, 1]) fence(bridge.x, bridge.z + e * (bridge.depth / 2 + 0.04), bridge.width, 0.15, 0.12);
     flush();
     let time = { value: 0 },
@@ -297,6 +307,7 @@ land=vec2(position.x,-position.y);`,
       river.position.set(bridge.x, 0.027, 0),
       (river.rotation.x = -Math.PI / 2),
       world.add(river),
+      lab.relief?.river(world, river, extent, time),
       (e) => {
         time.value += e;
       }

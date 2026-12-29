@@ -265,7 +265,7 @@ export class WorldRenderer {
     const relief = this.village?.relief;
     const y = relief?.height(x, z) ?? 0;
     this.#focus.set(x, y + 0.7, z);
-    avatar.position.set(x, y, z);
+    avatar.position.set(x, y + (relief?.plank(x, z) ?? 0), z);
 
     // Escolhe o giro curto quando o ângulo cruza -π ou π.
     const turn = current.heading - avatar.rotation.y;
@@ -283,8 +283,10 @@ export class WorldRenderer {
     this.#lookAt.x = MathUtils.damp(this.#lookAt.x, x, 9, elapsed);
     if (relief) this.#lookAt.y = MathUtils.damp(this.#lookAt.y, y + 0.7, 9, elapsed);
     this.#lookAt.z = MathUtils.damp(this.#lookAt.z, z, 9, elapsed);
-    this.#camera.position.copy(this.#lookAt).add(this.#cameraOffset);
-    this.#camera.lookAt(this.#lookAt);
+    const focus = relief?.fixed ?? this.#lookAt;
+    this.#camera.position.copy(focus).add(this.#cameraOffset);
+    if (relief?.side) this.#camera.position.set(focus.x, focus.y + 17, focus.z + 82);
+    this.#camera.lookAt(focus);
     // Centro quantizado no espaço da luz para não deslocar a grade de sombras.
     const shadow = this.#sun.shadow;
     const texel = (2 * shadow.camera.right) / shadow.mapSize.x;

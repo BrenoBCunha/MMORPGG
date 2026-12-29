@@ -29,12 +29,12 @@ export function heightfield(edge, extent, amplitude, elevation) {
   }
   const slope = (x, z) => sample(x, z, true);
   // Conservative footprint: both triangles must pass. Merge adjacent cells per row.
-  function barriers(limit) {
+  function barriers(limit, skip = (x, z) => false) {
     const blocks = [];
     for (let z = -edge; z < edge; z++) {
       let start = -edge;
       for (let x = -edge; x <= edge; x++) {
-        if (x < edge && Math.max(slope(x, z), slope(x + .75, z + .75)) > limit) continue;
+        if (x < edge && !skip(x, z) && Math.max(slope(x, z), slope(x + .75, z + .75)) > limit) continue;
         if (x > start) blocks.push({ x: (start + x) / 2, z: z + .5, width: x - start, depth: 1 });
         start = x + 1;
       }

@@ -341,4 +341,4 @@ Configuração aprovada no [[GDD_v0.1]]. Conferir as 11 rotas, colisões, oclus�
 
 ### M2.6.1 · Relevo experimental
 
-[[M2.6.1]] descreve o campo de alturas independente de WebGL, a triangulação, as barreiras de inclinação e a homologação separada do mapa padrão.
+[[M2.6.1]] descreve a referência anterior. [[M2.6.1-R]] documenta as cotas locais, restrições de inclinação e o leito triangulado com correnteza experimental, apenas no laboratório.

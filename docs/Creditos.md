@@ -76,3 +76,11 @@ O autor confirmou a criação local do F14 e das seis texturas de terra, grama, 
 Meshy Pro de 24/12/2026 a 24/01/2027, conforme declaração do autor. Autorizada a distribuição dos derivados finais das oito construções e de Timberstone. Referências Gemini, fontes, comprovantes e HTMLs experimentais ficam fora da distribuição.
 
 CC0 permite uso e redistribuição. Os derivados CC BY 4.0 mantêm a licença, os links e as atribuições acima e em public/pinavia/CREDITOS.txt.
+
+## [[M2.6.1-R]] · Rio experimental
+
+Somente o laboratório usa os derivados PNG de 256 × 256 em `public/river/`. CC0 permite uso no jogo e redistribuição dos arquivos. Fontes locais preservadas fora do Git em `local-assets/environment/sources/water/`.
+
+- [River Small Rocks](https://polyhaven.com/a/river_small_rocks) e [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles), [Poly Haven CC0](https://polyhaven.com/license). Dos dois ZIPs BLEND 2K com difusa JPG, normal GL e rugosidade EXR e deslocamento PNG, foram reduzidas apenas as difusas para rocks.png e pebbles.png.
+- [Gravel 035](https://ambientcg.com/view?id=Gravel035), [ambientCG CC0](https://docs.ambientcg.com/license/). ZIP PNG 2K com cor, AO, deslocamento, rugosidade, normais GL e DX. Cor e normal GL reduzidas para gravel.png e normal.png.
+- Water 001 e Water 002, CC0 conforme confirmação do autor do projeto. As pastas não identificam o fornecedor nem incluem licença. Mapas locais de cor, normal, oclusão JPG, deslocamento PNG e especular (001) ou rugosidade (002). Apenas as normais JPG de 1024 × 1024 foram reduzidas para cross.png e flow.png.
