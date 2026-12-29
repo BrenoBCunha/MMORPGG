@@ -1,4 +1,5 @@
-import pinavia from './data/regions/pinavia.json' with { type: 'json' };
+import { villageData, villageStart } from './data/regions/village.js';
+import { attachMap } from './ui/minimap.js';
 import './style.css';
 import prototype from './data/prototype.json' with { type: 'json' };
 import field from './data/regions/campo-teste.json' with { type: 'json' };
@@ -8,21 +9,37 @@ import { CAMERA_AZIMUTH, WorldRenderer } from './rendering/world-renderer.ts';
 import { GameSession, STEP_SECONDS } from './simulation/game-session.ts';
 import { element, Hud } from './ui/hud.ts';
 
-start();
+void start();
 
-function start(): void {
+async function start(): Promise<void> {
   const hud = new Hud(changeZoom);
   let region: import('./world/region.ts').Region;
+  const query = new URLSearchParams(location.search);
+  const lab = import.meta.env.DEV && query.get('mapa') === 'hybrid';
+  let standard = false;
   try {
     const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('mapa') === 'previa'
       ? sessionStorage.getItem('region-preview') : null;
-    region = loadRegion(preview ? JSON.parse(preview) : new URLSearchParams(location.search).get('mapa') === 'campo' ? field : pinavia, prototype.player.radius);
+    standard = !lab && !preview && query.get('mapa') !== 'campo';
+    if (standard && !import.meta.env.HAS_PINAVIA) {
+      hud.showUnavailable('Pinávia M2.5.11 exige os pacotes privados descritos em PIPELINE_3D. ');
+      const link = document.createElement('a');
+      link.href = '?mapa=campo';
+      link.textContent = 'Abrir campo de testes';
+      link.style.color = 'inherit';
+      element('status').append(link);
+      return;
+    }
+    const data = lab ? (await import('./data/regions/hybrid.ts')).hybrid
+      : preview ? JSON.parse(preview) : query.get('mapa') === 'campo' ? field : villageData();
+    region = loadRegion(data, prototype.player.radius);
+    if (standard) region.spawn = villageStart;
   } catch (error) {
     hud.showUnavailable(error instanceof Error ? error.message : 'Dados de região inválidos.');
     return;
   }
   hud.setRegion(region.data.name);
-  const session = new GameSession(region);
+  let session = new GameSession(region);
   let current = session.snapshot();
   let previous = current;
   const viewport = element('viewport');
@@ -30,12 +47,23 @@ function start(): void {
   let zoom = 1;
   let world: WorldRenderer;
 
+  let map: ReturnType<typeof attachMap> | undefined;
   try {
-    world = new WorldRenderer(viewport, current, region.data, region.trees);
+    const village = standard ? await (await import('./rendering/pinavia.js')).createPinavia() : undefined;
+    const layer = lab ? await (await import('./rendering/hybrid.ts')).createHybrid(p => session.moveTo(p)) : undefined;
+    world = new WorldRenderer(viewport, current, region.data, region.trees, layer, village);
     world.render(current, current, 0, 0, null);
+    if (village) {
+      map = attachMap(region, (p: { x: number; z: number }) => hud.setBlocked(!session.moveTo(p)), village);
+      await village.init(region, (navigation: typeof region.navigation, spawn: typeof region.spawn) => {
+        session = new GameSession({ navigation, spawn });
+        previous = current = session.snapshot();
+        updatePosition();
+      }, (value: number) => changeZoom(Math.round((value - zoom) / zoomStep)));
+    }
   } catch (error) {
     console.error(error);
-    hud.showUnavailable();
+    hud.showUnavailable(standard ? 'Pinávia M2.5.11 indisponível. Confira os pacotes privados e WebGL. Campo de teste disponível em ?mapa=campo.' : lab ? 'Laboratório indisponível. Confira local-assets/sprites e o WebGL.' : undefined);
     return;
   }
 
@@ -90,8 +118,10 @@ function start(): void {
     changeZoom(-Math.sign(event.deltaY));
   }, { passive: false });
 
-  new ResizeObserver(() => world.resize()).observe(viewport);
+  const resize = new ResizeObserver(() => world.resize());
+  resize.observe(viewport);
   function updatePosition(): void {
+    map?.(current, session.destination());
     hud.updatePosition(current, nearbyExit(region.data.exits, current)?.name);
   }
   updatePosition();
@@ -121,8 +151,17 @@ function start(): void {
       updatePosition();
     }
     world.render(previous, current, accumulator / STEP_SECONDS, elapsed, session.destination());
-    requestAnimationFrame(frame);
+    animation = requestAnimationFrame(frame);
   }
 
-  requestAnimationFrame(frame);
+  let animation = requestAnimationFrame(frame);
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) return;
+    cancelAnimationFrame(animation);
+    resize.disconnect();
+    world.dispose();
+  });
+  if (import.meta.env.DEV && query.has('profile')) {
+    Object.assign(window, { labStats: () => ({ ...world.stats(), ...current, zoom, destination: session.destination() }) });
+  }
 }

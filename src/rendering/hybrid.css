@@ -1,0 +1,14 @@
+﻿.hybrid {
+  position: absolute;
+  right: var(--space);
+  top: calc(var(--space) + 3.2rem);
+  background: #171e20ed;
+  padding: .65rem .8rem;
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+.hybrid summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.hybrid label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
+.hybrid select { background: #253234; border: 1px solid var(--edge); padding: .3rem; border-radius: 4px; width: 10rem; }
+.hybrid output, .hybrid small { display: block; margin-top: .45rem; color: var(--muted); font-size: .7rem; }
+@media(max-width: 520px) { .hybrid { top: var(--space); } }

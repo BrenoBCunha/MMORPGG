@@ -58,15 +58,19 @@ export class WorldRenderer {
     new MeshBasicMaterial({ color: 0xffd79a }),
   );
 
+  private tickScenery?: (seconds: number) => void;
+
   constructor(
     private readonly viewport: HTMLElement,
     spawn: PlayerSnapshot,
     region: RegionData,
     trees: RegionObject[],
+    private readonly layer?: Awaited<ReturnType<typeof import('./hybrid.ts').createHybrid>>,
+    private readonly village?: Awaited<ReturnType<typeof import('./pinavia.js').createPinavia>>,
   ) {
-    this.#renderer = new WebGLRenderer({ antialias: true });
+    this.#renderer = new WebGLRenderer({ antialias: !village });
     this.#renderer.setClearColor(0x252d30);
-    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.#renderer.setPixelRatio(village ? 1 : Math.min(window.devicePixelRatio, 2));
     this.#renderer.localClippingEnabled = true;
     this.#renderer.shadowMap.enabled = true;
     this.#renderer.shadowMap.type = PCFShadowMap;
@@ -74,70 +78,83 @@ export class WorldRenderer {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Campo com obstáculos e um avatar em perspectiva isométrica');
 
-    const { ground, objects, pines } = landscape(region);
-    const terrain = terrainMesh(ground);
-    if (pines.length) this.#scene.fog = new Fog(0x94a798, 31, 82);
-    this.#scene.add(terrain);
-    const addBox = (object: RegionObject, color: number) => {
-      const { width, depth, height, x, z } = object;
-      const material = new MeshStandardMaterial({ color });
-      const mesh = new Mesh(new BoxGeometry(width, height, depth), material);
-      mesh.position.set(x, height / 2, z);
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.#occlusion.register(object, new Set([material]));
-      this.#scene.add(mesh);
-    };
-    for (const item of objects) {
-      if (item.kind === 'water') {
-        const water = new Mesh(
-          new PlaneGeometry(item.width, item.depth),
-          new MeshStandardMaterial({ color: 0x426e71, map: grain(item.width, item.depth, true) }),
-        );
-        water.rotation.x = -Math.PI / 2;
-        water.position.set(item.x, item.height, item.z);
-        water.receiveShadow = true;
-        this.#scene.add(water);
-      } else if (
-        !['tree', 'house', 'shed', 'limit', 'tower', 'well', 'barrel'].includes(item.kind ?? '')
-      ) {
-        addBox(item, item.kind === 'ruin' ? 0x898491 : 0x947b62);
+    if (village) {
+      this.#camera.far = 200;
+      this.#sun.intensity = 2.94;
+      this.#sun.color.setHex(0xffe9c7);
+      this.tickScenery = village.mount(this.#scene, region, trees);
+    } else {
+      const { ground, objects, pines } = landscape(region);
+      const terrain = terrainMesh(ground);
+      if (pines.length) this.#scene.fog = new Fog(0x94a798, 31, 82);
+      this.#scene.add(terrain);
+      const addBox = (object: RegionObject, color: number) => {
+        const { width, depth, height, x, z } = object;
+        const material = new MeshStandardMaterial({ color });
+        const mesh = new Mesh(new BoxGeometry(width, height, depth), material);
+        mesh.position.set(x, height / 2, z);
+        mesh.castShadow = mesh.receiveShadow = true;
+        this.#occlusion.register(object, new Set([material]));
+        this.#scene.add(mesh);
+      };
+      for (const item of objects) {
+        if (item.kind === 'water') {
+          const water = new Mesh(
+            new PlaneGeometry(item.width, item.depth),
+            new MeshStandardMaterial({ color: 0x426e71, map: grain(item.width, item.depth, true) }),
+          );
+          water.rotation.x = -Math.PI / 2;
+          water.position.set(item.x, item.height, item.z);
+          water.receiveShadow = true;
+          this.#scene.add(water);
+        } else if (
+          !['tree', 'house', 'shed', 'limit', 'tower', 'well', 'barrel'].includes(item.kind ?? '')
+        ) {
+          addBox(item, item.kind === 'ruin' ? 0x898491 : 0x947b62);
+        }
       }
+      for (const exit of region.exits) {
+        if (!pines.length || exit.enabled) {
+          addBox(exit, 0xc39246);
+          continue;
+        }
+        // Cerca de madeira na passagem fechada, dentro do volume já reservado.
+        const horizontal = exit.width > exit.depth;
+        for (const sign of [-1, 1]) {
+          const x = exit.x + (horizontal ? sign * (exit.width / 2 - 0.28) : 0);
+          const z = exit.z + (horizontal ? 0 : sign * (exit.depth / 2 - 0.28));
+          addBox({ ...exit, x, z, width: 0.24, depth: 0.24 }, 0x563b29);
+        }
+        for (const y of [0.39, 0.9]) {
+          const beam = new Mesh(
+            new BoxGeometry(horizontal ? exit.width : 0.16, 0.2, horizontal ? 0.16 : exit.depth),
+            new MeshStandardMaterial({ color: 0x8d633e }),
+          );
+          beam.position.set(exit.x, y, exit.z);
+          beam.castShadow = beam.receiveShadow = true;
+          this.#scene.add(beam);
+        }
+      }
+      if (layer) {
+        // As partes abaixo do pivô do plano não devem desaparecer sob o solo.
+        terrain.renderOrder = -2;
+        terrain.material.depthWrite = false;
+        this.#scene.add(layer.group, layer.shadow);
+      } else terrain.material.aoMap = vegetation(
+        this.#scene,
+        region,
+        [...region.objects.filter((o) => o.kind === 'tree'), ...trees, ...pines],
+        this.#focus,
+        ground.halfSize,
+      );
     }
-    for (const exit of region.exits) {
-      if (!pines.length || exit.enabled) {
-        addBox(exit, 0xc39246);
-        continue;
-      }
-      // Cerca de madeira na passagem fechada, dentro do volume já reservado.
-      const horizontal = exit.width > exit.depth;
-      for (const sign of [-1, 1]) {
-        const x = exit.x + (horizontal ? sign * (exit.width / 2 - 0.28) : 0);
-        const z = exit.z + (horizontal ? 0 : sign * (exit.depth / 2 - 0.28));
-        addBox({ ...exit, x, z, width: 0.24, depth: 0.24 }, 0x563b29);
-      }
-      for (const y of [0.39, 0.9]) {
-        const beam = new Mesh(
-          new BoxGeometry(horizontal ? exit.width : 0.16, 0.2, horizontal ? 0.16 : exit.depth),
-          new MeshStandardMaterial({ color: 0x8d633e }),
-        );
-        beam.position.set(exit.x, y, exit.z);
-        beam.castShadow = beam.receiveShadow = true;
-        this.#scene.add(beam);
-      }
-    }
-    terrain.material.aoMap = vegetation(
-      this.#scene,
-      region,
-      [...region.objects.filter((o) => o.kind === 'tree'), ...trees, ...pines],
-      this.#focus,
-      ground.halfSize,
-    );
     this.#destinationMarker.rotation.x = -Math.PI / 2;
     this.#destinationMarker.visible = false;
 
     const sunlight = this.#sun;
     sunlight.castShadow = true;
-    sunlight.shadow.mapSize.set(1024, 1024);
+    const resolution = village ? 2048 : 1024;
+    sunlight.shadow.mapSize.set(resolution, resolution);
     const shadowExtent = 32;
     Object.assign(sunlight.shadow.camera, {
       left: -shadowExtent,
@@ -147,31 +164,54 @@ export class WorldRenderer {
       far: 96,
     });
     sunlight.shadow.camera.updateProjectionMatrix();
-    sunlight.shadow.normalBias = 0.035;
-    sunlight.shadow.bias = -0.00018;
+    sunlight.shadow.normalBias = village ? 0.021 : 0.035;
+    sunlight.shadow.bias = village ? -0.00008 : -0.00018;
 
     this.#scene.add(
       sunlight,
       sunlight.target,
-      new HemisphereLight(0xe4eefc, 0x877556, 1.58),
+      new HemisphereLight(0xe4eefc, 0x877556, village ? 1.06 : 1.58),
       this.#avatar.model,
       this.#destinationMarker,
     );
 
-    void populate(this.#scene, region.objects, this.#occlusion, region.bridge).catch(console.warn);
+    if (!layer && !village) void populate(this.#scene, region.objects, this.#occlusion, region.bridge).catch(console.warn);
     const elevation = MathUtils.degToRad(settings.elevationDegrees);
-    const distance = 30;
+    const distance = village ? 84 : 30;
     const horizontalDistance = Math.cos(elevation) * distance;
     this.#cameraOffset.set(
       Math.sin(CAMERA_AZIMUTH) * horizontalDistance,
       Math.sin(elevation) * distance,
       Math.cos(CAMERA_AZIMUTH) * horizontalDistance,
     );
+    layer?.mount(this.#cameraOffset);
     this.#lookAt.set(spawn.x, 0.7, spawn.z);
     this.#avatar.model.rotation.y = spawn.heading;
 
     this.viewport.append(this.canvas);
     this.resize();
+  }
+
+  stats() {
+    const { render, memory } = this.#renderer.info;
+    return { calls: render.calls, triangles: render.triangles, textures: memory.textures,
+      geometries: memory.geometries, batches: this.layer?.group.children.length };
+  }
+
+  dispose() {
+    this.layer?.dispose();
+    this.#sun.shadow.dispose();
+    this.#scene.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      object.geometry.dispose();
+      for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
+        mat.map?.dispose();
+        mat.aoMap?.dispose();
+        mat.dispose();
+      }
+    });
+    this.#renderer.dispose();
+    this.canvas.remove();
   }
 
   resize(): void {
@@ -185,7 +225,8 @@ export class WorldRenderer {
     this.#camera.top = halfHeight;
     this.#camera.bottom = -halfHeight;
     this.#camera.updateProjectionMatrix();
-    this.#renderer.setSize(width, height, false);
+    const dpr = this.village ? window.devicePixelRatio : 1;
+    this.#renderer.setSize(Math.round(width*dpr), Math.round(height*dpr), false);
   }
 
   setZoom(zoom: number): void {
@@ -225,6 +266,7 @@ export class WorldRenderer {
     avatar.rotation.y += shortestTurn * (1 - Math.exp(-18 * elapsed));
 
     this.#avatar.update(current.moving, elapsed);
+    this.tickScenery?.(elapsed);
 
     this.#destinationMarker.visible = destination !== null;
     if (destination) {
@@ -244,6 +286,10 @@ export class WorldRenderer {
     target.y = Math.round(target.y / texel) * texel;
     target.applyQuaternion(this.#lightRotation);
     this.#sun.position.copy(target).add(this.#lightOffset);
+    if (this.village) {
+      this.village.draw(this.#renderer, this.#scene, this.#camera, this.#sun, avatar);
+      return;
+    }
     this.#occlusion.update(this.#focus, this.#cameraOffset, elapsed);
     this.#renderer.render(this.#scene, this.#camera);
   }

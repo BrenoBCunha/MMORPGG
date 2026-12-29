@@ -1,0 +1,176 @@
+.bosque {
+  --space: clamp(14px, 2.1vw, 34px);
+  --panel: #151913e8;
+  --edge: #ad905b91;
+  --muted: #ecdebe;
+  --accent: #dfb778;
+  color: #fff0cd;
+  background: #25291d;
+}
+.bosque .scene-title,
+.bosque .panel,
+.bosque .hide-hud,
+.bosque .chart {
+  color: #f2e3bc;
+  border: 1px solid var(--edge);
+  background: linear-gradient(165deg, #292a1eea, #12170ff0);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 2px #1a180e88,
+    0 2px 9px #150e0640;
+}
+.bosque .scene-title {
+  pointer-events: none;
+  min-width: 205px;
+  padding: 11px 24px 11px 74px;
+}
+.bosque h1 {
+  letter-spacing: 0.035em;
+  color: #ffebbc;
+  font:
+    27px/1.1 Georgia,
+    serif;
+}
+.bosque .coordinates {
+  box-shadow: none;
+  background: 0 0;
+  border: none;
+  margin-top: 4px;
+  position: static;
+}
+.bosque .coordinates div {
+  gap: 5px;
+  padding: 0 9px 0 0;
+  display: flex;
+}
+.bosque .coordinates div + div {
+  padding-left: 9px;
+}
+.bosque .coordinates dd,
+.bosque .coordinates dt {
+  font-variant-numeric: tabular-nums;
+  font:
+    12px/1.1 system-ui,
+    sans-serif;
+}
+.bosque .crest {
+  width: 51px;
+  height: 51px;
+  position: absolute;
+  top: 11px;
+  left: 11px;
+}
+.bosque #exit-hint:not([hidden]) {
+  font:
+    14px Georgia,
+    serif;
+}
+.bosque kbd,
+.bosque button {
+  color: #ffeabb;
+  background: #343526;
+  border-color: #b79a60a1;
+  border-radius: 3px;
+}
+.bosque button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.bosque button:hover {
+  filter: brightness(1.2);
+}
+.bosque .controls {
+  justify-content: flex-start;
+  align-items: center;
+}
+.bosque .zoom {
+  margin-left: auto;
+}
+.bosque .hide-hud {
+  align-items: center;
+  gap: 9px;
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  font: 13px system-ui;
+  display: flex;
+}
+.cartography {
+  top: var(--space);
+  right: var(--space);
+  aspect-ratio: 1;
+  width: clamp(114px, 11vw, 162px);
+  position: absolute;
+}
+.bosque .compass {
+  background: #373721;
+  border: 3px solid #272216;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px #eac283,
+    0 0 0 4px #251e11,
+    0 4px 16px #161206a1;
+}
+.cartography canvas {
+  border-radius: 50%;
+}
+.cartography kbd {
+  pointer-events: none;
+  position: absolute;
+  bottom: 1px;
+  right: 0;
+  box-shadow: 0 1px 5px #161009b5;
+}
+.bosque .chart {
+  background: #24281b;
+  width: min(88vw, 72vh, 720px);
+  padding: 14px 18px;
+}
+.bosque .chart header {
+  justify-content: space-between;
+  align-items: center;
+  display: flex;
+}
+.bosque .chart strong {
+  font: 24px Georgia;
+}
+.bosque .chart p {
+  text-align: center;
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+.bosque .chart canvas {
+  cursor: crosshair;
+  height: auto;
+}
+.bosque .chart::backdrop {
+  background: #090b07a6;
+}
+.bosque .clean :is(.scene-title, .controls, .cartography) {
+  display: none;
+}
+@media (width<=720px) {
+  .bosque .hide-hud,
+  .bosque .wheel-hint,
+  .bosque .movement span {
+    display: none;
+  }
+  .bosque .controls {
+    gap: 4px;
+  }
+  .bosque .cartography {
+    width: 90px;
+  }
+}
+.bosque .stats {
+  top: var(--space);
+  pointer-events: none;
+  padding: 7px 10px;
+  font: 12px/1.4 monospace;
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%);
+}
