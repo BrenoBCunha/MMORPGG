@@ -10,3 +10,4 @@ package-lock.json
 .github/
 tools/graphify/
 .agents/
+.pinavia.local/
