@@ -189,12 +189,18 @@ land=vec2(position.x,-position.y);`,
         );
     };
     let floor = new Mesh(new PlaneGeometry(2 * extent, 2 * extent), material);
+    if (lab.relief) lab.relief.mount(floor, extent);
     ((floor.rotation.x = -Math.PI / 2), (floor.receiveShadow = true), world.add(floor));
   }
   function addBridgeAndFences(world, maps, region, extent) {
     let random = randomSequence(242),
       batches = new Map();
     function collect(e, n, r) {
+      if (lab.relief) {
+        const p = e.attributes.position;
+        for (let j = 0; j < p.count; j++)
+          p.setY(j, p.getY(j) + lab.relief.height(p.getX(j), p.getZ(j)));
+      }
       let i = e.getAttribute(`uv`);
       if (n === maps.wall) for (let e = 0; e < i.count; e++) i.setXY(e, i.getX(e) * 0.68, i.getY(e) * 0.48);
       let a = e.getAttribute(`position`),

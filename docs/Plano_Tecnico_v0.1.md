@@ -337,4 +337,8 @@ Direção PSX aprimorada aprovada no [[GDD_v0.1]]. [[M2.5.9]] compara árvores 3
 
 `src/data/regions/village.js` deriva a região do terreno base, da planta e das implantações. A navegação usa as posições finais dos troncos após a abertura dos corredores. `GameSession` mantém comandos, rotas e passo fixo. `WorldRenderer` delega terreno e impostores a `village-ground.js` e `pinavia.js`. `ui/minimap.js` desenha a planta e encaminha destinos à sessão. A simulação não depende de WebGL.
 
-Configuração aprovada no [[GDD_v0.1]]. Conferir as 11 rotas, colisões, oclusão, AO, recorte solar e tempos de quadro pelo procedimento em [[PIPELINE_3D]]. A distribuição da arte está bloqueada por [[Creditos]]. M2.6 é o próximo marco e permanece fora desta entrega.
+Configuração aprovada no [[GDD_v0.1]]. Conferir as 11 rotas, colisões, oclusão, AO, recorte solar e tempos de quadro pelo procedimento em [[PIPELINE_3D]]. Recursos finais publicados conforme [[Creditos]].
+
+### M2.6.1 · Relevo experimental
+
+[[M2.6.1]] descreve o campo de alturas independente de WebGL, a triangulação, as barreiras de inclinação e a homologação separada do mapa padrão.

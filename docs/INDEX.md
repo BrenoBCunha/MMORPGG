@@ -17,7 +17,8 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10]] — Pinávia privada, quatro estruturas pré-renderizadas, profundidade A/B e corredores de visibilidade.
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
-- [[M2.5.11]] — Pinávia padrão aprovada. Próxima etapa M2.6, relevo e hidrografia.
+- [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.6.1]] — laboratório de relevo para homologação no Pages.
 - [[Catalogo_M2511]] e [[Armazenamento_M2511]] — recursos ativos, preservação e inventário.
 - [[M2.5.8-Revisao]] — laboratório integral, validação e [[Catalogo_M258]].
 - [[M2.5.8]] — Pinávia Bosque com pinheiros 3D e casas em escala humana.

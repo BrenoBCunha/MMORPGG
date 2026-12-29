@@ -1,0 +1,10 @@
+#relief {
+  position: fixed; top: 7rem; left: 1rem; z-index: 12; padding: .8rem 1rem;
+  background: #171c16ed; color: #fff0cd; border: 1px solid #ad905b99; border-radius: .6rem;
+  font: 13px/1.6 system-ui; max-height: calc(100dvh - 13rem); overflow: auto;
+}
+#relief summary { color: #dfb778; font: bold 16px Georgia; cursor: pointer; }
+#relief :is(label, footer) { display: flex; gap: .65rem; justify-content: space-between; align-items: center; margin-top: .65rem; }
+#relief :is(select, input, button) { font: inherit; padding: .25rem; background: #31372b; color: inherit; border: 1px solid #ad905b91; border-radius: .25rem; }
+#relief output { display: block; white-space: pre-line; font-variant-numeric: tabular-nums; margin-top: .6rem; }
+#relief :is(a, small) { color: #dfb778; }

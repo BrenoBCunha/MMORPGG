@@ -38,6 +38,11 @@ export async function createPinavia() {
       throw Error('Pacote privado de Pinávia indisponível. Consulte docs/PIPELINE_3D.md.');
     return res.json();
   }
+  const params = new URLSearchParams(location.search);
+  const relief = params.get('mapa') === 'relevo'
+    ? (await import('./relief-lab.js')).createLab(params)
+    : undefined;
+  const ground = relief?.height ?? (() => 0);
   const [base, architecturePNG, ambientPNG, urls] = await Promise.all(
     ['bosque', 'sprites', 'village', 'terrain'].map(pack),
   );
@@ -68,6 +73,7 @@ export async function createPinavia() {
   }
   const clearing = { x: -40, z: -27, headingDegrees: 60 };
   const state = {
+    relief,
     start,
     mount,
     sprites,
@@ -143,7 +149,7 @@ export async function createPinavia() {
     tex.flipY = false;
     const h = ref.scene;
     h.name = 'Cottage';
-    h.position.set(13.6, -0.075, 5.3);
+    h.position.set(13.6, ground(13.6, 5.3) - 0.075, 5.3);
     h.scale.setScalar(9.3 / 9);
     h.children[0].material.aoMap = tex;
     h.children[0].castShadow = h.children[0].receiveShadow = true;
@@ -252,7 +258,7 @@ export async function createPinavia() {
         group.forEach((t, i) => {
           scratch.rotation.y = t.yaw || 0;
           scratch.scale.setScalar(t.s);
-          scratch.position.set(t.x, -0.012, t.z);
+          scratch.position.set(t.x, ground(t.x, t.z) - 0.012, t.z);
           scratch.updateMatrix();
           mesh.setMatrixAt(i, scratch.matrix);
         });
@@ -352,7 +358,7 @@ export async function createPinavia() {
         const matrix = scratch.matrix
           .clone()
           .makeScale(t.s, t.s, t.s)
-          .setPosition(t.x, -m.sink * t.s, t.z);
+          .setPosition(t.x, ground(t.x, t.z) - m.sink * t.s, t.z);
         return { matrix, x: t.x, z: t.z, r: t.s * Math.hypot(m.width, m.span) };
       }),
     };
@@ -368,7 +374,7 @@ export async function createPinavia() {
       for (const t of points) {
         if (
           Math.abs(p[0] * t.x + p[8] * t.z + p[12]) > w + t.r ||
-          Math.abs(p[1] * t.x + p[9] * t.z + p[13]) > h + t.r
+          Math.abs(p[1] * t.x + (relief ? p[5] * t.matrix.elements[13] : 0) + p[9] * t.z + p[13]) > h + t.r
         )
           continue;
         card.setMatrixAt(n, t.matrix);
@@ -543,7 +549,7 @@ export async function createPinavia() {
     homes = [],
     models = [];
   const fract = (x) => x - Math.floor(x);
-  const ground = (x, z) => 0; // flat pilot. Contact lives in the terrain material's XZ coordinates.
+
   function sprites(world, assets, data, size, list, point) {
     extent = size;
 
@@ -551,7 +557,7 @@ export async function createPinavia() {
   }
   function configureMap(spawn) {
     active = all;
-    const { objects, trunks, nav } = villageNavigation(region.data, active);
+    const { objects, trunks, nav } = villageNavigation(region.data, active, relief?.blocks);
     state.nav = nav;
     state.active = active;
     const point = spawn || {
@@ -822,11 +828,11 @@ export async function createPinavia() {
       t.meters = m.height * (small ? 1 + seed * 0.9 : adult ? 0.94 + seed * 0.48 : 1 + seed * 0.46);
       t.angle = seed * 6.283;
       t.last = -1;
-      t.y = ground(t.x, t.z);
       const x = m.rx * t.meters,
         z = m.rz * t.meters;
       t.width = t.depth = Math.max(0.18, 2 * Math.max(x, z));
       if (!place(t)) continue;
+      t.y = ground(t.x, t.z);
       kept.push(t);
       scratch.position.set(t.x, t.y, t.z);
       scratch.rotation.y = t.angle;
@@ -892,7 +898,7 @@ export async function createPinavia() {
     if (n <= cam.far && f >= cam.near && r >= x0 && l <= x1 && u >= y0 && b <= y1) return 1;
     if (!light.castShadow) return 0;
     // Extrude the box along sunlight all the way to the ground.
-    const h = max.y * t.meters;
+    const h = max.y * t.meters + (relief ? Math.max(0, t.y - relief.min) : 0);
     return r + Math.max(0, sunEnd.x * h) >= x0 &&
       l + Math.min(0, sunEnd.x * h) <= x1 &&
       u + Math.max(0, sunEnd.y * h) >= y0 &&
@@ -976,7 +982,8 @@ export async function createPinavia() {
     plant();
     prepareTrees();
     await placeEnvironment(load);
-    configureMap(start);
+    configureMap(relief?.spawn ?? start);
+    relief?.connect(state.nav, reset, hero);
     window.addEventListener('resize', () => {
       dirty = true;
     });
@@ -1105,6 +1112,7 @@ export async function createPinavia() {
     frames = [];
     const { calls, triangles } = r.info.render;
     state.stats = { mean, p95, calls, triangles, textures: r.info.memory.textures, loadTime };
+    relief?.update(avatar.position, state.stats);
     report.innerHTML = `${(1000 / mean).toFixed(1)} FPS · ${mean.toFixed(1)} ms · P95 ${p95.toFixed(1)} ms<br>
   ${triangles.toLocaleString('pt-BR')} tri · ${calls} chamadas · ${r.info.memory.textures} texturas<br>
   ${state.visible.length} árvores em quadro · carga ${(loadTime / 1000).toFixed(2)} s<br>

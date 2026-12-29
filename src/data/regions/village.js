@@ -56,11 +56,11 @@ export function villageData() {
 }
 
 // Use final positions after the trail corridors have been cleared.
-export function villageNavigation(data, trees) {
+export function villageNavigation(data, trees, slopes = []) {
   const objects = data.objects.filter((o) => o.kind !== 'tree');
   const trunks = trees
     .filter((t) => Math.max(Math.abs(t.x), Math.abs(t.z)) < data.halfSize)
     .map(({ x, z, width, depth }) => ({ x, z, width: width || 0.6, depth: depth || 0.6 }));
-  const nav = new NavigationMap(data.halfSize, prototype.player.radius, [...objects, ...data.exits, ...trunks]);
+  const nav = new NavigationMap(data.halfSize, prototype.player.radius, [...objects, ...data.exits, ...trunks, ...slopes]);
   return { objects, trunks, nav };
 }

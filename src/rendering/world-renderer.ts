@@ -243,6 +243,11 @@ export class WorldRenderer {
     this.#camera.updateMatrixWorld();
     this.#raycaster.setFromCamera(this.#pointer, this.#camera);
     // Projeta inclusive além da borda e por trás de telhados e copas.
+    const relief = this.village?.relief;
+    if (relief) {
+      const point = relief.pick(this.#raycaster);
+      if (point) return { x: point.x, z: point.z };
+    }
     const hit = this.#raycaster.ray.intersectPlane(this.#floor, new Vector3());
     return hit ? { x: hit.x, z: hit.z } : null;
   }
@@ -257,8 +262,10 @@ export class WorldRenderer {
     const x = MathUtils.lerp(previous.x, current.x, alpha);
     const z = MathUtils.lerp(previous.z, current.z, alpha);
     const avatar = this.#avatar.model;
-    this.#focus.set(x, 0.7, z);
-    avatar.position.set(x, 0, z);
+    const relief = this.village?.relief;
+    const y = relief?.height(x, z) ?? 0;
+    this.#focus.set(x, y + 0.7, z);
+    avatar.position.set(x, y, z);
 
     // Escolhe o giro curto quando o ângulo cruza -π ou π.
     const turn = current.heading - avatar.rotation.y;
@@ -270,10 +277,11 @@ export class WorldRenderer {
 
     this.#destinationMarker.visible = destination !== null;
     if (destination) {
-      this.#destinationMarker.position.set(destination.x, 0.015, destination.z);
+      this.#destinationMarker.position.set(destination.x, (relief?.height(destination.x, destination.z) ?? 0) + 0.015, destination.z);
     }
 
     this.#lookAt.x = MathUtils.damp(this.#lookAt.x, x, 9, elapsed);
+    if (relief) this.#lookAt.y = MathUtils.damp(this.#lookAt.y, y + 0.7, 9, elapsed);
     this.#lookAt.z = MathUtils.damp(this.#lookAt.z, z, 9, elapsed);
     this.#camera.position.copy(this.#lookAt).add(this.#cameraOffset);
     this.#camera.lookAt(this.#lookAt);
@@ -281,7 +289,7 @@ export class WorldRenderer {
     const shadow = this.#sun.shadow;
     const texel = (2 * shadow.camera.right) / shadow.mapSize.x;
     const target = this.#sun.target.position;
-    target.set(x, 0, z).applyQuaternion(this.#inverseLight);
+    target.set(x, y, z).applyQuaternion(this.#inverseLight);
     target.x = Math.round(target.x / texel) * texel;
     target.y = Math.round(target.y / texel) * texel;
     target.applyQuaternion(this.#lightRotation);
