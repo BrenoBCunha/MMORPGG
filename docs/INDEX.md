@@ -12,6 +12,13 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.1b-Sprites]] — revisão experimental com pré-renderização local no Cycles.
 - [[M2.5.1c.1]] — Laboratório Híbrido, controles, comparações e medições.
 - [[M2.5.7]] — Timberstone 3D, baking e pixelização no Bosque v4. Laboratório local.
+- [[M2.5.9]] — PSX aprimorada, comparativos de vegetação e arquitetura modular.
+- [[M2.5.9-Revisao]] — floresta Depth combinada, sombras solares e 40 módulos de Pinávia.
+- [[M2.5.10]] — Pinávia privada, quatro estruturas pré-renderizadas, profundidade A/B e corredores de visibilidade.
+- [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
+- [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
+- [[M2.5.11]] — Pinávia padrão aprovada. Próxima etapa M2.6, relevo e hidrografia.
+- [[Catalogo_M2511]] e [[Armazenamento_M2511]] — recursos ativos, preservação e inventário.
 - [[M2.5.8-Revisao]] — laboratório integral, validação e [[Catalogo_M258]].
 - [[M2.5.8]] — Pinávia Bosque com pinheiros 3D e casas em escala humana.
 - [[SKILLS]] — catálogo e utilização das skills do projeto.

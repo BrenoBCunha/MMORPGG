@@ -324,3 +324,17 @@ O Vale de 64 × 64 inicia por padrão. O campo anterior usa `?mapa=campo`. O car
 Pinávia substitui o Vale no carregamento padrão. A simulação usa os volumes do JSON e os troncos gerados com semente fixa. A folhagem usa instâncias por setor, com teste alfa também nas sombras. Uma máscara técnica de oclusão no solo usa oito amostras por unidade, calculadas no carregamento. Prevalece o contato mais forte em cada amostra. O renderizador prolonga terreno, vegetação, vias e água conforme `forest.borderWidth`, independentemente do limite usado na navegação. A planta posiciona seis barris com colisão fora das fachadas. A cobertura repete a faixa do atlas na escala da superfície inclinada, com alvo de 24 texels por unidade. Ver [[PIPELINE_3D]]. Um plano de corte por estrutura preserva a base, as sombras e as colisões. As copas usam transparência pontilhada conforme sua posição em relação ao anão. O anão F14 substitui os cavaleiros. Consulte [[Editar_Mapa]] e [[Creditos]].
 
 Os nove modelos ambientais CC0 selecionados passam a integrar o build padrão. A rocha de Rob permanece opcional, exclusivamente no servidor de desenvolvimento, conforme [[Creditos]].
+
+### M2.5.9 · Experimentos locais de arte
+
+Direção PSX aprimorada aprovada no [[GDD_v0.1]]. [[M2.5.9]] compara árvores 3D, LOD, impostores com profundidade e uma biblioteca de módulos sem substituir o caminho de renderização padrão. A grade da cena, a densidade da captura das árvores e a resolução UV são controles independentes. Não incorporar os mapas experimentais acima de 256² ao piloto. Ver [[PIPELINE_3D]].
+
+### M2.5.9r · Ensaio de Pinávia
+
+[[M2.5.9-Revisao]] usa a mesma profundidade das capturas em 80 px/m e separa a projeção solar da câmera. Instâncias por módulo, biblioteca métrica e três alternativas exclusivas de sombra ficam isoladas do cliente. Reprodução em [[PIPELINE_3D]].
+
+### M2.5.11 · Pinávia padrão
+
+`src/data/regions/village.js` deriva a região do terreno base, da planta e das implantações. A navegação usa as posições finais dos troncos após a abertura dos corredores. `GameSession` mantém comandos, rotas e passo fixo. `WorldRenderer` delega terreno e impostores a `village-ground.js` e `pinavia.js`. `ui/minimap.js` desenha a planta e encaminha destinos à sessão. A simulação não depende de WebGL.
+
+Configuração aprovada no [[GDD_v0.1]]. Conferir as 11 rotas, colisões, oclusão, AO, recorte solar e tempos de quadro pelo procedimento em [[PIPELINE_3D]]. A distribuição da arte está bloqueada por [[Creditos]]. M2.6 é o próximo marco e permanece fora desta entrega.

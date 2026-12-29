@@ -20,7 +20,7 @@ Um MMORPG original de fantasia medieval clássica, em 3D com câmera isométrica
 | Gênero final | MMORPG 3D de fantasia medieval clássica |
 | Perspectiva | Isométrica |
 | Combate | Seleção de alvos (tab target) |
-| Visual | Ambiente 3D low poly com referência em Age of Empires II: Definitive Edition. Personagens em estilo PS2 estilizado |
+| Visual | Fantasia medieval clássica em PSX aprimorada, proporções naturais e texturas pixeladas |
 | Texturas | Máximo de 256 × 256 pixels por textura artística, inclusive atlas; usar mais de um arquivo se necessário |
 | Mundo | Aberto, dividido em regiões |
 | Inspirações | Tibia: progressão de longo prazo; World of Warcraft: riqueza do mundo e exploração |
@@ -182,15 +182,13 @@ Usar valores testáveis e ajustar com partidas. Inimigos podem ficar ociosos, pa
 
 ## 6. Direção visual
 
-**Residências humanas.** A referência aprovada em [[M2.5.7]] é a Timberstone 3D com PBR + AO, luz e sombras dinâmicas, 80 pixels por metro projetado e escala humana. Usar portas de 2,20–2,40 m e pavimentos de aproximadamente 2,80–3,20 m como guias. Escalar uniformemente em relação ao humano de 1,80 m e ao F14 de 1,40 m. A densidade projetada independe da resolução UV. A exceção de mapas maiores nos laboratórios não redefine o limite geral de texturas. Pinheiros 3D de [[M2.5.8]] continuam em avaliação.
+**Residências humanas.** A referência aprovada em [[M2.5.7]] é a Timberstone 3D com PBR + AO, luz e sombras dinâmicas, 80 pixels por metro projetado e escala humana. Usar portas de 2,20–2,40 m e pavimentos de aproximadamente 2,80–3,20 m como guias. Escalar uniformemente em relação ao humano de 1,80 m e ao F14 de 1,40 m. A densidade projetada independe da resolução UV. A exceção de mapas maiores nos laboratórios não redefine o limite geral de texturas.
 
-Para o ambiente, Age of Empires II: Definitive Edition orienta a leitura dos telhados, o contraste entre caminhos e vegetação e o agrupamento de detalhes à distância. Manter arte original, motor 3D, geometria econômica e limite de 256 × 256 por textura, inclusive atlas. Ver [[M2.5.1a]].
-
-A estética combinará formas simples, volumes definidos e texturas originais, pixeladas e pintadas à mão/proceduralmente geradas. Não é necessário simular todos os defeitos técnicos do hardware antigo.
+**Direção aprovada em [[M2.5.9]]** — fantasia medieval clássica em PSX aprimorada. Proporções naturais, geometria econômica, volumes legíveis, texturas pixeladas e materiais envelhecidos com paleta regional. Preservar a composição, profundidade, iluminação e sombras da [[M2.5.8-Revisao]]. Não simular tremulação de vértices ou distorções de textura. A grade inicial de 80 px/m é projetada. O limite artístico permanece 256 × 256. Capturas pré-renderizadas maiores e fontes de comparação em alta resolução permanecem exceções locais. Aprovada em [[M2.5.9-Revisao]] a combinação de impostores com profundidade LOLIPOP (predominantes) e Poly Haven (complementares). [[M2.5.11]] aprovada para Pinávia. Predominância LOLIPOP de 80% com 20% Poly Haven, recorte solar, contato e profundidade real sem revelação artificial. Oito estruturas a 96 px/m, grade e vegetação a 80 px/m. Cor C a 22% e AO arquitetônico a 100% com raio de 95 cm. Timberstone continua 3D. Mantida a exceção local dos materiais de referência. M2.6 tratará de relevo e hidrografia.
 
 ### Câmera e enquadramento
 
-- Projeção ortográfica, azimute inicial de 45° e elevação aproximada de 35,3° (isometria clássica), acompanhando o personagem suavemente.
+- Projeção ortográfica, azimute inicial de 45° e elevação aproximada de 35,264° (isometria clássica), acompanhando o personagem suavemente.
 - Zoom limitado, sem rotação livre no protótipo. O jogo deve conservar profundidade por sombras de contato, silhuetas e oclusão.
 - Interiores ficam para fases seguintes. Árvores e construções não devem ocultar o personagem permanentemente; priorizar posicionamento de cenário, depois ocultação parcial.
 
