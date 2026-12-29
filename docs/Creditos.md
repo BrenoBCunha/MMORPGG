@@ -40,7 +40,7 @@ Modelos do Sketchfab sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0
 
 [Realistic fir trees pack (LODS, gameready)](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7) de [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), conforme asset.extras do GLB local. Ajustes de escala, pivô, LOD, cor, recorte, oclusão, iluminação e instâncias. Atribuição também no painel.
 
-Meshy AI de 28/12/2026, arquivos fornecidos localmente em [[Catalogo_M258]]. Cinco estruturas, derivados GLB, mapas AO e HTML composto permanecem privados. Autorização de distribuição pendente.
+Meshy AI de 28/12/2026, arquivos fornecidos localmente em [[Catalogo_M258]]. Cinco estruturas, derivados GLB, mapas AO e HTML composto permanecem privados. Para Timberstone, ver M2.5.11.
 
 ## [[M2.5.9]] · Uso local
 
@@ -54,21 +54,25 @@ Meshy AI de 28/12/2026, arquivos fornecidos localmente em [[Catalogo_M258]]. Cin
 
 ## M2.5.9r · Uso privado
 
-- Dez arquivos Meshy AI fornecidos pelo autor em local-assets/m259r/architecture, séries A01–02, B01–02, D01–02, E01 e F01–03. Autorização de redistribuição pendente. Inclui texturas, biblioteca, GLBs, montagens e HTML. Manter fora de Git e da publicação.
+- Dez arquivos Meshy AI fornecidos pelo autor em local-assets/m259r/architecture, séries A01–02, B01–02, D01–02, E01 e F01–03. Conjunto experimental excluído da publicação. Inclui texturas, biblioteca, GLBs, montagens e HTML. Manter fora de Git e da publicação.
 - LOLIPOP, Realistic Fir Trees Pack (CC BY 4.0), e Poly Haven, Fir Tree 01 e Pine Tree 01 (CC0), conforme [[M2.5.9]]. Novas projeções solares e ajuste de tonalidades. Timberstone, madeira auxiliar, arbustos e demais elementos herdados mantêm seus registros anteriores.
 
-## [[M2.5.11]] · Ambiente privado
+## [[M2.5.11]] · Ambiente publicado
 
-- Capela, Casa_03, Ferraria e Taverna fornecidas pelo autor, referências Gemini e modelagem Meshy AI. Captura, escala, materiais e máscaras adaptados no Blender. Mesmas restrições de publicação de [[M2.5.10]].
-- Agent On Air, 50 Medieval Props, CC0 1.0 segundo LICENSE e README de `Medieval_50_GLB.zip`. Origem declarada com FLUX.1 Krea [dev] e TRELLIS.2. Seleção de 11 peças, com escalas corrigidas e quatro pré-renderizações. Preservar a documentação do pacote e confirmar a cadeia de direitos antes de distribuir.
+- Capela, Casa_03, Ferraria e Taverna fornecidas pelo autor, referências Gemini e modelagem Meshy AI. Captura, escala, materiais e máscaras adaptados no Blender. Mesma autorização de [[M2.5.10]].
+- Agent On Air, 50 Medieval Props, CC0 1.0 segundo LICENSE e README de `Medieval_50_GLB.zip`. Origem declarada com FLUX.1 Krea [dev] e TRELLIS.2. Seleção de 11 peças, com escalas corrigidas e quatro pré-renderizações. CC0 permite distribuir também os arquivos. Documentação original preservada localmente.
 - [Modular Wooden Carts](https://sketchfab.com/3d-models/modular-wooden-carts-af74acbb85754446a5637fe323810876) de [Dominik Biały](https://sketchfab.com/crazyyuan), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) conforme metadados GLB. Seleção de uma variante, redimensionamento, iluminação, projeção, profundidade e recorte solar.
-- Biblioteca natural compatível com a nomenclatura Poly Haven. Arquivos 2K de rock_moss_set_01, dead_tree_trunk, tree_stump_01, fern_02, shrub_01, shrub_02 e grass_medium_02. Confirmar origem, autores e licenças individuais antes de publicar. Sem licença explícita localizada nos arquivos examinados.
+- [Poly Haven](https://polyhaven.com/license), CC0, inclusive para redistribuição avulsa. Arquivos 2K de rock_moss_set_01, dead_tree_trunk, tree_stump_01, fern_02, shrub_01, shrub_02 e grass_medium_02.
 - Inventário local em `local-assets/m2511/library.json` e seleção em `Catalogo.md`. Os créditos anteriores de Timberstone, F14, terreno, LOLIPOP e Poly Haven continuam aplicáveis.
 
-## [[M2.5.10]] · Uso privado
+## [[M2.5.10]] · Arquitetura
 
-Casa_01, Casa_02, Casa_04 e Torre_de_Vigia, fornecidas pelo autor em `local-assets/m2510/sources/`. Referências Gemini, reconstrução e texturas Meshy AI segundo o autor. Escala, AO, iluminação, captura de cor, profundidade e recorte solar em Blender 5.3.1. Licença e redistribuição pendentes. Manter fontes, derivados, pacote e HTML fora do Git e de publicação. Vegetação LOLIPOP e Poly Haven, Timberstone e ambiente conforme [[M2.5.9-Revisao]]. Créditos LOLIPOP mantidos no painel.
+Casa_01, Casa_02, Casa_04 e Torre_de_Vigia, fornecidas pelo autor em `local-assets/m2510/sources/`. Referências Gemini, reconstrução e texturas Meshy AI segundo o autor. Escala, AO, iluminação, captura de cor, profundidade e recorte solar em Blender 5.3.1. Publicação dos derivados finais autorizada conforme M2.5.11. Vegetação LOLIPOP e Poly Haven, Timberstone e ambiente conforme [[M2.5.9-Revisao]]. Créditos LOLIPOP mantidos no painel.
 
-## Consolidação local de M2.5.11
+## Distribuição de M2.5.11
 
-A aprovação estética não resolve direitos de distribuição. O repositório recebe código e dados de implantação. Permanecem privados os HTMLs, fontes, mapas e pacotes. Antes de distribuir, documentar permissões das referências Gemini e derivados Meshy das oito estruturas e de Timberstone, confirmar a origem das seis texturas de terreno e dos naturais, a cadeia do Medieval 50 e a autorização do F14 fornecido pelo autor. Preservar atribuições, links e alterações de LOLIPOP e Dominik Biały na versão distribuída. Manter avisos de Poly Haven e Quaternius. Ver [[Catalogo_M2511]].
+O autor confirmou a criação local do F14 e das seis texturas de terra, grama, telhado, pedra, parede e madeira e autorizou a publicação integral no GitHub e Pages. Os arquivos próprios publicados para o jogo não recebem licença geral de reutilização.
+
+Meshy Pro de 24/12/2026 a 24/01/2027, conforme declaração do autor. Autorizada a distribuição dos derivados finais das oito construções e de Timberstone. Referências Gemini, fontes, comprovantes e HTMLs experimentais ficam fora da distribuição.
+
+CC0 permite uso e redistribuição. Os derivados CC BY 4.0 mantêm a licença, os links e as atribuições acima e em public/pinavia/CREDITOS.txt.

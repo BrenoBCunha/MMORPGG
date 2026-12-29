@@ -2,7 +2,7 @@
 
 Atualizado em 29/12/2026 a partir do código e dos ensaios locais.
 
-- **[[M2.5.11]] aprovada artisticamente e integrada à Pinávia padrão local**. Iniciar com `npm run dev`. Sem os pacotes privados, o cliente explica a restrição e oferece o campo de testes. Ver [[PIPELINE_3D]], [[Catalogo_M2511]] e [[Creditos]].
+- **[[M2.5.11]] aprovada artisticamente e integrada à Pinávia padrão**. Iniciar com `npm run dev`. Os quatro pacotes finais em public/pinavia funcionam em clone limpo e no build para GitHub Pages. Ver [[PIPELINE_3D]], [[Catalogo_M2511]] e [[Creditos]].
 - Próxima etapa **M2.6 — Relevo e hidrografia**, ainda não iniciada. Biblioteca preservada conforme [[Armazenamento_M2511]]. Combate, progressão e multiplayer não foram antecipados.
 - F14 com repouso e corrida do Quaternius. Movimento por clique e WASD. M abre o mapa, H oculta a interface. Diagnósticos L e P somente em desenvolvimento.
 - [[M2.5.1c.1]] permanece disponível localmente com `?mapa=hybrid` em desenvolvimento. O editor e o campo de teste continuam separados do mapa padrão.

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 local-assets/
+public/pinavia/
 src/assets/
 docs/.obsidian/
 .graphify-venv/

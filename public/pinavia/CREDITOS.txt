@@ -1,0 +1,15 @@
+Pinávia M2.5.11
+
+- [Universal Animation Library Standard](https://quaternius.com/packs/universalanimationlibrary.html) — Quaternius, CC0 1.0. Repouso e corrida (Jog_Fwd_Loop) reaproveitados da adaptação da M2.2 e transferidos para o esqueleto F14. Ver [[PIPELINE_3D]].
+
+[Realistic fir trees pack (LODS, gameready)](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7) de [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), conforme asset.extras do GLB local. Ajustes de escala, pivô, LOD, cor, recorte, oclusão, iluminação e instâncias. Atribuição também no painel.
+
+- [Poly Haven](https://polyhaven.com/license) — CC0. Fir Tree 01, Pine Tree 01, Old Planks 02, Medieval Wall 01 e 02, Clay Roof Tiles, Thatch Roof Angled e Stone Tiles 03. Pré-renderização, tratamento de cor e variantes pixeladas.
+
+- Agent On Air, 50 Medieval Props, CC0 1.0 segundo LICENSE e README de `Medieval_50_GLB.zip`. Origem declarada com FLUX.1 Krea [dev] e TRELLIS.2. Seleção de 11 peças, com escalas corrigidas e quatro pré-renderizações. CC0 permite distribuir também os arquivos. Documentação original preservada localmente.
+
+- [Modular Wooden Carts](https://sketchfab.com/3d-models/modular-wooden-carts-af74acbb85754446a5637fe323810876) de [Dominik Biały](https://sketchfab.com/crazyyuan), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) conforme metadados GLB. Seleção de uma variante, redimensionamento, iluminação, projeção, profundidade e recorte solar.
+
+- [Poly Haven](https://polyhaven.com/license), CC0, inclusive para redistribuição avulsa. Arquivos 2K de rock_moss_set_01, dead_tree_trunk, tree_stump_01, fern_02, shrub_01, shrub_02 e grass_medium_02.
+
+LOLIPOP — projeções de cor, profundidade e sombra.
