@@ -64,7 +64,16 @@ jobs:
             git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
             git reset --hard origin/main
             source_commit=$(git rev-parse HEAD)
-            graphify extract . --code-only --force
+            # M2.5.11 removed the private Vite middleware. Accept the verified
+            # two-node reduction only for the previous published graph.
+            flags=()
+            if [[ $(cat graphify-out/SOURCE_COMMIT) == f8728c0e3f3da18d6dacd62a623d03e341a607948146b5691f8f343a1644003d ]]; then
+              flags+=(--allow-dedup-shrink)
+            fi
+            graphify extract . --code-only --force "${flags[@]}"
+            if (( ${#flags[@]} )); then
+              python -c 'import json; assert len(json.load(open("graphify-out/graph.json"))["nodes"]) >= 704'
+            fi
             graphify cluster-only . --no-label --no-viz
             python -c 'import json; g=json.load(open("graphify-out/graph.json")); assert g["nodes"] and g["links"]'
             graphify query "GameSession NavigationMap" --budget 900 --depth 2
