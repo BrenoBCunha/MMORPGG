@@ -1,4 +1,4 @@
-// As quatro influências usam centros de texels vizinhos no plano XZ.
+// A máscara métrica usa quatro vizinhos. A fina integra a mesma curva em XZ.
 // A soma dos alcances é menor que meio metro, preservando o núcleo de 1 m.
 export const maxFeather = 0.32;
 export const maxWarp = 0.17;
@@ -12,7 +12,7 @@ export const blendFunctions = /* glsl */ `
     return code.y>0. ? code.y-1. : code.x;
   }
 
-  vec2 edgeInfluence(vec2 p,vec2 local,vec2 dir,float n){
+  vec2 edgeOffset(vec2 p,float n){
     vec2 offset=vec2(0.);
     if(edgeBlend.y>0.){
       // Reusa as frequências da cor do terreno, sem deslocar as UV das texturas.
@@ -21,6 +21,18 @@ export const blendFunctions = /* glsl */ `
       vec2 shape=.6*broad+.3*fine+.1*vec2(n,1.-n);
       offset=clamp((shape-.5)*4.,-1.,1.)*(${maxWarp}*edgeBlend.y);
     }
+    return offset;
+  }
+
+  // Integral do mesmo smoothstep entre as divisas de cada texel.
+  // Um diâmetro de 64 cm intercepta no máximo quatro texels de 25 cm.
+  vec4 coverage(float start,float radius){
+    if(radius==0.) return vec4(1.,0.,0.,0.);
+    vec3 ends=smoothstep(vec3(-radius),vec3(radius),vec3(1.,2.,3.)-start);
+    return vec4(ends,1.)-vec4(0.,ends);
+  }
+
+  vec2 edgeInfluence(vec2 local,vec2 dir,vec2 offset){
     vec2 edge=abs(local)-.5+dir*offset;
     float radius=${maxFeather}*edgeBlend.x;
     if(radius==0.) return vec2(greaterThan(edge,vec2(0.)));
@@ -31,33 +43,61 @@ export const blendFunctions = /* glsl */ `
 // Executado antes da cobertura de rocha da R3. Não mistura os canais G/A
 // (material e eixo da escarpa), nem usa o código de um material como peso.
 export const blendSurface = /* glsl */ `
-  vec2 localMeter=fract(p)-.5;
-  vec2 toward=sign(localMeter);
-  vec2 f=edgeInfluence(p,localMeter,toward,n);
-  vec4 weights=vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
-  vec4 ids=vec4(floorId);
-  ivec2 here=ivec2(floor(p+regionSize*.5));
-  ivec2 shift=ivec2(toward);
-  if(f.x>0.) ids.y=neighborPaint(here+ivec2(shift.x,0));
-  if(f.y>0.) ids.z=neighborPaint(here+ivec2(0,shift.y));
-  if(f.x>0. && f.y>0.) ids.w=neighborPaint(here+shift);
-
-  // Reaproveita as três amostras originais de solo. Na pista, busca cada
-  // rocha distinta uma única vez, com gradientes das UV originais.
+  vec2 offsetPaint=edgeOffset(p,n);
   vec2 laneUV=p/3.6;
   vec2 gradX=dFdx(laneUV),gradY=dFdy(laneUV);
-  vec3 floorWeights=vec3(dot(weights,vec4(equal(ids,vec4(0.)))),
-                         dot(weights,vec4(equal(ids,vec4(1.)))),
-                         dot(weights,vec4(equal(ids,vec4(2.)))));
-  ground=(grass*floorWeights.x+dust*floorWeights.y+rocks*1.6*floorWeights.z)*variation;
-  if(any(greaterThanEqual(ids,vec4(3.)))) {
-    for(int k=0;k<4;k++){
-      if(ids[k]<3. || weights[k]<=0.) continue;
-      vec4 same=vec4(equal(ids,vec4(ids[k])));
-      float w=dot(weights,same);
-      vec3 tile=textureGrad(cliffMap,vec3(laneUV,ids[k]-3.),gradX,gradY).rgb;
-      ground+=tile*((.92+.42*n)*w);
-      weights*=1.-same;
+  float density=float(textureSize(mixMap,0).x)/regionSize;
+  if(density>1.){
+    float radius=${maxFeather}*edgeBlend.x*density;
+    vec2 pos=(p+offsetPaint+regionSize*.5)*density;
+    ivec2 first=ivec2(floor(pos-radius));
+    vec2 start=pos-vec2(first);
+    vec4 wx=coverage(start.x,radius),wy=coverage(start.y,radius);
+    vec3 soil=vec3(0.);
+    float stoneWeights[6]=float[6](0.,0.,0.,0.,0.,0.);
+    bool hasRock=false;
+    for(int j=0;j<4;j++){
+      if(wy[j]<=0.) continue;
+      for(int i=0;i<4;i++){
+        if(wx[i]<=0.) continue;
+        int id=int(neighborPaint(first+ivec2(i,j)));
+        float weight=wx[i]*wy[j];
+        if(id<3) soil[id]+=weight;
+        else { stoneWeights[id-3]+=weight; hasRock=true; }
+      }
+    }
+    ground=(grass*soil.x+dust*soil.y+rocks*1.6*soil.z)*variation;
+    if(hasRock) for(int k=0;k<6;k++){
+      if(stoneWeights[k]>0.)
+        ground+=textureGrad(cliffMap,vec3(laneUV,float(k)),gradX,gradY).rgb*((.92+.42*n)*stoneWeights[k]);
+    }
+  } else {
+    vec2 localMeter=fract(p)-.5;
+    vec2 toward=sign(localMeter);
+    vec2 f=edgeInfluence(localMeter,toward,offsetPaint);
+    vec4 weights=vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
+    vec4 ids=vec4(floorId);
+    ivec2 here=ivec2(floor(p+regionSize*.5));
+    ivec2 shift=ivec2(toward);
+    if(f.x>0.) ids.y=neighborPaint(here+ivec2(shift.x,0));
+    if(f.y>0.) ids.z=neighborPaint(here+ivec2(0,shift.y));
+    if(f.x>0. && f.y>0.) ids.w=neighborPaint(here+shift);
+
+    // Reaproveita as três amostras originais de solo. Na pista, busca cada
+    // rocha distinta uma única vez, com gradientes das UV originais.
+    vec3 floorWeights=vec3(dot(weights,vec4(equal(ids,vec4(0.)))),
+                           dot(weights,vec4(equal(ids,vec4(1.)))),
+                           dot(weights,vec4(equal(ids,vec4(2.)))));
+    ground=(grass*floorWeights.x+dust*floorWeights.y+rocks*1.6*floorWeights.z)*variation;
+    if(any(greaterThanEqual(ids,vec4(3.)))) {
+      for(int k=0;k<4;k++){
+        if(ids[k]<3. || weights[k]<=0.) continue;
+        vec4 same=vec4(equal(ids,vec4(ids[k])));
+        float w=dot(weights,same);
+        vec3 tile=textureGrad(cliffMap,vec3(laneUV,ids[k]-3.),gradX,gradY).rgb;
+        ground+=tile*((.92+.42*n)*w);
+        weights*=1.-same;
+      }
     }
   }
 `;

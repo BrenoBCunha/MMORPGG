@@ -1,6 +1,6 @@
 import './ui.css';
 import './icons.ts';
-import { Editor, Stroke, brushMeters, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
+import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
 import { defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
 import { materials } from './catalog.ts';
@@ -24,6 +24,7 @@ let editor: Editor;
 let tool: Tool = 'select', axis: 'x'|'z' = 'x', altitude = 3;
 let mode:Surface='ground';
 let meters=1;
+let shape:BrushShape='square';
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
 let stroke: Stroke|undefined;
@@ -112,9 +113,15 @@ function properties() {
   el('selection').hidden=tool!=='select';
   const metric=tool==='material' && mode!=='cliff';
   width.hidden=metric;
+  el('shapes').hidden=!metric;
+  for(const b of buttons('[data-shape]')) pressed(b,b.dataset.shape===shape);
   el('meters').hidden=!metric;
-  for(const b of buttons('#meters button')) pressed(b,Number(b.value)===meters);
-  el('brushSize').textContent=metric ? meters+' × '+meters+' m' :
+  for(const b of buttons('#meters button')) {
+    pressed(b,Number(b.value)===meters);
+    b.title=shape==='circle'?'Ø '+b.value+' m':b.value+' × '+b.value+' m';
+    b.setAttribute('aria-label',b.title);
+  }
+  el('brushSize').textContent=metric ? (shape==='circle'?'Ø '+meters+' m':meters+' × '+meters+' m') :
     tool==='material' ? width.value+' × '+width.value+' segmentos' : width.value+' × '+width.value+' células';
   pressed(button('top'),view.top);
   pressed(button('iso'),!view.top);
@@ -199,8 +206,9 @@ function hover(p?:Point) {
     if(r) {view.highlight(rampBox(r)); return;}
   }
   if(tool==='material' && mode!=='cliff') {
-    view.highlight(paintBox(p,meters),mode);
-    if(stroke?.color(p,mode,choices[mode],meters)) {
+    const circle=shape==='circle';
+    view.highlight(circle?{...p,width:meters,depth:meters}:paintBox(p,meters),mode,circle);
+    if(stroke?.color(p,mode,choices[mode],meters,shape)) {
       view.paint(stroke.draft);
       status(p);
     }
@@ -335,6 +343,10 @@ function setup() {
       change(()=>editor.commit({...source,transitions:next}));
     };
   }
+  for(const b of buttons('[data-shape]')) b.onclick=()=>{
+    shape=b.dataset.shape as BrushShape;
+    properties();
+  };
   for(const size of sizes) dimension.add(new Option(`${size} × ${size} m`,String(size)));
   dimension.value='128';
   for(const b of buttons('[data-mode]')) b.onclick=()=>{
@@ -345,8 +357,6 @@ function setup() {
   for(const side of brushMeters) {
     const b=document.createElement('button');
     b.textContent=b.value=String(side);
-    b.title=side+' × '+side+' m';
-    b.setAttribute('aria-label',b.title);
     b.onclick=()=>{meters=side;properties();};
     el('meters').append(b);
   }

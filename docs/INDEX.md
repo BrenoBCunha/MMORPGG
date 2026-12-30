@@ -18,6 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.7.2-R1.2]] — pincel circular livre e comparação com o quadrado.
 - [[M2.7.2-R1.1]] — suavização e irregularidade das bordas de solo e rampas.
 - [[M2.7.2-R1]] — pincéis métricos e pintura parcial de rampas.
 - [[M2.7.2]] — pintura de solo, escarpas e rampas, cotas experimentais de −6 a 18 m.

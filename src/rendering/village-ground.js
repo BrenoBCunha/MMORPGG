@@ -1,5 +1,5 @@
 import { blendFunctions } from './terrain-blend.ts';
-import { surfacePixels } from '../forge/terrain.ts';
+import { maskSize, surfacePixels } from '../forge/terrain.ts';
 import { randomSequence } from '../world/forest.ts';
 import plan from '../data/regions/village-plan.json' with { type: 'json' };
 import {
@@ -114,7 +114,8 @@ export function groundLayer(lab, scene, textures, data, size, list) {
     }
     if (lab.forge) {
       const {source}=lab.forge;
-      const surface=new DataTexture(surfacePixels(source),source.size,source.size);
+      const width=maskSize(source);
+      const surface=new DataTexture(surfacePixels(source),width,width);
       surface.needsUpdate=true;
       return { blend:surface,shade:shade.texture };
     }

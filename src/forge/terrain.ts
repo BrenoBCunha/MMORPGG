@@ -75,31 +75,50 @@ function codeAt(line:string|undefined,index:number,base:number) {
   return !c || c==='.' ? base : Number(c);
 }
 
-function groundCode(s:ForgeSource,i:number,j:number) {
+export function groundCode(s:ForgeSource,i:number,j:number) {
   return codeAt(s.groundPaint?.[j],i,floors.indexOf(s.ground[j>>2]![i>>2]!));
 }
 
-function rampCode(r:ForgeSource['ramps'][number],index:number) {
+export function rampCode(r:ForgeSource['ramps'][number],index:number) {
   return codeAt(r.paint,index,palettes.ramp.indexOf(r.material??'earth'));
+}
+
+export const fineScale=4;
+
+// Cada linha não vazia guarda o primeiro X e a faixa alterada, sem margens.
+export function packRow(row:string) {
+  const start=row.search(/[^.]/);
+  return start<0?'':start+':'+row.slice(start).replace(/\.+$/,'');
+}
+
+export function unpackRow(row:string) {
+  if(!row) return '';
+  const colon=row.indexOf(':');
+  return '.'.repeat(Number(row.slice(0,colon)))+row.slice(colon+1);
+}
+
+function fineCode(rows:string[]|undefined,x:number,z:number,base:number) {
+  const row=rows?.[Math.floor(z*fineScale)];
+  return row ? codeAt(unpackRow(row),Math.floor(x*fineScale),base) : base;
 }
 
 export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:Map<string,Edge>) {
   const half=s.size/2;
   if(p.x < -half || p.z < -half || p.x >= half || p.z >= half) return;
   const x=Math.floor(p.x),z=Math.floor(p.z);
-  if(mode==='ground') return floors[groundCode(s,x+s.size/2,z+s.size/2)];
+  if(mode==='ground') return floors[fineCode(s.fine,p.x+half,p.z+half,groundCode(s,x+half,z+half))];
   if(mode==='ramp') {
     const ramp=rampAt(s,p);
     if(!ramp) return;
     const {left,top,width}=rampBounds(ramp);
-    return palettes.ramp[rampCode(ramp,(z-top)*width+x-left)];
+    return palettes.ramp[fineCode(ramp.fine,p.x-left,p.z-top,rampCode(ramp,(z-top)*width+x-left))];
   }
   const wall=wallAt(walls??wallsOf(s),p);
   return wall && (s.walls?.find(w=>edgeKey(w)===edgeKey(wall))?.material ?? s.cliff);
 }
 
 // Um texel por metro. R piso, G rocha, B pista (zero fora dela), A eixo da parede.
-export function surfacePixels(s:ForgeSource) {
+function meterPixels(s:ForgeSource) {
   const pixels=new Uint8Array(s.size*s.size*4);
   const walls=wallsOf(s);
   const painted=new Map(s.walls?.map(w=>[edgeKey(w),w.material]));
@@ -126,4 +145,41 @@ export function surfacePixels(s:ForgeSource) {
       pixels[((top+j+s.size/2)*s.size+left+i+s.size/2)*4+2]=1+rampCode(r,j*width+i);
   }
   return pixels;
+}
+
+export function maskSize(s:ForgeSource) {
+  return s.fine || s.ramps.some(r=>r.fine) ? s.size*fineScale : s.size;
+}
+
+// Replica o RGBA métrico e substitui só o canal pintado. G/A continuam por segmento.
+export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
+  const base=meterPixels(s), width=maskSize(s);
+  if(width===s.size) return base;
+  const out=buffer?.length===width*width*4 ? buffer : new Uint8Array(width*width*4);
+  const src=new Uint32Array(base.buffer),dst=new Uint32Array(out.buffer,out.byteOffset,out.length/4);
+  for(let j=0;j<s.size;j++){
+    const start=j*fineScale*width;
+    for(let i=0;i<s.size;i++){
+      const offset=start+i*fineScale;
+      const rgba=src[j*s.size+i]!;
+      for(let n=0;n<fineScale;n++) dst[offset+n]=rgba;
+    }
+    for(let k=1;k<fineScale;k++) dst.copyWithin(start+k*width,start,start+width);
+  }
+  function overlay(rows:string[],left:number,top:number,channel:number){
+    rows.forEach((row,j)=>{
+      if(!row) return;
+      const colon=row.indexOf(':');
+      const start=Number(row.slice(0,colon));
+      const offset=((top*fineScale+j)*width+left*fineScale+start)*4+channel;
+      for(let i=colon+1;i<row.length;i++) if(row[i]!=='.')
+        out[offset+4*(i-colon-1)]=Number(row[i])+(channel===2?1:0);
+    });
+  }
+  if(s.fine) overlay(s.fine,0,0,0);
+  for(const r of s.ramps) if(r.fine){
+    const box=rampBounds(r);
+    overlay(r.fine,box.left+s.size/2,box.top+s.size/2,2);
+  }
+  return out;
 }

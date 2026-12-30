@@ -3,7 +3,7 @@ import { resolveRamps, terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
-import { validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
+import { fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
 import { assets, materials } from './catalog.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
@@ -12,8 +12,9 @@ export type ForgeSource = {
   version: 1; id: string; name: string; size: number; seed: number;
   levels: number[][]; ground: string[][]; cliff: string;
   groundPaint?: string[];
+  fine?: string[];
   transitions?: Transitions;
-  ramps: (Edge & { material?: string; paint?: string })[];
+  ramps: (Edge & { material?: string; paint?: string; fine?: string[] })[];
   walls?: Wall[];
   objects: Placement[];
   vegetation: (Rect & { asset: string; count: number })[];
@@ -66,6 +67,22 @@ export function compileRegion(input: unknown) {
   const lanes: Rect[] = [];
   check(source.transitions===undefined || validTransitions(source.transitions),
     'Suavização e irregularidade devem ser percentuais inteiros de 0 a 100.');
+  function validFine(rows:string[]|undefined,width:number,depth:number,invalid:RegExp) {
+    return rows===undefined || (Array.isArray(rows) && rows.length===depth*fineScale &&
+      rows.every(row=>{
+        if(row==='') return true;
+        if(typeof row!=='string' || row.length>width*fineScale+5) return false;
+        const colon=row.indexOf(':');
+        const start=row.slice(0,colon), codes=row.slice(colon+1);
+        return /^(0|[1-9][0-9]{0,3})$/.test(start) && colon>0 && codes.length>0 &&
+          !invalid.test(codes) && !codes.startsWith('.') && !codes.endsWith('.') &&
+          Number(start)+codes.length<=width*fineScale;
+      }));
+  }
+  check(validFine(source.fine,size,size,/[^.012]/) && ramps.every(r=>{
+    const box=rampBounds(r);
+    return validFine(r.fine,box.width,box.depth,/[^.0-8]/);
+  }), 'Pintura livre inválida.');
   const {groundPaint}=source;
   check(groundPaint===undefined || (Array.isArray(groundPaint) && groundPaint.length===size &&
     groundPaint.every(row=>typeof row==='string' && row.length<=size && !/[^.012]/.test(row))),
@@ -147,7 +164,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(source, [
     'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
-    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','transitions','softness','irregularity',
+    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','transitions','softness','irregularity',
   ]);
 }
 export function parseRegion(json: string) {

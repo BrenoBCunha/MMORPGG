@@ -1,6 +1,6 @@
 import { compileRegion, type ForgeSource, type CompiledRegion } from './region.ts';
 
-import { elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
+import { packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
 export { rampAt, type Point };
 export type Tool = 'select' | 'raise' | 'lower' | 'paint' | 'ramp' | 'remove' | 'material';
 export type Ramp = ForgeSource['ramps'][number];
@@ -51,6 +51,53 @@ function trace(from:Point,to:Point,stamp:(x:number,z:number)=>void) {
 }
 
 // Cada célula usa a cota original do gesto, mesmo se o ponteiro voltar sobre ela.
+export type BrushShape='square'|'circle';
+type Layer={fine?:string[]};
+
+// O quadrado retoma o controle de todos os subtexels do metro.
+function clearFine(layer:Layer,x:number,z:number) {
+  if(!layer.fine) return false;
+  let changed=false;
+  const start=x*fineScale;
+  for(let j=z*fineScale;j<(z+1)*fineScale;j++){
+    if(!layer.fine[j]) continue;
+    const row=unpackRow(layer.fine[j]!);
+    if(!/[^.]/.test(row.slice(start,start+fineScale))) continue;
+    layer.fine[j]=packRow(row.slice(0,start)+'.'.repeat(fineScale)+row.slice(start+fineScale));
+    changed=true;
+  }
+  return changed;
+}
+
+// Distância ao segmento entre eventos. O centro do pincel nunca sofre snap.
+function sweep(layer:Layer,box:{left:number;top:number;width:number;depth:number},
+  a:Point,b:Point,radius:number,code:string,base:(i:number,j:number)=>number) {
+  const {left,top,width,depth}=box;
+  const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+  const minX=Math.max(0,Math.floor((Math.min(a.x,b.x)-radius-left)*fineScale));
+  const maxX=Math.min(width*fineScale,Math.ceil((Math.max(a.x,b.x)+radius-left)*fineScale));
+  const minZ=Math.max(0,Math.floor((Math.min(a.z,b.z)-radius-top)*fineScale));
+  const maxZ=Math.min(depth*fineScale,Math.ceil((Math.max(a.z,b.z)+radius-top)*fineScale));
+  let changed=false;
+  for(let j=minZ;j<maxZ;j++){
+    const z=top+(j+.5)/fineScale-a.z;
+    const old=unpackRow(layer.fine?.[j]??'');
+    let row=old;
+    for(let i=minX;i<maxX;i++){
+      const x=left+(i+.5)/fineScale-a.x;
+      const t=len2 ? Math.max(0,Math.min(1,(x*dx+z*dz)/len2)) : 0;
+      if((x-t*dx)**2+(z-t*dz)**2>radius**2) continue;
+      const inherited=base(Math.floor(i/fineScale),Math.floor(j/fineScale));
+      row=writeCode(row,i,inherited===Number(code)?'.':code);
+    }
+    if(old===row) continue;
+    layer.fine??=Array<string>(depth*fineScale).fill('');
+    layer.fine[j]=packRow(row);
+    changed=true;
+  }
+  return changed;
+}
+
 export class Stroke {
   source: ForgeSource;
   draft: ForgeSource;
@@ -61,10 +108,12 @@ export class Stroke {
     this.walls=wallsOf(source);
     this.source = source;
     this.draft = { ...source, ramps:source.ramps.map(r=>({...r})) };
+    if(source.fine) this.draft.fine=[...source.fine];
+    for(const r of this.draft.ramps) if(r.fine) r.fine=[...r.fine];
     if(source.groundPaint) this.draft.groundPaint=[...source.groundPaint];
     if(source.walls) this.draft.walls=source.walls.map(w=>({...w}));
   }
-  color(p:Point, mode:Surface, material:string, diameter:number) {
+  color(p:Point, mode:Surface, material:string, diameter:number, shape:BrushShape='square') {
     const s=this.draft;
     const a=this.previous ?? p;
     let painted=false;
@@ -87,7 +136,15 @@ export class Stroke {
         throw Error('Pincel ou material inválido.');
       const code=String(palettes[mode].indexOf(material));
       const half=s.size/2;
-      trace(paintBox(a,diameter),paintBox(p,diameter),(cx,cz)=>{
+      if(shape==='circle'){
+        if(mode==='ground'){
+          painted=sweep(s,{left:-half,top:-half,width:s.size,depth:s.size},a,p,diameter/2,code,
+            (i,j)=>groundCode(s,i,j));
+        } else for(const r of s.ramps){
+          const box=rampBounds(r);
+          if(sweep(r,box,a,p,diameter/2,code,(i,j)=>rampCode(r,j*box.width+i))) painted=true;
+        }
+      } else trace(paintBox(a,diameter),paintBox(p,diameter),(cx,cz)=>{
         const left=cx-diameter/2,top=cz-diameter/2;
         if(mode==='ground') {
           for(let z=Math.max(-half,top);z<Math.min(half,top+diameter);z++) {
@@ -96,6 +153,7 @@ export class Stroke {
             let row=old;
             for(let x=Math.max(-half,left);x<Math.min(half,left+diameter);x++) {
               const i=x+half;
+              if(clearFine(s,i,j)) painted=true;
               row=writeCode(row,i,s.ground[j>>2]![i>>2]===material?'.':code);
             }
             if(old===row) continue;
@@ -109,8 +167,10 @@ export class Stroke {
             const ink=(r.material??'earth')===material?'.':code;
             let line=r.paint??'';
             for(let z=Math.max(top,box.top);z<Math.min(top+diameter,box.top+box.depth);z++)
-              for(let x=Math.max(left,box.left);x<Math.min(left+diameter,box.left+box.width);x++)
+              for(let x=Math.max(left,box.left);x<Math.min(left+diameter,box.left+box.width);x++){
+                if(clearFine(r,x-box.left,z-box.top)) painted=true;
                 line=writeCode(line,(z-box.top)*box.width+x-box.left,ink);
+              }
             if(line===(r.paint??'')) continue;
             if(line) r.paint=line;
             else delete r.paint;
@@ -118,6 +178,8 @@ export class Stroke {
           }
         }
       });
+      if(s.fine && !s.fine.some(Boolean)) delete s.fine;
+      for(const r of s.ramps) if(r.fine && !r.fine.some(Boolean)) delete r.fine;
       if(s.groundPaint && !s.groundPaint.some(Boolean)) delete s.groundPaint;
     }
     this.changed ||= painted;

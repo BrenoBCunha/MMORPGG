@@ -7,7 +7,7 @@ import settings from '../data/prototype.json' with { type: 'json' };
 import { createTerraceLab } from '../rendering/terrace-lab.js';
 import { terraceGrid } from '../rendering/terrace-grid.js';
 import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
-import { levels, surfacePixels, type Transitions } from './terrain.ts';
+import { levels, maskSize, surfacePixels, type Transitions } from './terrain.ts';
 import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point, Ramp } from './edit.ts';
 import { assets } from './catalog.ts';
@@ -106,8 +106,12 @@ export class View {
         ground=mix(ground,ink.rgb,ink.a);
         ground=mix(ground,vec3(.3,.9,1.),outline(selectedBox,p));
         bool eligible=brushLayer==0. || (brushLayer==2. ? surface.b>0. : surface.b==0.);
-        if(eligible && all(lessThan(abs(p-hoverBox.xy),hoverBox.zw*.5))) ground+=vec3(.24,.17,.045);
-        ground=mix(ground,vec3(1.,.73,.21),outline(hoverBox,p));
+        bool circle=hoverBox.w<0.;
+        float radial=length(p-hoverBox.xy)-hoverBox.z*.5;
+        float ring=1.-smoothstep(.5,1.7,abs(radial)/max(fwidth(radial),.0001));
+        if(eligible && (circle ? radial<0. : all(lessThan(abs(p-hoverBox.xy),hoverBox.zw*.5))))
+          ground+=vec3(.24,.17,.045);
+        ground=mix(ground,vec3(1.,.73,.21),circle ? ring : outline(hoverBox,p));
         diffuseColor.rgb*=ground;`);
     };
     this.clearFloor();
@@ -140,7 +144,16 @@ export class View {
   }
 
   paint(source:ForgeSource) {
-    this.surface.image.data!.set(surfacePixels(source));
+    const width=maskSize(source);
+    const image=this.surface.image;
+    if(image.width!==width){
+      this.surface.dispose();
+      this.surface.image={data:surfacePixels(source),width,height:width};
+    } else {
+      const data=image.data as Uint8Array;
+      const pixels=surfacePixels(source,data);
+      if(data!==pixels) data.set(pixels);
+    }
     this.surface.needsUpdate=true;
     this.draw();
   }
@@ -153,7 +166,7 @@ export class View {
   update(map: CompiledRegion) {
     this.previewTransitions(map.source.transitions);
     const old=this.map.source;
-    if(old.levels!==map.source.levels || old.ground!==map.source.ground || old.groundPaint!==map.source.groundPaint ||
+    if(old.levels!==map.source.levels || old.ground!==map.source.ground || old.fine!==map.source.fine || old.groundPaint!==map.source.groundPaint ||
        old.cliff!==map.source.cliff || old.walls!==map.source.walls || old.ramps!==map.source.ramps)
       this.paint(map.source);
     // As camadas de tinta não alteram vértices, normais ou colisões.
@@ -258,9 +271,9 @@ export class View {
     this.selected.value.set(p?.x??0,p?.z??0,p?4:0,4);
     this.draw();
   }
-  highlight(b?: Area, layer?: 'ground'|'ramp') {
+  highlight(b?: Area, layer?: 'ground'|'ramp',circle=false) {
     this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:0;
-    this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,b?.depth??0);
+    this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,(circle?-1:1)*(b?.depth??0));
     this.draw();
   }
   fit() {

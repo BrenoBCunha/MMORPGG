@@ -60,9 +60,12 @@
       <strong id="tool"></strong>
       <p id="help"></p>
       <div id="brush">
+        <div id="shapes" class="choices" role="group" aria-label="Formato do pincel" hidden>
+          <button data-shape="square">Quadrado</button><button data-shape="circle">Circular livre</button>
+        </div>
         <label for="width">Pincel <output id="brushSize"></output></label>
         <input id="width" type="range" min="1" max="9" step="2" value="1">
-        <div id="meters" class="choices" aria-label="Lado do pincel em metros" hidden></div>
+        <div id="meters" class="choices" aria-label="Tamanho do pincel em metros" hidden></div>
         <div id="paint"><h3>Altitude alvo (m)</h3><div class="choices" id="levels"></div></div>
       </div>
       <div id="palette" hidden>
@@ -88,7 +91,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R1.1</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R1.2</b></footer>
   <dialog id="create">
     <form id="form">
       <strong>Novo mapa</strong>
