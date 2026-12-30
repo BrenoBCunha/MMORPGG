@@ -1,15 +1,15 @@
-# Graph Report - MMORPGG  (2026-12-29)
+# Graph Report - MMORPGG  (2026-12-30)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 726 nodes · 1359 edges · 35 communities (30 shown, 5 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 52 edges (avg confidence: 0.85)
+- 737 nodes · 1394 edges · 36 communities (31 shown, 5 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 54 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `da47578d`
+- Built from commit: `4149b376`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -49,18 +49,19 @@
 - Community 32
 - Community 33
 - Community 34
+- Community 35
 
 ## God Nodes (most connected - your core abstractions)
 1. `createPinavia()` - 36 edges
-2. `start()` - 28 edges
-3. `three` - 21 edges
+2. `start()` - 29 edges
+3. `three` - 22 edges
 4. `loadRegion()` - 17 edges
 5. `randomSequence()` - 16 edges
 6. `compilerOptions` - 16 edges
 7. `GameSession` - 15 edges
 8. `NavigationMap` - 14 edges
-9. `vegetation()` - 12 edges
-10. `WorldRenderer` - 10 edges
+9. `WorldRenderer` - 12 edges
+10. `vegetation()` - 12 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `convertPlan()` --calls--> `loadRegion()`  [EXTRACTED]
@@ -77,19 +78,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (35 total, 5 thin omitted)
+## Communities (36 total, 5 thin omitted)
 
 ### Community 0 - "Community 0"
-Cohesion: 0.06
-Nodes (38): ContactMap, Pine, GameSession, STEP_SECONDS, Block, Cell, constrain(), distance() (+30 more)
+Cohesion: 0.05
+Nodes (45): footprints, hybrid, placements, stations, Keyboard, movementKeys, toWorldDirection(), ContactMap (+37 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.05
-Nodes (36): three, createAvatar(), load(), createProceduralAvatar(), loadAnimatedAvatar(), Triple, files, populate() (+28 more)
+Cohesion: 0.06
+Nodes (53): channel(), fade(), hills(), mix(), sculpt(), villageRelief(), inPlot(), layout (+45 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.07
-Nodes (49): channel(), fade(), hills(), mix(), sculpt(), villageRelief(), inPlot(), layout (+41 more)
+Cohesion: 0.06
+Nodes (29): three, createAvatar(), select(), update(), createProceduralAvatar(), groundTransition(), loadAnimatedAvatar(), Race (+21 more)
 
 ### Community 3 - "Community 3"
 Cohesion: 0.06
@@ -97,7 +98,7 @@ Nodes (38): ao, boxPoint, buckets, change(), choose(), clearing, copy, draw() (+
 
 ### Community 4 - "Community 4"
 Cohesion: 0.09
-Nodes (18): Keyboard, movementKeys, toWorldDirection(), start(), frame(), refreshFocus(), setActive(), updatePosition() (+10 more)
+Nodes (22): Species, species, Asset, Batch, Catalog, createHybrid(), samplingChanged(), update() (+14 more)
 
 ### Community 5 - "Community 5"
 Cohesion: 0.10
@@ -116,7 +117,7 @@ Cohesion: 0.12
 Nodes (12): contact(), points(), smooth(), acc(), append(), attribute(), bake(), linear() (+4 more)
 
 ### Community 9 - "Community 9"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (23): dependencies, three@0.187.0, devDependencies, @types/node@24.19.5, @types/three@0.187.0, typescript@6.0.3, vite@8.4.4, engines (+15 more)
 
 ### Community 10 - "Community 10"
@@ -124,24 +125,24 @@ Cohesion: 0.11
 Nodes (19): cache, change(), decoded, draw(), fail(), frames, guides, homes (+11 more)
 
 ### Community 11 - "Community 11"
-Cohesion: 0.14
-Nodes (15): footprints, hybrid, placements, Species, species, stations, Asset, Batch (+7 more)
-
-### Community 12 - "Community 12"
 Cohesion: 0.12
 Nodes (18): applyPalette(), batches, contactSettings(), debugZ, density, facades, foundation, layout (+10 more)
 
-### Community 13 - "Community 13"
+### Community 12 - "Community 12"
 Cohesion: 0.13
 Nodes (15): applyPalette(), contactSettings(), debugZ, facades, foundation, grade, heroCoverage, layout (+7 more)
 
-### Community 14 - "Community 14"
+### Community 13 - "Community 13"
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowImportingTsExtensions, allowJs, lib, module, moduleResolution, noEmit, noUncheckedIndexedAccess (+9 more)
 
-### Community 15 - "Community 15"
+### Community 14 - "Community 14"
 Cohesion: 0.36
 Nodes (12): beam(), box(), chimney(), dwelling(), entrance(), face(), market(), module() (+4 more)
+
+### Community 15 - "Community 15"
+Cohesion: 0.17
+Nodes (7): start(), frame(), refreshFocus(), setActive(), updatePosition(), formatCoordinate(), Hud
 
 ### Community 16 - "Community 16"
 Cohesion: 0.19
@@ -160,8 +161,8 @@ Cohesion: 0.20
 Nodes (3): details(), info(), load()
 
 ### Community 21 - "Community 21"
-Cohesion: 0.20
-Nodes (9): corrections, hips, idle, legs, mapping, pelvis, rest, rig() (+1 more)
+Cohesion: 0.31
+Nodes (7): pairs(), position(), retargetMixamo(), append(), copy(), samples(), rotation()
 
 ### Community 22 - "Community 22"
 Cohesion: 0.29
@@ -172,16 +173,16 @@ Cohesion: 0.20
 Nodes (6): assert, bench, {chromium}, fs, old, paired
 
 ### Community 25 - "Community 25"
+Cohesion: 0.22
+Nodes (3): assert, {chromium}, fs
+
+### Community 26 - "Community 26"
 Cohesion: 0.25
 Nodes (6): assert, {chromium}, config(), fs, measure(), {pathToFileURL}
 
-### Community 26 - "Community 26"
+### Community 27 - "Community 27"
 Cohesion: 0.22
 Nodes (5): arch, assert, bench, {chromium}, fs
-
-### Community 27 - "Community 27"
-Cohesion: 0.25
-Nodes (3): assert, {chromium}, fs
 
 ### Community 29 - "Community 29"
 Cohesion: 0.29
@@ -195,7 +196,11 @@ Nodes (3): assert, {chromium}, {pathToFileURL}
 Cohesion: 0.33
 Nodes (4): assert, {chromium}, fs, {pathToFileURL}
 
-### Community 33 - "Community 33"
+### Community 32 - "Community 32"
+Cohesion: 0.60
+Nodes (5): addBridgeAndFences(), beam(), collect(), fence(), post()
+
+### Community 34 - "Community 34"
 Cohesion: 0.50
 Nodes (3): corridors(), available(), nearby()
 
@@ -205,17 +210,17 @@ Nodes (3): corridors(), available(), nearby()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Keyboard` connect `Community 4` to `Community 10`?**
+- **Why does `Keyboard` connect `Community 0` to `Community 10`, `Community 15`?**
   _High betweenness centrality (0.131) - this node is a cross-community bridge._
 - **Are the 6 inferred relationships involving `createPinavia()` (e.g. with `start()` and `draw()`) actually correct?**
   _`createPinavia()` has 6 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.061754385964912284 - nodes in this community are weakly interconnected._
-- **Why does `start()` connect `Community 4` to `Community 0`, `Community 1`, `Community 2`, `Community 11`?**
-  _High betweenness centrality (0.078) - this node is a cross-community bridge._
-- **Are the 13 inferred relationships involving `start()` (e.g. with `changeZoom()` and `frame()`) actually correct?**
-  _`start()` has 13 INFERRED edges - model-reasoned connections that need verification._
+  _Cohesion score 0.052604698672114404 - nodes in this community are weakly interconnected._
+- **Why does `start()` connect `Community 15` to `Community 0`, `Community 1`, `Community 2`, `Community 4`?**
+  _High betweenness centrality (0.079) - this node is a cross-community bridge._
+- **Are the 14 inferred relationships involving `start()` (e.g. with `changeZoom()` and `frame()`) actually correct?**
+  _`start()` has 14 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.0518326545723806 - nodes in this community are weakly interconnected._
-- **Why does `three` connect `Community 1` to `Community 0`, `Community 2`, `Community 9`, `Community 11`, `Community 21`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+  _Cohesion score 0.06259780907668232 - nodes in this community are weakly interconnected._
+- **Why does `three` connect `Community 2` to `Community 0`, `Community 1`, `Community 4`, `Community 9`, `Community 21`, `Community 25`?**
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
