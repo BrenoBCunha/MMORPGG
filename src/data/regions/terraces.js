@@ -1,0 +1,48 @@
+import { heightfield } from '../../simulation/heightfield.js';
+
+// Centros das rampas na grade de edição de 4 m.
+/** @type {[number,number,string][]} */
+const centers = [
+  [-24, 10, 'x'], [-8, -30, 'x'], [-38, 24, 'z'],
+  [-46, -32, 'z'], [-58, -44, 'z'], [14, 44, 'z'], [44, 18, 'x'],
+];
+export const ramps = centers.map(([x, z, axis]) => {
+  const dx = axis === 'x' ? 4 : 0, dz = axis === 'z' ? 4 : 0;
+  const from = level(x - dx, z - dz), to = level(x + dx, z + dz);
+  return { x, z, dx, dz, from, to };
+});
+
+function level(x, z) {
+  if (x < -48 && z < -44) return 9;
+  if (x < -32 && z < -32) return 6;
+  if ((x < -24 && z < 24) || (x < -8 && z < -12) || x >= 44) return 3;
+  return x < 20 && z >= 44 ? -3 : 0;
+}
+
+function rampAt(x, z, margin = 0) {
+  return ramps.find(r => Math.abs(x-r.x) <= (r.dx || 2)+margin && Math.abs(z-r.z) <= (r.dz || 2)+margin);
+}
+
+// Uma fileira de vértices irregulares entre os lábios de cada escarpa.
+function vertex(x, z) {
+  const r = rampAt(x, z);
+  if (r) return r.from + (r.to-r.from) * (0.5 + ((x-r.x)*r.dx + (z-r.z)*r.dz)/32);
+  const a = level(x-.5,z-.5), b = level(x+.5,z-.5), c = level(x-.5,z+.5), d = level(x+.5,z+.5);
+  if (a === b && a === c && a === d) return a;
+  return (a+b+c+d)/4 + .42*Math.sin(x*12.3+z*7.9);
+}
+
+export function terraces() {
+  const field = heightfield(64, 112, 12, vertex);
+  // Fora das rampas até o ombro quase plano de uma escarpa fica bloqueado.
+  const blocks = field.barriers(0, (x,z) => !!rampAt(x+.5,z+.5) &&
+    Math.max(field.slope(x,z), field.slope(x+.75,z+.75)) <= 35);
+  function unstable(x,z,radius) {
+    const pad = radius+.3;
+    if (Math.max(Math.abs(x),Math.abs(z)) > 64 && field.slope(x,z) > 0) return true;
+    return !!rampAt(x,z,pad+1) || blocks.some(b =>
+      Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+.5);
+  }
+  const paths = ramps.map(({ x, z, dx, dz }) => [[x-dx, z-dz], [x+dx, z+dz]]);
+  return { ...field, terrain:field.height, blocks, unstable, paths };
+}

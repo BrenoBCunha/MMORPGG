@@ -41,6 +41,7 @@ export function groundLayer(lab, scene, textures, data, size, list) {
       }
       paths.push(extension);
     }
+    if (lab.relief?.paths) paths.push(...lab.relief.paths);
     lab.paths = paths;
     for (const [index, path] of paths.entries()) {
       ctx.beginPath();

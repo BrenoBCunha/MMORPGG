@@ -1,3 +1,4 @@
+import { bridgePicking } from './bridge-picking.js';
 import { Vector3, Mesh, MeshBasicMaterial, PlaneGeometry, Float32BufferAttribute, Color } from 'three';
 import { villageRelief, channel } from '../data/regions/relief.js';
 import './relief-lab.css';
@@ -139,6 +140,7 @@ export async function createLab(params) {
     z = Number(params.get('z'));
   const lab = {
     ...field,
+    experimentalRiver: mode !== 'O',
     channel,
     mount,
     water,
@@ -146,7 +148,7 @@ export async function createLab(params) {
     side: false,
     fixed: null,
     zoom: Math.min(1.8, Math.max(0.7, +params.get('zoom') || 0.8)),
-    plank: (x, z) => (Math.abs(x - 29.5) < 2.5 && Math.abs(z - 10) < 3 ? 0.096 : 0),
+    ...bridgePicking(() => floor, field.deck),
     banks(shader) {
       if (mode !== 'O') paintBanks(shader, maps);
     },
@@ -157,12 +159,6 @@ export async function createLab(params) {
       }
     },
     spawn: params.has('x') && Number.isFinite(x + z) ? { x, z, headingDegrees: 45 } : undefined,
-    pick(ray) {
-      const hit = ray.intersectObject(floor, false)[0]?.point;
-      const r = ray.ray;
-      const deck = r.at((field.deck + 0.096 - r.origin.y) / r.direction.y, new Vector3());
-      return lab.plank(deck.x, deck.z) && (!hit || hit.y < deck.y) ? deck : hit;
-    },
     connect(map, reset, avatar, cam, dirty) {
       camera = cam;
       nav = map;
