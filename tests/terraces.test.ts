@@ -70,3 +70,20 @@ test('Escarpa junto à capela interpola as duas cotas e bloqueia a travessia', (
   const end = { x:-22,z:6 };
   assert.notDeepEqual(nav.move({x:-26,z:6},end),end);
 });
+
+test('Máscara contínua protege a pista e suaviza os dois ombros de cada rampa', () => {
+  for (const {x,z,dx,dz} of ramps) {
+    for (const side of [-1,1]) {
+      for (let along=-3; along<=3; along++) {
+        const mask = (width:number) => field.rampMask(
+          x+(along*dx+side*width*dz)/3, z+(along*dz+side*width*dx)/3,
+        );
+        for (const width of [0,1,2]) assert.equal(mask(width),1);
+        assert.equal(mask(3),Math.min(1,Math.abs(along)/2));
+        assert.equal(mask(4),0);
+      }
+    }
+  }
+  // Os cantos longe da pista não recebem o material da rampa.
+  for (const [x,z] of [[-8,-12],[-24,24],[-32,-32],[20,44]]) assert.equal(field.rampMask(x,z),0);
+});

@@ -76,13 +76,17 @@ export async function createTerraceLab(params) {
       const p = grid.attributes.position;
       for (let i=0; i<p.count; i++) p.setZ(i, field.height(p.getX(i), -p.getY(i)));
       // O contato extra de C acompanha a concavidade na base das escarpas.
+      // A faixa da rampa tem vértices nas bordas e acompanha a mesma diagonal do piso.
       const toe = new Float32Array(p.count);
+      const ramp = new Float32Array(p.count);
       const stride = 2*extent+1;
       for (let i=stride+1; i<p.count-stride-1; i++) {
         if (Math.abs(p.getX(i)) === extent) continue;
+        ramp[i] = field.rampMask(p.getX(i), -p.getY(i));
         const adjacent = p.getZ(i-1)+p.getZ(i+1)+p.getZ(i-stride)+p.getZ(i+stride);
         toe[i] = Math.min(1, Math.max(0, (adjacent-4*p.getZ(i))/1.5));
       }
+      grid.setAttribute('rampMask', new Float32BufferAttribute(ramp,1));
       grid.setAttribute('toe', new Float32BufferAttribute(toe,1));
       grid.computeVertexNormals();
       compactFlats(grid, 2*extent);
@@ -95,27 +99,29 @@ export async function createTerraceLab(params) {
       Object.assign(shader.uniforms, { cliffMap: rock, inspection: overlay, blockedMap: collision, lighting });
       shader.vertexShader = `
         uniform float lighting;
-        attribute float toe;
-        varying float altitude, contactAO;
+        attribute float toe, rampMask;
+        varying float altitude, contactAO, rampWeight, projectionX;
       ` + shader.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
         altitude=position.z;
         contactAO=toe;
+        rampWeight=rampMask;
+        projectionX=abs(normal.x)/max(.001,length(normal.xy));
       `);
       shader.fragmentShader = `
-        varying float altitude, contactAO;
+        varying float altitude, contactAO, rampWeight, projectionX;
         uniform sampler2D cliffMap, blockedMap;
         uniform float inspection, lighting;
       ` + shader.fragmentShader.replace('vec2 masks=', `
         vec3 site=vec3(p.x,altitude,p.y);
-        vec3 face=abs(normalize(cross(dFdx(site),dFdy(site))));
-        float cliff=1.-smoothstep(.68,.82,face.y);
+        // A normal de face saltava na diagonal. Só a projeção usa a normal compartilhada.
+        float cliff=1.-smoothstep(.18,.87,rampWeight);
         vec3 wallX=texture2D(cliffMap,site.zy/3.6).rgb;
         vec3 wallZ=texture2D(cliffMap,site.xy/3.6).rgb;
-        vec3 wall=mix(wallZ,wallX,smoothstep(.2,.7,face.x));
+        vec3 wall=mix(wallZ,wallX,smoothstep(.2,.7,projectionX));
         // Bordas irregulares de terra e capim sobre os lábios da rocha.
         float rim=abs(fract(altitude/3.+.5)-.5)*3.;
-        float exposed=smoothstep(.01,.26,rim+.55*(n-.49));
+        float exposed=smoothstep(0.,.12,rim)*smoothstep(.01,.26,rim+.55*(n-.49));
         ground=mix(ground,wall*(.92+.42*n),cliff*exposed);
         if(lighting>1.5) ground*=1.-.25*contactAO*contactAO;
         vec2 masks=`).replace('diffuseColor.rgb*=ground;', `
@@ -133,7 +139,7 @@ export async function createTerraceLab(params) {
       panel.id = 'relief';
       panel.open = innerWidth > 700;
       panel.innerHTML = `
-        <summary>Pinávia · M2.6.4-R2</summary>
+        <summary>Pinávia · M2.6.4-R3</summary>
         <label>Terreno <select id="landform"><option>Patamares</option><option>Original</option></select></label>
         <label>Material <select id="stone">${materials.map(([key,name]) =>
           `<option value="${key}">${name}</option>`).join('')}</select></label>

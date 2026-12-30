@@ -33,6 +33,16 @@ function vertex(x, z) {
   return (a+b+c+d)/4 + .42*Math.sin(x*12.3+z*7.9);
 }
 
+// Reserva a pista inteira e prolonga a transição nos ombros até o piso plano.
+function rampMask(x,z) {
+  const r = rampAt(x,z,1);
+  if (!r) return 0;
+  const along = Math.abs(r.dx ? x-r.x : z-r.z);
+  const across = Math.abs(r.dx ? z-r.z : x-r.x);
+  if (across <= 2) return 1;
+  return Math.min(1, along/(halfRun-1));
+}
+
 export function terraces() {
   const field = heightfield(64, 112, 12, vertex);
   // Fora das rampas até o ombro quase plano de uma escarpa fica bloqueado.
@@ -45,5 +55,5 @@ export function terraces() {
       Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+.5);
   }
   const paths = ramps.map(({ x, z, dx, dz }) => [[x-dx, z-dz], [x+dx, z+dz]]);
-  return { ...field, terrain:field.height, blocks, unstable, paths };
+  return { ...field, terrain:field.height, blocks, unstable, paths, rampMask };
 }
