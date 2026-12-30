@@ -2,7 +2,7 @@ import './ui.css';
 import './icons.ts';
 import { Editor, Stroke, brushMeters, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
-import { levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
+import { defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
 import { materials } from './catalog.ts';
 import { View, rampBox } from './view.ts';
 
@@ -46,7 +46,17 @@ function notice(message='',persist=false) {
 function error(reason:unknown) {
   notice(reason instanceof Error ? reason.message : 'Operação inválida.');
 }
+const blendKeys=['softness','irregularity'] as const;
+function showTransitions(values:Transitions) {
+  for(const key of blendKeys) {
+    const input=el<HTMLInputElement>(key);
+    input.value=String(values[key]);
+    input.setAttribute('aria-valuetext',values[key]+'%');
+    el(key+'Value').textContent=values[key]+'%';
+  }
+}
 function info() {
+  showTransitions(editor.map.source.transitions??defaultTransitions);
   const {source}=editor.map;
   el('name').textContent=source.name;
   el('size').textContent=`${source.size} × ${source.size} m`;
@@ -87,6 +97,7 @@ function properties() {
   for(const b of buttons('[data-mode]')) pressed(b,b.dataset.mode===mode);
   for(const b of buttons('#swatches button')) pressed(b,b.value===choices[mode]);
   el('palette').hidden=tool!=='material';
+  el('transitions').hidden=mode==='cliff';
   for(const b of buttons('[data-tool]')) {
     const active=b.dataset.tool===tool;
     pressed(b,active);
@@ -309,6 +320,21 @@ function play() {
 }
 
 function setup() {
+  for(const key of blendKeys) {
+    const input=el<HTMLInputElement>(key);
+    const values=()=>({...(editor.map.source.transitions??defaultTransitions),[key]:input.valueAsNumber});
+    input.oninput=()=>{
+      const next=values();
+      showTransitions(next);
+      view.previewTransitions(next);
+    };
+    input.onchange=()=>{
+      const source=editor.map.source;
+      const next=values();
+      if((source.transitions??defaultTransitions)[key]===next[key]) return;
+      change(()=>editor.commit({...source,transitions:next}));
+    };
+  }
   for(const size of sizes) dimension.add(new Option(`${size} × ${size} m`,String(size)));
   dimension.value='128';
   for(const b of buttons('[data-mode]')) b.onclick=()=>{
@@ -392,6 +418,7 @@ function setup() {
   });
   window.addEventListener('keydown',e=>{
     if(!editor || busy() || document.querySelector('dialog[open]')) return;
+    if(e.target instanceof HTMLInputElement && e.target.type==='range' && e.key.startsWith('Arrow')) return;
     const k=e.key.toLowerCase();
     if(e.ctrlKey || e.metaKey) {
       const id= k==='s'?'save':k==='y'||(k==='z'&&e.shiftKey)?'redo':k==='z'?'undo':null;

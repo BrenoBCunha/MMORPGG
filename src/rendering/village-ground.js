@@ -1,3 +1,4 @@
+import { blendFunctions } from './terrain-blend.ts';
 import { surfacePixels } from '../forge/terrain.ts';
 import { randomSequence } from '../world/forest.ts';
 import plan from '../data/regions/village-plan.json' with { type: 'json' };
@@ -159,6 +160,7 @@ land=vec2(position.x,-position.y);`,
         return mix(mix(hashLand(a),hashLand(a+vec2(1.,0.)),u.x),
           mix(hashLand(a+vec2(0.,1.)),hashLand(a+1.),u.x),u.y);
       }
+      ${lab.forge ? blendFunctions : ''}
 ` +
           e.fragmentShader.replace(
             `#include <map_fragment>`,
@@ -194,7 +196,7 @@ land=vec2(position.x,-position.y);`,
       ground=mix(ground,plot,mask.b);
       float bank=abs(p.x-river)-n*.5;
       ground=mix(ground,dirt*vec3(1.48,1.4,1.18),1.-smoothstep(1.1,2.35,bank));
-      ground*=.87+.26*noiseLand(land*5.)+.34*(noiseLand(land*21.)-.5);
+      ${lab.forge ? 'float variation=' : 'ground*='}.87+.26*noiseLand(land*5.)+.34*(noiseLand(land*21.)-.5);
       vec2 masks=texture2D(shadeMap,mapUV).rg;
       vec2 blurred=texture2D(shadeMap,mapUV,1.45).rg;
       float castShade=labCast*mix(masks.r,blurred.r,.42);

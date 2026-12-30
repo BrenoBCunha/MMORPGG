@@ -80,6 +80,9 @@ dialog strong{display:block;margin-bottom:20px}
 #meters{margin:8px 0 14px;gap:2px}
 #meters button{font-size:12px;min-width:0}
 #levels,#swatches{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#transitions h3{margin:14px 0 8px}
+#transitions input{margin:4px 0 6px;cursor:pointer}
+#transitions output{font-variant-numeric:tabular-nums}
 #palette .choices button{font-size:11px}
 #swatches{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 6px}
 #swatches button{border-color:var(--line);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;white-space:normal;line-height:1.2;font-size:11px}

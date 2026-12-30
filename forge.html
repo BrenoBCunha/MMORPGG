@@ -67,6 +67,13 @@
       </div>
       <div id="palette" hidden>
         <div class="choices"><button data-mode="ground">Solo</button><button data-mode="cliff">Escarpas</button><button data-mode="ramp">Rampas</button></div>
+        <div id="transitions">
+          <h3>Transições do mapa</h3>
+          <label for="softness">Suavização <output id="softnessValue" for="softness"></output></label>
+          <input id="softness" type="range" min="0" max="100" step="1">
+          <label for="irregularity">Irregularidade <output id="irregularityValue" for="irregularity"></output></label>
+          <input id="irregularity" type="range" min="0" max="100" step="1">
+        </div>
         <div id="swatches"></div>
         <output id="sample"></output>
       </div>
@@ -81,7 +88,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R1</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R1.1</b></footer>
   <dialog id="create">
     <form id="form">
       <strong>Novo mapa</strong>

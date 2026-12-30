@@ -3,7 +3,7 @@ import { resolveRamps, terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
-import { elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
+import { validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
 import { assets, materials } from './catalog.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
@@ -12,6 +12,7 @@ export type ForgeSource = {
   version: 1; id: string; name: string; size: number; seed: number;
   levels: number[][]; ground: string[][]; cliff: string;
   groundPaint?: string[];
+  transitions?: Transitions;
   ramps: (Edge & { material?: string; paint?: string })[];
   walls?: Wall[];
   objects: Placement[];
@@ -63,6 +64,8 @@ export function compileRegion(input: unknown) {
   const index = (v: number) => Math.max(0, Math.min(n-1, Math.floor((v+edge)/4)));
   const level = (x: number,z: number) => levels[index(z)]![index(x)]!;
   const lanes: Rect[] = [];
+  check(source.transitions===undefined || validTransitions(source.transitions),
+    'Suavização e irregularidade devem ser percentuais inteiros de 0 a 100.');
   const {groundPaint}=source;
   check(groundPaint===undefined || (Array.isArray(groundPaint) && groundPaint.length===size &&
     groundPaint.every(row=>typeof row==='string' && row.length<=size && !/[^.012]/.test(row))),
@@ -144,7 +147,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(source, [
     'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
-    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint',
+    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','transitions','softness','irregularity',
   ]);
 }
 export function parseRegion(json: string) {

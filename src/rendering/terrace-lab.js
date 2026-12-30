@@ -1,4 +1,6 @@
 import { DataArrayTexture, LinearMipmapLinearFilter, DataTexture, NearestFilter, DoubleSide, RedFormat, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
+import { defaultTransitions } from '../forge/terrain.ts';
+import { blendSurface } from './terrain-blend.ts';
 import { terraces } from '../data/regions/terraces.js';
 import { bridgePicking } from './bridge-picking.js';
 import './relief-lab.css';
@@ -48,10 +50,17 @@ export async function createTerraceLab(params, forge = undefined) {
     return map;
   }));
   const rock = { value: forge ? cliffArray(textures) : textures[0] }, overlay = { value: 0 }, collision = { value: null };
+  const edgeBlend={value:[0,0]};
+  function setTransitions({softness,irregularity}=defaultTransitions) {
+    edgeBlend.value[0]=softness/100;
+    edgeBlend.value[1]=irregularity/100;
+  }
+  if(forge) setTransitions(forge.source.transitions);
   let floor, output;
   const x = Number(params.get('x')), z = Number(params.get('z'));
   const lab = {
     ...field,
+    setTransitions,
     dispose() { if (forge) rock.value.dispose(); textures.forEach(t => t.dispose()); },
     ...bridgePicking(() => floor, 0),
     ...(forge && { plank: () => 0 }),
@@ -72,6 +81,7 @@ export async function createTerraceLab(params, forge = undefined) {
       mesh.castShadow = lighting.value > 0;
     },
     banks(shader) {
+      if (forge) shader.uniforms.edgeBlend=edgeBlend;
       Object.assign(shader.uniforms, { cliffMap: rock, inspection: overlay, blockedMap: collision, lighting });
       shader.vertexShader = `
         uniform float lighting;
@@ -99,8 +109,7 @@ export async function createTerraceLab(params, forge = undefined) {
         ${forge ? `
         vec3 wallX=texture(cliffMap,vec3(site.zy/3.6,surface.g)).rgb;
         vec3 wallZ=texture(cliffMap,vec3(site.xy/3.6,surface.g)).rgb;
-        vec3 lane=texture(cliffMap,vec3(p/3.6,max(0.,surface.b-4.))).rgb;
-        if(surface.b>=4.) ground=lane*(.92+.42*n);` : `
+        ${blendSurface}` : `
         vec3 wallX=texture2D(cliffMap,site.zy/3.6).rgb;
         vec3 wallZ=texture2D(cliffMap,site.xy/3.6).rgb;`}
         float projectX=smoothstep(.2,.7,projectionX);

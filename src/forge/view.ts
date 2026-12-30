@@ -7,7 +7,7 @@ import settings from '../data/prototype.json' with { type: 'json' };
 import { createTerraceLab } from '../rendering/terrace-lab.js';
 import { terraceGrid } from '../rendering/terrace-grid.js';
 import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
-import { levels, surfacePixels } from './terrain.ts';
+import { levels, surfacePixels, type Transitions } from './terrain.ts';
 import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point, Ramp } from './edit.ts';
 import { assets } from './catalog.ts';
@@ -37,6 +37,7 @@ export class View {
   floor?: Floor;
   private sun = new DirectionalLight(0xffe6c4,2.22);
   private surface!: DataTexture;
+  private setTransitions!: (values?:Transitions)=>void;
   private frame = 0;
   private clearFloor = () => {};
   private overlay = document.createElement('canvas');
@@ -111,6 +112,7 @@ export class View {
     };
     this.clearFloor();
     this.surface=lab.editor.blend as DataTexture;
+    this.setTransitions=relief.setTransitions;
     const radius=edge*Math.SQRT2+24;
     this.sun.position.set(-24,31,18).normalize().multiplyScalar(radius+2);
     const shadow=this.sun.shadow.camera;
@@ -143,9 +145,17 @@ export class View {
     this.draw();
   }
 
+  previewTransitions(values?:Transitions) {
+    this.setTransitions(values);
+    this.draw();
+  }
+
   update(map: CompiledRegion) {
-    this.paint(map.source);
+    this.previewTransitions(map.source.transitions);
     const old=this.map.source;
+    if(old.levels!==map.source.levels || old.ground!==map.source.ground || old.groundPaint!==map.source.groundPaint ||
+       old.cliff!==map.source.cliff || old.walls!==map.source.walls || old.ramps!==map.source.ramps)
+      this.paint(map.source);
     // As camadas de tinta não alteram vértices, normais ou colisões.
     if(old.levels===map.source.levels && old.ramps.length===map.source.ramps.length &&
       old.ramps.every((r,i)=>{

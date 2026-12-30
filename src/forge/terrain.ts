@@ -5,6 +5,14 @@ export const elevation = { min:-6, max:18, step:3 } as const;
 export const levels = Array.from({length:1+(elevation.max-elevation.min)/elevation.step},
   (_,i)=>elevation.min+i*elevation.step);
 
+export type Transitions = { softness:number; irregularity:number };
+export const defaultTransitions:Readonly<Transitions> = {softness:50,irregularity:65};
+
+export function validTransitions(value:unknown): value is Transitions {
+  const t=value as Transitions | null;
+  return !!t && [t.softness,t.irregularity].every(n=>Number.isInteger(n) && n>=0 && n<=100);
+}
+
 export type Surface = 'ground' | 'cliff' | 'ramp';
 export type Point = { x:number; z:number };
 export type Edge = Point & { axis:'x'|'z' };
