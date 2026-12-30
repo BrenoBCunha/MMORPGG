@@ -61,7 +61,8 @@ test('Arraste, largura, relevo posterior e remoção de segmentos',()=>{
   ed.commit(brush.draft);
   assert.equal(ed.undoStack.length,1);
   assert.equal(ed.map.source.walls?.length,8);
-  assert.equal(ed.map.source.ground.flat().filter(id=>id==='earth').length,9);
+  assert.deepEqual(ed.map.source.ground,s.ground);
+  assert.equal(surfacePixels(ed.map.source).filter((id,i)=>i%4===0 && id===1).length,9);
   const point={x:0,z:6};
   for(const value of [18,-6]) {
     const edit=new Stroke(ed.map.source);

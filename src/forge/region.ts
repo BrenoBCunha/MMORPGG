@@ -11,7 +11,8 @@ type Placement = { id: string; asset: string; x: number; z: number; scale: numbe
 export type ForgeSource = {
   version: 1; id: string; name: string; size: number; seed: number;
   levels: number[][]; ground: string[][]; cliff: string;
-  ramps: (Edge & { material?: string })[];
+  groundPaint?: string[];
+  ramps: (Edge & { material?: string; paint?: string })[];
   walls?: Wall[];
   objects: Placement[];
   vegetation: (Rect & { asset: string; count: number })[];
@@ -62,6 +63,12 @@ export function compileRegion(input: unknown) {
   const index = (v: number) => Math.max(0, Math.min(n-1, Math.floor((v+edge)/4)));
   const level = (x: number,z: number) => levels[index(z)]![index(x)]!;
   const lanes: Rect[] = [];
+  const {groundPaint}=source;
+  check(groundPaint===undefined || (Array.isArray(groundPaint) && groundPaint.length===size &&
+    groundPaint.every(row=>typeof row==='string' && row.length<=size && !/[^.012]/.test(row))),
+    'Pintura de solo inválida.');
+  check(ramps.every(r=>r.paint===undefined || (typeof r.paint==='string' && r.paint.length<=24 &&
+    !/[^.0-8]/.test(r.paint))), 'Pintura de rampa inválida.');
   const resolved = resolveRamps(ramps.map(({x,z,axis}) => {
     const alongX = axis === 'x';
     const lane = { x,z,width: alongX ? 6 : 4,depth: alongX ? 4 : 6 };
@@ -137,7 +144,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(source, [
     'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
-    'yaw','width','depth','count','headingDegrees','walls','material',
+    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint',
   ]);
 }
 export function parseRegion(json: string) {

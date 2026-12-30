@@ -1,6 +1,6 @@
 import './ui.css';
 import './icons.ts';
-import { Editor, Stroke, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
+import { Editor, Stroke, brushMeters, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
 import { levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
 import { materials } from './catalog.ts';
@@ -15,7 +15,7 @@ const help: Record<Tool,string> = {
   select:'Clique para consultar a célula. O início pode ser definido no ponto exato do clique.',
   raise:'Eleve 3 m por gesto. Clique ou arraste e solte para aplicar.',
   lower:'Rebaixe 3 m por gesto. Clique ou arraste e solte para aplicar.',
-  paint:'Aplique a cota escolhida. A diferença entre vizinhas pode chegar a 3 m.',
+  paint:'Aplique a cota escolhida. As cotas vão de −6 a 18 m.',
   ramp:'Aproxime o cursor da divisa entre dois níveis. Clique para confirmar a faixa dourada.',
   remove:'Clique sobre uma rampa para recuperar a escarpa original.',
 };
@@ -23,6 +23,7 @@ let view: View;
 let editor: Editor;
 let tool: Tool = 'select', axis: 'x'|'z' = 'x', altitude = 3;
 let mode:Surface='ground';
+let meters=1;
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
 let stroke: Stroke|undefined;
@@ -98,7 +99,12 @@ function properties() {
   el('orientation').hidden=tool!=='ramp';
   el('paint').hidden=tool!=='paint';
   el('selection').hidden=tool!=='select';
-  el('brushSize').textContent=width.value+' × '+width.value+' células';
+  const metric=tool==='material' && mode!=='cliff';
+  width.hidden=metric;
+  el('meters').hidden=!metric;
+  for(const b of buttons('#meters button')) pressed(b,Number(b.value)===meters);
+  el('brushSize').textContent=metric ? meters+' × '+meters+' m' :
+    tool==='material' ? width.value+' × '+width.value+' segmentos' : width.value+' × '+width.value+' células';
   pressed(button('top'),view.top);
   pressed(button('iso'),!view.top);
   pressed(button('grid'),view.grid.value);
@@ -159,7 +165,8 @@ function change(action:()=>void) {
 }
 
 function status(p?:Point) {
-  const {source,region,field}=editor.map;
+  const {region,field}=editor.map;
+  const source=stroke?.draft??editor.map.source;
   const walk=p && region.navigation.isWalkable(p);
   el('coords').textContent=p?`X ${p.x.toFixed(2)}　 Z ${p.z.toFixed(2)}`:'X —　 Z —';
   el('alt').textContent=p?`Altitude ${field.height(p.x,p.z).toFixed(2)} m · Cota ${levelAt(p)} m`:'Altitude —';
@@ -180,18 +187,20 @@ function hover(p?:Point) {
     const r=tool==='ramp'?snapRamp(p,axis):rampAt(editor.map.source,p);
     if(r) {view.highlight(rampBox(r)); return;}
   }
+  if(tool==='material' && mode!=='cliff') {
+    view.highlight(paintBox(p,meters),mode);
+    if(stroke?.color(p,mode,choices[mode],meters)) {
+      view.paint(stroke.draft);
+      status(p);
+    }
+    return;
+  }
   const c=cell(p);
   const d=el('brush').hidden?4:4*Number(width.value);
   view.highlight({...c,width:d,depth:d});
   if(tool==='material') {
-    const s=editor.map.source;
-    if(mode==='cliff') {
-      const w=wallAt(editor.map.walls,p);
-      if(w) view.highlight({...w,width:w.axis==='x'?2:d,depth:w.axis==='z'?2:d});
-    } else if(mode==='ramp') {
-      const r=rampAt(s,p);
-      if(r) view.highlight(rampBox(r));
-    }
+    const w=wallAt(editor.map.walls,p);
+    if(w) view.highlight({...w,width:w.axis==='x'?2:d,depth:w.axis==='z'?2:d});
     if(stroke?.color(p,mode,choices[mode],Number(width.value))) view.paint(stroke.draft);
   }
   if(stroke && (tool==='raise'||tool==='lower'||tool==='paint')) {
@@ -307,6 +316,14 @@ function setup() {
     palette();
     properties();
   };
+  for(const side of brushMeters) {
+    const b=document.createElement('button');
+    b.textContent=b.value=String(side);
+    b.title=side+' × '+side+' m';
+    b.setAttribute('aria-label',b.title);
+    b.onclick=()=>{meters=side;properties();};
+    el('meters').append(b);
+  }
   for(const h of levels) {
     const b=document.createElement('button');
     b.textContent=b.value=String(h);

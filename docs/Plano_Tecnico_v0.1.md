@@ -181,6 +181,9 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | M2.7.0 — World Forge | [[M2.6.4-R3]] homologado | [[M2.7.0]] com duas entradas Vite, catálogo compartilhado e região jogável derivada do JSON |
 | [[M2.7.1]] — Interface e edição de relevo | M2.7.0 aprovada | Editor com teste jogável isolado, importação, exportação e mapas quadrados de 8, 16, 32, 64, 128 (padrão) e 256 m. Câmeras superior e isométrica, pincéis de elevação e rebaixamento, escarpas automáticas, posicionamento e remoção de rampas, salvamento básico e infraestrutura de desfazer e refazer |
 | [[M2.7.2]] — Materiais e relevo ampliado | M2.7.1 homologada | Pintura por célula, segmento de escarpa e rampa no JSON v1. Cotas experimentais de −6 a 18 m, patamares isolados e rampas de 3 m de desnível |
+| [[M2.7.2-R1]] — Precisão de pintura | M2.7.2 parcialmente homologada | Solo e rampa por metro na projeção horizontal. Relevo em células de 4 m, escarpas por segmento e leitura do JSON v1 anterior |
+| M2.7.2-R2 — Gerenciador de materiais | Planejado, aguarda autorização | Escopo a definir |
+| M2.7.2-R3 — Reformulação das rampas | Planejado, aguarda autorização | Escopo a definir |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |

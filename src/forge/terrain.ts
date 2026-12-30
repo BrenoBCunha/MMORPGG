@@ -17,7 +17,6 @@ export const names: Record<string,string> = {
   grass:'Grama',earth:'Terra',stone:'Pedra',...Object.fromEntries(cliffs),
 };
 export const edgeKey = (e:Edge) => [e.axis,e.x,e.z].join('/');
-export const cellIndex = (v:number,size:number) => Math.floor((v+size/2)/4);
 
 // O eixo atravessa a divisa. A coordenada transversal identifica o segmento de 4 m.
 export function wallsOf(s:ForgeSource) {
@@ -48,18 +47,46 @@ export function wallAt(walls:Map<string,Edge>,p:Point) {
   }
 }
 
-export function rampAt(source: ForgeSource, p: Point) {
-  return source.ramps.find(r => Math.abs(r.x-p.x) <= (r.axis === 'x' ? 3 : 2) &&
-    Math.abs(r.z-p.z) <= (r.axis === 'z' ? 3 : 2));
+export function rampBounds(r:Edge) {
+  const width=r.axis==='x'?6:4, depth=10-width;
+  return {left:r.x-width/2,top:r.z-depth/2,width,depth};
 }
 
-export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls=wallsOf(s)) {
-  if(mode==='ground') return s.ground[cellIndex(p.z,s.size)]?.[cellIndex(p.x,s.size)];
+// A borda final pertence ao próximo metro, como na textura de controle.
+export function rampAt(source:ForgeSource,p:Point) {
+  return source.ramps.find(r=>{
+    const {left,top,width,depth}=rampBounds(r);
+    return p.x>=left && p.x<left+width && p.z>=top && p.z<top+depth;
+  });
+}
+
+// Os índices de palettes.ramp são códigos persistentes do formato v1.
+// Ponto e sufixo ausente herdam o material anterior à pintura métrica.
+function codeAt(line:string|undefined,index:number,base:number) {
+  const c=line?.[index];
+  return !c || c==='.' ? base : Number(c);
+}
+
+function groundCode(s:ForgeSource,i:number,j:number) {
+  return codeAt(s.groundPaint?.[j],i,floors.indexOf(s.ground[j>>2]![i>>2]!));
+}
+
+function rampCode(r:ForgeSource['ramps'][number],index:number) {
+  return codeAt(r.paint,index,palettes.ramp.indexOf(r.material??'earth'));
+}
+
+export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:Map<string,Edge>) {
+  const half=s.size/2;
+  if(p.x < -half || p.z < -half || p.x >= half || p.z >= half) return;
+  const x=Math.floor(p.x),z=Math.floor(p.z);
+  if(mode==='ground') return floors[groundCode(s,x+s.size/2,z+s.size/2)];
   if(mode==='ramp') {
     const ramp=rampAt(s,p);
-    return ramp ? ramp.material ?? 'earth' : undefined;
+    if(!ramp) return;
+    const {left,top,width}=rampBounds(ramp);
+    return palettes.ramp[rampCode(ramp,(z-top)*width+x-left)];
   }
-  const wall=wallAt(walls,p);
+  const wall=wallAt(walls??wallsOf(s),p);
   return wall && (s.walls?.find(w=>edgeKey(w)===edgeKey(wall))?.material ?? s.cliff);
 }
 
@@ -71,7 +98,7 @@ export function surfacePixels(s:ForgeSource) {
   const fallback=rocks.indexOf(s.cliff);
   for(let j=0;j<s.size;j++) for(let i=0;i<s.size;i++) {
     const k=(j*s.size+i)*4;
-    pixels[k]=floors.indexOf(s.ground[j>>2]![i>>2]!);
+    pixels[k]=groundCode(s,i,j);
     pixels[k+1]=fallback;
   }
   // A faixa de cada divisa cobre os dois lábios de 1 m. No canto X tem prioridade.
@@ -86,9 +113,9 @@ export function surfacePixels(s:ForgeSource) {
     }
   }
   for(const r of s.ramps) {
-    const w=r.axis==='x'?3:2,d=r.axis==='x'?2:3;
-    for(let z=r.z-d;z<r.z+d;z++) for(let x=r.x-w;x<r.x+w;x++)
-      pixels[((z+s.size/2)*s.size+x+s.size/2)*4+2]=1+palettes.ramp.indexOf(r.material??'earth');
+    const {left,top,width,depth}=rampBounds(r);
+    for(let j=0;j<depth;j++) for(let i=0;i<width;i++)
+      pixels[((top+j+s.size/2)*s.size+left+i+s.size/2)*4+2]=1+rampCode(r,j*width+i);
   }
   return pixels;
 }

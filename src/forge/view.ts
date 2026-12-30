@@ -31,6 +31,7 @@ export class View {
   heights = false;
   blocks = false;
   hover = { value:new Vector4() };
+  private brushLayer = { value:0 };
   selected = { value:new Vector4() };
   map!: CompiledRegion;
   floor?: Floor;
@@ -84,10 +85,11 @@ export class View {
     const base = floor.material.onBeforeCompile;
     floor.material.onBeforeCompile = (shader,renderer) => {
       base.call(floor.material,shader,renderer);
-      Object.assign(shader.uniforms, { showGrid:this.grid, hoverBox:this.hover,
+      Object.assign(shader.uniforms, { showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
         selectedBox:this.selected, marks:{value:this.marks} });
       shader.fragmentShader = `
         uniform bool showGrid;
+        uniform float brushLayer;
         uniform vec4 hoverBox,selectedBox;
         uniform sampler2D marks;
         float outline(vec4 box,vec2 p){
@@ -102,7 +104,8 @@ export class View {
         vec4 ink=texture2D(marks,mapUV);
         ground=mix(ground,ink.rgb,ink.a);
         ground=mix(ground,vec3(.3,.9,1.),outline(selectedBox,p));
-        if(all(lessThan(abs(p-hoverBox.xy),hoverBox.zw*.5))) ground+=vec3(.24,.17,.045);
+        bool eligible=brushLayer==0. || (brushLayer==2. ? surface.b>0. : surface.b==0.);
+        if(eligible && all(lessThan(abs(p-hoverBox.xy),hoverBox.zw*.5))) ground+=vec3(.24,.17,.045);
         ground=mix(ground,vec3(1.,.73,.21),outline(hoverBox,p));
         diffuseColor.rgb*=ground;`);
     };
@@ -142,6 +145,17 @@ export class View {
 
   update(map: CompiledRegion) {
     this.paint(map.source);
+    const old=this.map.source;
+    // As camadas de tinta não alteram vértices, normais ou colisões.
+    if(old.levels===map.source.levels && old.ramps.length===map.source.ramps.length &&
+      old.ramps.every((r,i)=>{
+        const next=map.source.ramps[i]!;
+        return r.axis===next.axis && r.x===next.x && r.z===next.z;
+      })) {
+      this.map=map;
+      if(old.spawns!==map.source.spawns) this.annotate();
+      return;
+    }
     const floor = this.floor!;
     const next = terraceGrid(map.field,map.source.size/2);
     floor.geometry.dispose();
@@ -234,7 +248,8 @@ export class View {
     this.selected.value.set(p?.x??0,p?.z??0,p?4:0,4);
     this.draw();
   }
-  highlight(b?: Area) {
+  highlight(b?: Area, layer?: 'ground'|'ramp') {
+    this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:0;
     this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,b?.depth??0);
     this.draw();
   }
