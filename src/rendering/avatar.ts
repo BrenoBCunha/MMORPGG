@@ -1,9 +1,36 @@
 import {
-  NearestFilter, AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial,
+  AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial,
+  NearestFilter, NearestMipmapNearestFilter, SkinnedMesh, Texture, Vector3,
 } from 'three';
-import dwarfUrl from '../assets/dwarf.glb?url';
 
 type Triple = [number, number, number];
+
+// Alturas em metros e cadências para 4 unidades/s, medidas durante o apoio.
+export const races = {
+  dwarf: { label: 'Anão', height: 1.4, cadence: 1.14 },
+  human: { label: 'Humano', height: 1.8, cadence: 1.14 },
+  elf: { label: 'Elfo', height: 1.85, cadence: 1.14 },
+};
+export type Race = keyof typeof races;
+
+function release(scene: Group) {
+  const maps = new Set<Texture>();
+  scene.traverse(object => {
+    if (object instanceof SkinnedMesh) object.skeleton.dispose();
+    if (!(object instanceof Mesh)) return;
+    object.geometry.dispose();
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      for (const value of Object.values(material)) {
+        if (value instanceof Texture) maps.add(value);
+      }
+      material.dispose();
+    }
+  });
+  for (const map of maps) {
+    map.dispose();
+    if (map.image instanceof ImageBitmap) map.image.close();
+  }
+}
 
 export function createAvatar() {
   const model = new Group();
@@ -15,63 +42,95 @@ export function createAvatar() {
   let running = false;
   let gaitPhase = 0;
   let stride = 0;
+  // Só a escolha mais recente pode substituir a cena, inclusive após uma falha.
+  let revision = 0;
+  let race: Race | undefined;
 
-  async function load(): Promise<void> {
+  async function select(next: Race) {
+    const request = ++revision;
+    if (next === race) return race;
     try {
-      playback = await loadAnimatedAvatar(dwarfUrl, 1.4, 0);
-      model.remove(fallback.model);
-      model.add(playback.scene);
+      const loaded = await loadAnimatedAvatar(next);
+      if (request !== revision) {
+        loaded.dispose();
+        return race;
+      }
+      if (playback) {
+        loaded.run.time = playback.run.time;
+        loaded.idle.time = playback.idle.time;
+        playback.dispose();
+      } else {
+        model.remove(fallback.model);
+        release(fallback.model);
+      }
+      playback = loaded;
+      race = next;
+      model.add(loaded.scene);
+      update(running, 0);
     } catch (error) {
-      console.warn('Falha ao carregar o anão F14.', error);
+      console.warn('Falha ao carregar ' + races[next].label, error);
     }
+    return race;
   }
 
-  void load();
+  function update(moving: boolean, elapsed: number) {
+    const started = moving && !running && runWeight < 0.1;
+    running = moving;
+    runWeight = MathUtils.damp(runWeight, Number(moving), 16, elapsed);
+    if (playback) {
+      // O clipe do Quaternius começa no contato do pé esquerdo.
+      if (started) playback.run.reset().play();
+      playback.idle.setEffectiveWeight(1 - runWeight);
+      playback.run.setEffectiveWeight(runWeight);
+      playback.mixer.update(elapsed);
+      playback.ground?.(runWeight);
+      return;
+    }
+
+    if (moving) gaitPhase += elapsed * 14;
+    const targetStride = moving ? Math.sin(gaitPhase) * 0.60 : 0;
+    stride = MathUtils.damp(stride, targetStride, 20, elapsed);
+    fallback.setStride(stride);
+  }
 
   return {
     model,
-    update(moving: boolean, elapsed: number) {
-      if (playback) {
-        // O clipe do Quaternius começa no contato do pé esquerdo.
-        if (moving && !running && runWeight < 0.1) playback.run.reset().play();
-        running = moving;
-        runWeight = MathUtils.damp(runWeight, Number(moving), 16, elapsed);
-        playback.idle.setEffectiveWeight(1 - runWeight);
-        playback.run.setEffectiveWeight(runWeight);
-        playback.mixer.update(elapsed);
-        return;
+    update,
+    select,
+    dispose() {
+      revision++;
+      if (playback) playback.dispose();
+      else {
+        model.remove(fallback.model);
+        release(fallback.model);
       }
-
-      if (moving) gaitPhase += elapsed * 14;
-      const targetStride = moving ? Math.sin(gaitPhase) * 0.60 : 0;
-      stride = MathUtils.damp(stride, targetStride, 20, elapsed);
-      fallback.setStride(stride);
     },
   };
 }
 
-async function loadAnimatedAvatar(url: string, height: number, rotation: number) {
+async function loadAnimatedAvatar(race: Race) {
+  const { height, cadence } = races[race];
+  const url = import.meta.env.BASE_URL + 'characters/' + race + '.glb';
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { scene, animations } = await new GLTFLoader().loadAsync(url);
   const idleClip = animations.find((clip) => clip.name === 'Idle');
-  const runClip = animations.find((clip) => clip.name === 'Run')
-    ?? animations.find((clip) => clip.name === 'Walk');
+  const runClip = animations.find((clip) => clip.name === 'Run');
   if (!idleClip || !runClip) {
+    release(scene);
     throw new Error('O avatar precisa de clipes de repouso e locomoção.');
   }
 
   const mixer = new AnimationMixer(scene);
   const idle = mixer.clipAction(idleClip).play();
   const run = mixer.clipAction(runClip).setEffectiveWeight(0).play();
-  // Cadência do F14 para a velocidade de 4 unidades/s.
-  run.setEffectiveTimeScale(1.18);
+  run.setEffectiveTimeScale(cadence);
   mixer.update(0);
 
-  scene.rotation.y = rotation;
   scene.updateMatrixWorld(true);
   const bounds = new Box3().setFromObject(scene, true);
   const modelHeight = bounds.max.y - bounds.min.y;
   if (!Number.isFinite(modelHeight) || modelHeight <= 0) {
+    release(scene);
     throw new Error('O avatar não tem altura válida.');
   }
   const scale = height / modelHeight;
@@ -80,11 +139,45 @@ async function loadAnimatedAvatar(url: string, height: number, rotation: number)
   scene.traverse((object) => {
     if (object instanceof Mesh) {
       object.castShadow = true;
-      if (object.material.map) object.material.map.magFilter = NearestFilter;
+      const map = object.material.map;
+      if (map) {
+        map.generateMipmaps = true;
+        map.magFilter = NearestFilter;
+        map.minFilter = NearestMipmapNearestFilter;
+      }
     }
   });
 
-  return { scene, mixer, idle, run };
+  return {
+    scene, mixer, idle, run, ground: groundTransition(scene),
+    dispose() {
+      scene.removeFromParent();
+      mixer.stopAllAction();
+      mixer.uncacheRoot(scene);
+      release(scene);
+    },
+  };
+}
+
+// A mistura das rotações pode enterrar a sola mesmo com ambos os clipes apoiados.
+function groundTransition(scene: Group) {
+  const mesh = scene.getObjectByProperty('isSkinnedMesh', true);
+  if (!(mesh instanceof SkinnedMesh)) return;
+  const positions = mesh.geometry.getAttribute('position');
+  const boots: number[] = [];
+  for (let i = 0; i < positions.count; i++) {
+    if (positions.getY(i) < 0.2) boots.push(i);
+  }
+  const point = new Vector3();
+  const base = scene.position.y;
+  return (weight: number) => {
+    scene.position.y = base;
+    if (weight < 0.001 || weight > 0.999) return;
+    scene.updateMatrixWorld(true);
+    let floor = 0;
+    for (const i of boots) floor = Math.min(floor, mesh.getVertexPosition(i, point).y);
+    scene.position.y -= floor * scene.scale.y;
+  };
 }
 
 function createProceduralAvatar() {

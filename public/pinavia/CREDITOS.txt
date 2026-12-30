@@ -1,6 +1,8 @@
 Pinávia M2.5.11
 
-- [Universal Animation Library Standard](https://quaternius.com/packs/universalanimationlibrary.html) — Quaternius, CC0 1.0. Repouso e corrida (Jog_Fwd_Loop) reaproveitados da adaptação da M2.2 e transferidos para o esqueleto F14. Ver [[PIPELINE_3D]].
+Anão, humano e elfo: Meshy AI, fornecidos pelo autor do projeto. Distribuição dos GLBs finais autorizada para este jogo. Texturas reduzidas para 256 × 256 e animações adaptadas de Quaternius.
+
+- [Universal Animation Library Standard](https://quaternius.com/packs/universalanimationlibrary.html) — Quaternius, CC0 1.0. Repouso e corrida (Jog_Fwd_Loop) reaproveitados da adaptação da M2.2 e adaptados aos personagens. Ver [[PIPELINE_3D]].
 
 [Realistic fir trees pack (LODS, gameready)](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7) de [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), conforme asset.extras do GLB local. Ajustes de escala, pivô, LOD, cor, recorte, oclusão, iluminação e instâncias. Atribuição também no painel.
 

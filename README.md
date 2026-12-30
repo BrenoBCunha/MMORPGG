@@ -17,7 +17,7 @@ Abra o endereço exibido no terminal. Use **WASD** para mover em relação à c�
 
 ### Pinávia
 
-O anão F14 de 1,40 m usa a textura original de 64 × 64 e os clipes de repouso e corrida do Quaternius adaptados ao seu esqueleto. Veja o [processo de adaptação](docs/PIPELINE_3D.md). O avatar geométrico cobre o carregamento e eventuais falhas.
+O seletor junto ao zoom troca entre Anão (padrão), Humano e Elfo durante o jogo. Os três [GLBs finais](docs/PIPELINE_3D.md) acompanham o build. O avatar geométrico cobre o carregamento inicial e eventuais falhas.
 
 Pinávia inclui 687 coníferas com colisão, arbustos, grama, terreno e água texturizados. A floresta, o rio e as vias se estendem visualmente por 48 unidades além da área jogável. As três passagens continuam fechadas por cercas. O gramado recebe sombras de contato sem acúmulo. Seis barris têm posição e colisão na planta. A câmera baixa estruturas que encobrem o anão e atenua copas em primeiro plano. Os seis GLBs medievais e as seis texturas de vegetação CC0 em `src/assets/environment/pinavia/` são carregados automaticamente.
 

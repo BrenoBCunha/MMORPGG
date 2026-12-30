@@ -195,6 +195,21 @@ button:disabled {
   cursor: default;
 }
 
+.race {
+  height: 1.85rem;
+  padding-inline: 0.4rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.25rem;
+  background: #242d2f;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.race:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .zoom-value {
   min-width: 4.5ch;
   color: #f0eee4;

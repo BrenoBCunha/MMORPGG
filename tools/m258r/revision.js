@@ -43,7 +43,7 @@ panel.innerHTML=`/*style*/<summary>Pinávia · Revisão</summary>
 <label>PBR · AO<input type="checkbox" id="ao" checked></label>
 <label>Sombras projetadas<input type="checkbox" id="sun" checked></label>
 <label>Contato<input type="checkbox" id="contact" checked></label>
-<label>Revelar F14<input type="checkbox" id="reveal" checked></label>
+<label>Revelar avatar<input type="checkbox" id="reveal" checked></label>
 <label>Colisores<input type="checkbox" id="boxes"></label>
 <button id="grove">Bosque</button> <button id="village">Vila</button> <button id="house">Casa</button> <button id="market">Feira</button>
 <output>Carregando Pinávia…</output>
@@ -65,10 +65,10 @@ function sprites(world,assets,data,size,list,point){
 const mask={value:null},pixel={value:new U()},enabled={value:true},ao={value:1}
 function revealMaterial(m,tree=false){
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{heroDepth:mask,invSize:pixel,revealF14:enabled,localAO:ao})
-    s.fragmentShader='uniform sampler2D heroDepth; uniform vec2 invSize; uniform bool revealF14; uniform float localAO;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',`
+    Object.assign(s.uniforms,{heroDepth:mask,invSize:pixel,revealAvatar:enabled,localAO:ao})
+    s.fragmentShader='uniform sampler2D heroDepth; uniform vec2 invSize; uniform bool revealAvatar; uniform float localAO;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',`
       #include <alphatest_fragment>
-      if(revealF14){
+      if(revealAvatar){
         float z=texture2D(heroDepth,gl_FragCoord.xy*invSize).r;
         if(z<1. && gl_FragCoord.z<z)discard;
       }`)

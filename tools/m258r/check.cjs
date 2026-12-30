@@ -166,7 +166,7 @@ const reveal=async()=>page.evaluate(()=>{
 for(const [x,z] of [[11.4,8.8],[11,2],[10,2],[16,2],[16.25,2],[16.5,2],[17,2]]){
  await jump(x,z)
  const result=await reveal()
- console.log('F14',x,z,result)
+ console.log('avatar',x,z,result)
  if(x===11)assert.ok(result[1]>result[0])
  if(x===11.4)assert.equal(result[0],result[1])
 }

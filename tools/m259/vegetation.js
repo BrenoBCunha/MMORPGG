@@ -36,7 +36,7 @@ async function card(id){
   geo.computeBoundingSphere()
   geo.boundingSphere.center.set(0,0,0);geo.boundingSphere.radius=1.6
   const mat=new Shader({
-    uniforms:{rgb:{value:rgb},depthRG:{value:depth},heroDepth:mask,invSize:pixel,revealF14:enabled,cut:threshold},
+    uniforms:{rgb:{value:rgb},depthRG:{value:depth},heroDepth:mask,invSize:pixel,revealAvatar:enabled,cut:threshold},
     vertexShader:`
       varying vec2 st;
       varying vec2 zScale;
@@ -53,7 +53,7 @@ async function card(id){
     fragmentShader:`
       uniform sampler2D rgb,depthRG,heroDepth;
       uniform vec2 invSize;
-      uniform bool revealF14;
+      uniform bool revealAvatar;
       uniform float cut;
       varying vec2 st,zScale;
       varying vec3 tone;
@@ -65,7 +65,7 @@ async function card(id){
         if(code<.5)discard;
         float offset=(code-16384.)/32767.-.5;
         float z=zScale.x+offset*zScale.y;
-        if(revealF14){
+        if(revealAvatar){
           float avatar=texture2D(heroDepth,gl_FragCoord.xy*invSize).r;
           if(avatar<1. && z<avatar)discard;
         }

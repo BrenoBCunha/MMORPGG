@@ -104,7 +104,7 @@ def classify(name,path):
         return 'A','Pipeline, referência ou documentação','Reprodução'
     if name.startswith(('m259r/glb/','m259r/architecture/')) or path.suffix=='.blend':
         return 'A','Fonte única ou catálogo histórico','Reprodução'
-    if any(k in name.lower() for k in ('dwarf','paladin','medieval-local','fir_tree','pine_tree','realistic_fir','house.glb','ao2048')):
+    if name.startswith('characters/') or any(k in name.lower() for k in ('fir_tree','pine_tree','realistic_fir','house.glb','ao2048')):
         return 'A','Personagens, árvores ou Timberstone','Pipeline'
     if any(x.startswith('tools/') for x in refs[name]) and path.suffix!='.log':
         return 'A','Dependência do processamento','Reprodução'

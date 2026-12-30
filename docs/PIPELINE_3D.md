@@ -2,20 +2,29 @@
 
 Construções simplificadas reprovadas em [[M2.5.1b]]. Geração experimental de imagens a partir dos originais em [[M2.5.1b-Sprites]]. Ambas as experiências permanecem fora do mapa.
 
-## Anão F14
+## Personagens Meshy
 
-O GLB de 469.744 bytes preserva a malha de 1.994 triângulos, o atlas 64 × 64, o esqueleto e os clipes de ação originais. Apenas `Idle` (76 amostras) e `Run` (29 amostras) recebem o movimento do Quaternius adaptado na M2.2. O jogo carrega somente o GLB final do anão. Consulte [[Creditos]].
+Os três GLBs homologados ficam em `public/characters/` e o Vite os copia para `dist/characters/`. Usar o seletor ao lado do zoom. A troca mantém a raiz do avatar e a fase dos clipes, libera malha, materiais, texturas e esqueleto anteriores e ignora respostas atrasadas. A câmera e a navegação seguem a simulação. Em caso de falha, o avatar anterior permanece ativo.
 
-Para reproduzir a adaptação em um clone com histórico completo, execute na raiz após `npm ci`. Use Git Bash ou Bash para preservar os bytes dos arquivos binários.
+| Raça | GLB | Altura | Triângulos | Bytes | Cadência a 4 unidades/s |
+| --- | --- | --- | --- | --- | --- |
+| Anão (padrão) | dwarf.glb | 1,40 m | 1.454 | 249.340 | 1,14× |
+| Humano | human.glb | 1,80 m | 1.430 | 234.860 | 1,14× |
+| Elfo | elf.glb | 1,85 m | 1.370 | 233.672 | 1,14× |
+
+Um PNG de 256 × 256 por personagem. Nearest Neighbor na ampliação e mipmap mais próximo na redução. Somente os três GLBs finais têm autorização de distribuição no GitHub e Pages. Consultar [[Creditos]].
+
+### Reprodução
+
+Manter as fontes com rig e a biblioteca de animação em `local-assets/characters/`. Comparar os derivados com os GLBs publicados antes de substituí-los. A fonte do anão é Meshy_AI_Braided_Giant_20261229_animate.glb. A biblioteca local quaternius.glb contém apenas a hierarquia de referência e os clipes Idle e Run da adaptação M2.2. Com Node, dependências do projeto e Python com Pillow (variável PYTHON para selecionar o executável), executar na raiz.
 
 ```bash
-git show e8b1e1d:src/assets/knight.glb > knight-source.glb
-git show 250fb9d:src/assets/dwarf.glb > dwarf-source.glb
-node tools/retarget-quaternius.mjs knight-source.glb dwarf-source.glb dwarf-result.glb
-cmp dwarf-result.glb src/assets/dwarf.glb
+cd local-assets/characters
+node ../../tools/retarget-quaternius.mjs quaternius.glb Meshy_AI_Bald_Warrior_Portrait_20261230_animate.glb human.glb
+node ../../tools/retarget-quaternius.mjs quaternius.glb Meshy_AI_model_20261230_animate.glb elf.glb
 ```
 
-Use os arquivos intermediários apenas para conferência. O script transfere as rotações de 18 ossos no espaço do modelo. A referência neutra das pernas evita carregar a assimetria da pose de repouso para a corrida. A altura da pelve acompanha a sola mais baixa da malha e permite uma fase aérea curta. A simulação controla XZ. O renderizador reproduz a corrida a 1,18× para a velocidade atual de 4 unidades por segundo.
+O adaptador Mixamo corrige a pose de referência e a orientação dos membros antes de transferir 18 rotações globais. A altura dos quadris acompanha o apoio da malha deformada. Na corrida do humano e do elfo, o arco das pernas diminui conforme a distância do quadril ao tornozelo. A flexão do joelho deixa espaço para os dedos durante o retorno do pé. A pelve acompanha a curva do Quaternius durante o voo. Os tempos das chaves distribuem mais tempo no apoio e menos na abertura máxima das pernas. Isso permite manter a cadência do anão sem acelerar o recuo do pé apoiado. A duração do ciclo permanece a mesma nas trocas de raça. O misturador corrige a penetração das solas nas transições. Apenas a simulação move a raiz em XZ. Os testes de aparência usam os GLBs versionados, inclusive no CI.
 
 ## Cenário
 

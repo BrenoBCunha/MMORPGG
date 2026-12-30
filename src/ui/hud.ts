@@ -32,6 +32,29 @@ export class Hud {
     this.#zoomIn.addEventListener('click', () => changeZoom(1));
   }
 
+  attachRaceSelector<T extends string>(
+    choices: { id: T; label: string }[],
+    change: (id: T) => Promise<T | undefined>,
+  ) {
+    const select = document.createElement('select');
+    select.className = 'race';
+    select.setAttribute('aria-label', 'Raça');
+    for (const { id, label } of choices) select.add(new Option(label, id));
+    if (choices.length > 1) this.#zoomOut.before(select);
+    let revision = 0;
+    const switchRace = async () => {
+      const request = ++revision;
+      const choice = choices[select.selectedIndex]!;
+      select.blur();
+      const active = await change(choice.id);
+      if (request !== revision) return;
+      select.value = active ?? choices[0]!.id;
+      select.title = active === choice.id ? 'Raça' : 'Falha ao carregar ' + choice.label;
+    };
+    select.addEventListener('change', switchRace);
+    void switchRace();
+  }
+
   setRegion(name: string): void {
     this.#regionName.textContent = name;
     document.title = name + ' · MMORPG';

@@ -35,7 +35,7 @@ function contactSettings(){
 // blocker so a tree cannot cut a silhouette around an already hidden hero.
 const visibilityPass={value:false},heroCoverage={value:null}
 // Only the avatar silhouette can trigger a cut. Cull the mask pass alone,
-// with a conservative two metre margin for F14 and its animation.
+// with a conservative two metre margin for the avatar and its animation.
 function visibilityLayers(hero){
   for(const {card,m} of facades){
     const dx=hero.position.x-m.x,dz=hero.position.z-m.z

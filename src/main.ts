@@ -7,6 +7,7 @@ import { loadRegion, nearbyExit } from './world/region.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { CAMERA_AZIMUTH, WorldRenderer } from './rendering/world-renderer.ts';
 import { GameSession, STEP_SECONDS } from './simulation/game-session.ts';
+import { races, type Race } from './rendering/avatar.ts';
 import { element, Hud } from './ui/hud.ts';
 
 void start();
@@ -53,6 +54,10 @@ async function start(): Promise<void> {
     const layer = lab ? await (await import('./rendering/hybrid.ts')).createHybrid(p => session.moveTo(p)) : undefined;
     world = new WorldRenderer(viewport, current, region.data, region.trees, layer, village);
     world.render(current, current, 0, 0, null);
+    hud.attachRaceSelector(
+      (Object.keys(races) as Race[]).map(id => ({ id, label: races[id].label })),
+      id => world.selectRace(id),
+    );
     if (village) {
       map = attachMap(region, (p: { x: number; z: number }) => hud.setBlocked(!session.moveTo(p)), village);
       await village.init(region, (navigation: typeof region.navigation, spawn: typeof region.spawn) => {

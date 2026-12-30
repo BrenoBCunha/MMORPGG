@@ -29,7 +29,7 @@ import prototype from '../data/prototype.json' with { type: 'json' };
 import type { PlayerSnapshot } from '../simulation/game-session.ts';
 import type { PositionXZ } from '../simulation/navigation.ts';
 import type { RegionData, RegionObject } from '../world/region.ts';
-import { createAvatar } from './avatar.ts';
+import { createAvatar, type Race } from './avatar.ts';
 
 const settings = prototype.camera;
 export const CAMERA_AZIMUTH = MathUtils.degToRad(settings.azimuthDegrees);
@@ -48,7 +48,7 @@ export class WorldRenderer {
   #inverseLight = this.#lightRotation.clone().invert();
   #lookAt = new Vector3();
   #focus = new Vector3();
-  #avatar = createAvatar();
+  #avatar: ReturnType<typeof createAvatar>;
   #floor = new Plane(new Vector3(0, 1, 0), 0);
   #occlusion = new Occlusion();
   #raycaster = new Raycaster();
@@ -68,6 +68,7 @@ export class WorldRenderer {
     private readonly layer?: Awaited<ReturnType<typeof import('./hybrid.ts').createHybrid>>,
     private readonly village?: Awaited<ReturnType<typeof import('./pinavia.js').createPinavia>>,
   ) {
+    this.#avatar = createAvatar();
     this.#renderer = new WebGLRenderer({ antialias: !village });
     this.#renderer.setClearColor(0x252d30);
     this.#renderer.setPixelRatio(village ? 1 : Math.min(window.devicePixelRatio, 2));
@@ -192,6 +193,10 @@ export class WorldRenderer {
     this.resize();
   }
 
+  selectRace(race: Race) {
+    return this.#avatar.select(race);
+  }
+
   stats() {
     const { render, memory } = this.#renderer.info;
     return { calls: render.calls, triangles: render.triangles, textures: memory.textures,
@@ -199,6 +204,7 @@ export class WorldRenderer {
   }
 
   dispose() {
+    this.#avatar.dispose();
     this.layer?.dispose();
     this.#sun.shadow.dispose();
     this.#scene.traverse(object => {

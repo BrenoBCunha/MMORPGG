@@ -50,7 +50,7 @@ panel.innerHTML=`<style>
 <label>Zoom<input id="zoomLab" type="range" min=".7" max="1.8" step=".1" value=".8"></label>
 <label>AO das árvores<input type="checkbox" id="ao" checked></label>
 <label>Sombras<input type="checkbox" id="sun" checked></label>
-<label>Revelar F14<input type="checkbox" id="reveal" checked></label>
+<label>Revelar avatar<input type="checkbox" id="reveal" checked></label>
 <label>Colisores<input type="checkbox" id="boxes"></label>
 <button id="grove">Bosque</button> <button id="village">Vila</button> <button id="house">Casa</button> · L oculta
 <output>Carregando pinheiros…</output>
