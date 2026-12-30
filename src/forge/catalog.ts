@@ -5,10 +5,26 @@ export const cliffs = [
   ['dry','Dry Ground Rocks'], ['mud','Dry Mud Field 001'],
 ] as const;
 
+// Ordem persistente da máscara. Adições sempre no fim, mesmo com a paleta filtrada.
 export const materials = [
-  ...['grass', 'earth', 'stone'].map(id => ({ id, category: 'ground', file: 'pinavia/terrain.json#' + id })),
-  ...cliffs.map(([id, name]) => ({ id, name, category: 'cliff', file: 'terraces/' + id + '.jpg' })),
-];
+  {id:'grass', name:'Grama', group:'Grama', file:'pinavia/terrain.json#grass'},
+  {id:'earth', name:'Terra', group:'Terra', file:'pinavia/terrain.json#earth'},
+  {id:'stone', name:'Pedra', group:'Pedra', file:'pinavia/terrain.json#stone'},
+  ...cliffs.map(([id,name])=>({id:String(id),name:String(name),
+    group:id==='mud'?'Terra':'Pedra',file:'terraces/'+id+'.jpg'})),
+  {id:'gravel',name:'Gravel 035',group:'Cascalho',file:'river/gravel.png'},
+  {id:'pebbles',name:'Ganges River Pebbles',group:'Cascalho',file:'river/pebbles.png'},
+  {id:'river-rocks',name:'River Small Rocks',group:'Outras',file:'river/rocks.png'},
+].map((item,index)=>({...item,category:index<3?'ground':'cliff'}));
+
+export const tiles=materials.filter(m=>m.category==='cliff');
+export const paintCodes='0123456789abcdefghijklmnopqrstuvwxyz'.slice(0,materials.length);
+export type TileScale={id:string;scale:number};
+export function validScales(values:unknown): values is TileScale[] {
+  return Array.isArray(values) && values.length<=materials.length &&
+    values.every(v=>v && materials.some(m=>m.id===v.id) && Number.isFinite(v.scale) &&
+      v.scale>=.25 && v.scale<=4) && new Set(values.map(v=>v.id)).size===values.length;
+}
 
 type Asset = {
   category: 'building' | 'tree' | 'plant' | 'rock' | 'prop';

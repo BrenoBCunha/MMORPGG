@@ -7,6 +7,7 @@ import settings from '../data/prototype.json' with { type: 'json' };
 import { createTerraceLab } from '../rendering/terrace-lab.js';
 import { terraceGrid } from '../rendering/terrace-grid.js';
 import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
+import type { TileScale } from './catalog.ts';
 import { levels, maskSize, surfacePixels, type Transitions } from './terrain.ts';
 import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point, Ramp } from './edit.ts';
@@ -37,6 +38,7 @@ export class View {
   floor?: Floor;
   private sun = new DirectionalLight(0xffe6c4,2.22);
   private surface!: DataTexture;
+  private setScales!: (values?:TileScale[])=>void;
   private setTransitions!: (values?:Transitions)=>void;
   private frame = 0;
   private clearFloor = () => {};
@@ -116,6 +118,7 @@ export class View {
     };
     this.clearFloor();
     this.surface=lab.editor.blend as DataTexture;
+    this.setScales=relief.setScales;
     this.setTransitions=relief.setTransitions;
     const radius=edge*Math.SQRT2+24;
     this.sun.position.set(-24,31,18).normalize().multiplyScalar(radius+2);
@@ -164,6 +167,7 @@ export class View {
   }
 
   update(map: CompiledRegion) {
+    this.setScales(map.source.scales);
     this.previewTransitions(map.source.transitions);
     const old=this.map.source;
     if(old.levels!==map.source.levels || old.ground!==map.source.ground || old.fine!==map.source.fine || old.groundPaint!==map.source.groundPaint ||

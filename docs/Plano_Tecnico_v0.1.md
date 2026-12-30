@@ -183,9 +183,11 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2]] — Materiais e relevo ampliado | M2.7.1 homologada | Pintura por célula, segmento de escarpa e rampa no JSON v1. Cotas experimentais de −6 a 18 m, patamares isolados e rampas de 3 m de desnível |
 | [[M2.7.2-R1]] — Precisão de pintura | M2.7.2 parcialmente homologada | Solo e rampa por metro na projeção horizontal. Relevo em células de 4 m, escarpas por segmento e leitura do JSON v1 anterior |
 | [[M2.7.2-R1.1]] — Transições naturais | Homologada integralmente | Suavização e irregularidade por mapa para solo e rampas |
-| [[M2.7.2-R1.2]] — Pincel circular livre | Aguarda homologação | Disco livre com máscara de 25 cm e quadrado métrico para solo e rampas |
-| M2.7.2-R2 — Gerenciador de materiais | Planejado, aguarda autorização | Escopo a definir |
-| M2.7.2-R3 — Reformulação das rampas | Planejado, aguarda autorização | Investigar rejeição inconsistente de rampas adjacentes, posicionamento lateral, mensagens imprecisas e fragmentos de escarpas dentro de rampas adjacentes. Garantir continuidade entre rampas consecutivas e acesso a patamares de 2 × 2 células. |
+| [[M2.7.2-R1.2]] — Pincel circular livre | Homologada integralmente | Disco livre com máscara de 25 cm e quadrado métrico para solo e rampas |
+| [[M2.7.2-R2.1]] — Catálogo interno de materiais | Aguarda homologação | Paletas, seleção por superfície, escalas e persistência |
+| M2.7.2-R2.2 — Importação de texturas personalizadas | Planejada, aguarda autorização | Recursos externos |
+| M2.7.2-R3.1 — Contornos diagonais de relevo | Planejada, aguarda autorização | Contornos diagonais. Pincel circular de relevo é proposta experimental condicionada à homologação da R3.1 |
+| M2.7.2-R3.2 — Reformulação das rampas | Planejado, aguarda autorização | Investigar rejeição inconsistente de rampas adjacentes, posicionamento lateral, mensagens imprecisas e fragmentos de escarpas dentro de rampas adjacentes. Garantir continuidade entre rampas consecutivas e acesso a patamares de 2 × 2 células. |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |

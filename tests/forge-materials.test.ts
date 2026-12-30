@@ -133,7 +133,8 @@ test('Vale legado continua em v1, materiais desconhecidos ou repetidos são reje
   const raw=readFileSync('public/regions/experimental.json','utf8');
   const {source}=parseRegion(raw);
   assert.deepEqual(JSON.parse(serializeRegion(source)),JSON.parse(raw));
-  assert.equal(rocks.length,6);
+  assert.deepEqual(rocks.slice(0,6),['a','c','027','058','dry','mud']);
+  assert.deepEqual(rocks.slice(6),['gravel','pebbles','river-rocks']);
   assert.throws(()=>compileRegion({...source,ramps:[{...source.ramps[0],material:'moss'}]}));
   const wall={x:8,z:10,axis:'x',material:'c'};
   for(const walls of [[wall,wall],[{...wall,material:'moss'}],[{...wall,z:11}]])

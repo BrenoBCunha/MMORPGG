@@ -1,4 +1,4 @@
-import { cliffs } from './catalog.ts';
+import { materials, tiles, paintCodes } from './catalog.ts';
 import type { ForgeSource } from './region.ts';
 
 export const elevation = { min:-6, max:18, step:3 } as const;
@@ -18,12 +18,10 @@ export type Point = { x:number; z:number };
 export type Edge = Point & { axis:'x'|'z' };
 export type Wall = Edge & { material:string };
 
-export const floors = ['grass','earth','stone'];
-export const rocks = cliffs.map(([id])=>String(id));
-export const palettes = { ground:floors, cliff:rocks, ramp:[...floors,...rocks] };
-export const names: Record<string,string> = {
-  grass:'Grama',earth:'Terra',stone:'Pedra',...Object.fromEntries(cliffs),
-};
+export const floors = materials.map(m=>m.id);
+export const rocks = tiles.map(m=>m.id);
+export const palettes = { ground:floors, cliff:rocks, ramp:floors };
+export const names: Record<string,string> = Object.fromEntries(materials.map(m=>[m.id,m.name]));
 export const edgeKey = (e:Edge) => [e.axis,e.x,e.z].join('/');
 
 // O eixo atravessa a divisa. A coordenada transversal identifica o segmento de 4 m.
@@ -72,7 +70,7 @@ export function rampAt(source:ForgeSource,p:Point) {
 // Ponto e sufixo ausente herdam o material anterior à pintura métrica.
 function codeAt(line:string|undefined,index:number,base:number) {
   const c=line?.[index];
-  return !c || c==='.' ? base : Number(c);
+  return !c || c==='.' ? base : paintCodes.indexOf(c);
 }
 
 export function groundCode(s:ForgeSource,i:number,j:number) {
@@ -173,7 +171,7 @@ export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
       const start=Number(row.slice(0,colon));
       const offset=((top*fineScale+j)*width+left*fineScale+start)*4+channel;
       for(let i=colon+1;i<row.length;i++) if(row[i]!=='.')
-        out[offset+4*(i-colon-1)]=Number(row[i])+(channel===2?1:0);
+        out[offset+4*(i-colon-1)]=paintCodes.indexOf(row[i]!)+(channel===2?1:0);
     });
   }
   if(s.fine) overlay(s.fine,0,0,0);

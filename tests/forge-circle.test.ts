@@ -99,7 +99,7 @@ test('Rampa parcial preserva solo, escarpas, outra ponta e orientação nos dois
 
 test('Rejeita máscaras inválidas ou fora dos limites',()=>{
   const s=createRegion(8);
-  for(const bad of ['32:1','31:12','-1:0','0:3','0:.1','x','0:','0:1.',null]){
+  for(const bad of ['32:1','31:12','-1:0','0:c','0:.1','x','0:','0:1.',null]){
     const fine=Array(32).fill('');
     fine[0]=bad;
     assert.throws(()=>parseRegion(JSON.stringify({...s,fine})),/livre/);

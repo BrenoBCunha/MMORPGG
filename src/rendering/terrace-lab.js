@@ -5,7 +5,7 @@ import { terraces } from '../data/regions/terraces.js';
 import { bridgePicking } from './bridge-picking.js';
 import './relief-lab.css';
 import { terraceGrid } from './terrace-grid.js';
-import { cliffs as materials } from '../forge/catalog.ts';
+import { cliffs as materials, materials as catalog, tiles } from '../forge/catalog.ts';
 
 const views = [
   ['Vila', 11.4, 8.8], ['Capela', -24, 10], ['Casa 04', -6, -30],
@@ -42,14 +42,25 @@ export async function createTerraceLab(params, forge = undefined) {
   const lighting = { value: forge ? 1 : Math.max(0, ['A','B','C'].indexOf(params.get('luz'))) };
   const field = flat ? { height: () => 0, terrain: () => 0, min: 0 } : forge?.field ?? terraces();
   const loader = new TextureLoader();
-  const textures = await Promise.all(materials.map(async ([key]) => {
-    const map = await loader.loadAsync(import.meta.env.BASE_URL + 'terraces/' + key + '.jpg');
+  const files=forge ? tiles.map(m=>m.file) : materials.map(([id])=>'terraces/'+id+'.jpg');
+  const textures = await Promise.all(files.map(async file => {
+    const map = await loader.loadAsync(import.meta.env.BASE_URL + file);
     map.wrapS = map.wrapT = RepeatWrapping;
     map.colorSpace = SRGBColorSpace;
     map.magFilter = NearestFilter;
     return map;
   }));
   const rock = { value: forge ? cliffArray(textures) : textures[0] }, overlay = { value: 0 }, collision = { value: null };
+  const baseScale={value:new Float32Array(3)};
+  const tileScale={value:new Float32Array(tiles.length)};
+  function setScales(values=[]) {
+    catalog.forEach(({id},i)=>{
+      const scale=values.find(item=>item.id===id)?.scale??1;
+      if(i<3) baseScale.value[i]=scale;
+      else tileScale.value[i-3]=scale;
+    });
+  }
+  if(forge) setScales(forge.source.scales);
   const edgeBlend={value:[0,0]};
   function setTransitions({softness,irregularity}=defaultTransitions) {
     edgeBlend.value[0]=softness/100;
@@ -60,7 +71,7 @@ export async function createTerraceLab(params, forge = undefined) {
   const x = Number(params.get('x')), z = Number(params.get('z'));
   const lab = {
     ...field,
-    setTransitions,
+    setTransitions, setScales,
     dispose() { if (forge) rock.value.dispose(); textures.forEach(t => t.dispose()); },
     ...bridgePicking(() => floor, 0),
     ...(forge && { plank: () => 0 }),
@@ -81,7 +92,7 @@ export async function createTerraceLab(params, forge = undefined) {
       mesh.castShadow = lighting.value > 0;
     },
     banks(shader) {
-      if (forge) shader.uniforms.edgeBlend=edgeBlend;
+      if (forge) Object.assign(shader.uniforms,{edgeBlend,baseScale,tileScale});
       Object.assign(shader.uniforms, { cliffMap: rock, inspection: overlay, blockedMap: collision, lighting });
       shader.vertexShader = `
         uniform float lighting;
@@ -107,8 +118,8 @@ export async function createTerraceLab(params, forge = undefined) {
         // A normal de face saltava na diagonal. Só a projeção usa a normal compartilhada.
         float cliff=1.-smoothstep(.18,.87,rampWeight);
         ${forge ? `
-        vec3 wallX=texture(cliffMap,vec3(site.zy/3.6,surface.g)).rgb;
-        vec3 wallZ=texture(cliffMap,vec3(site.xy/3.6,surface.g)).rgb;
+        vec3 wallX=texture(cliffMap,vec3(site.zy/(3.6*tileScale[int(surface.g)]),surface.g)).rgb;
+        vec3 wallZ=texture(cliffMap,vec3(site.xy/(3.6*tileScale[int(surface.g)]),surface.g)).rgb;
         ${blendSurface}` : `
         vec3 wallX=texture2D(cliffMap,site.zy/3.6).rgb;
         vec3 wallZ=texture2D(cliffMap,site.xy/3.6).rgb;`}

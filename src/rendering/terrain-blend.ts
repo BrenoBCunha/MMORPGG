@@ -1,3 +1,6 @@
+import { tiles } from '../forge/catalog.ts';
+
+const layers=tiles.length;
 // A máscara métrica usa quatro vizinhos. A fina integra a mesma curva em XZ.
 // A soma dos alcances é menor que meio metro, preservando o núcleo de 1 m.
 export const maxFeather = 0.32;
@@ -5,6 +8,13 @@ export const maxWarp = 0.17;
 
 export const blendFunctions = /* glsl */ `
   uniform vec2 edgeBlend;
+  uniform vec3 baseScale;
+  uniform float tileScale[${layers}];
+
+  vec3 sampleTile(int layer,vec2 uv,vec2 dx,vec2 dy){
+    float size=tileScale[layer];
+    return textureGrad(cliffMap,vec3(uv/size,float(layer)),dx/size,dy/size).rgb;
+  }
 
   float neighborPaint(ivec2 pixel) {
     ivec2 bound=textureSize(mixMap,0)-ivec2(1);
@@ -54,7 +64,8 @@ export const blendSurface = /* glsl */ `
     vec2 start=pos-vec2(first);
     vec4 wx=coverage(start.x,radius),wy=coverage(start.y,radius);
     vec3 soil=vec3(0.);
-    float stoneWeights[6]=float[6](0.,0.,0.,0.,0.,0.);
+    float stoneWeights[${layers}];
+    for(int k=0;k<${layers};k++) stoneWeights[k]=0.;
     bool hasRock=false;
     for(int j=0;j<4;j++){
       if(wy[j]<=0.) continue;
@@ -67,9 +78,9 @@ export const blendSurface = /* glsl */ `
       }
     }
     ground=(grass*soil.x+dust*soil.y+rocks*1.6*soil.z)*variation;
-    if(hasRock) for(int k=0;k<6;k++){
+    if(hasRock) for(int k=0;k<${layers};k++){
       if(stoneWeights[k]>0.)
-        ground+=textureGrad(cliffMap,vec3(laneUV,float(k)),gradX,gradY).rgb*((.92+.42*n)*stoneWeights[k]);
+        ground+=sampleTile(k,laneUV,gradX,gradY)*((.92+.42*n)*stoneWeights[k]);
     }
   } else {
     vec2 localMeter=fract(p)-.5;
@@ -94,7 +105,7 @@ export const blendSurface = /* glsl */ `
         if(ids[k]<3. || weights[k]<=0.) continue;
         vec4 same=vec4(equal(ids,vec4(ids[k])));
         float w=dot(weights,same);
-        vec3 tile=textureGrad(cliffMap,vec3(laneUV,ids[k]-3.),gradX,gradY).rgb;
+        vec3 tile=sampleTile(int(ids[k])-3,laneUV,gradX,gradY);
         ground+=tile*((.92+.42*n)*w);
         weights*=1.-same;
       }

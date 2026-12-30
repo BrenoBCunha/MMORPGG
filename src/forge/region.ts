@@ -4,7 +4,7 @@ import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
 import { fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
-import { assets, materials } from './catalog.ts';
+import { assets, materials, paintCodes, validScales, type TileScale } from './catalog.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
 type Placement = { id: string; asset: string; x: number; z: number; scale: number; yaw: number };
@@ -13,6 +13,7 @@ export type ForgeSource = {
   levels: number[][]; ground: string[][]; cliff: string;
   groundPaint?: string[];
   fine?: string[];
+  scales?: TileScale[];
   transitions?: Transitions;
   ramps: (Edge & { material?: string; paint?: string; fine?: string[] })[];
   walls?: Wall[];
@@ -53,7 +54,7 @@ export function compileRegion(input: unknown) {
     check(grid.length === n && grid.every(row => Array.isArray(row) && row.length === n), 'Grade inválida');
   }
   const material = (id: string, category: string) => materials.some(m => m.id === id && m.category === category);
-  check(material(source.cliff, 'cliff') && ground.every(row => row.every(id => material(id, 'ground'))),
+  check(material(source.cliff, 'cliff') && ground.every(row => row.every(id => palettes.ground.includes(id))),
     'Material desconhecido');
   check(levels.every(row=>row.every(h=>allowedLevels.includes(h))), 'Altitude fora dos níveis permitidos.');
   check(ramps.every(r=>r && (r.material===undefined || palettes.ramp.includes(r.material))), 'Material de rampa inválido.');
@@ -67,6 +68,8 @@ export function compileRegion(input: unknown) {
   const lanes: Rect[] = [];
   check(source.transitions===undefined || validTransitions(source.transitions),
     'Suavização e irregularidade devem ser percentuais inteiros de 0 a 100.');
+  check(source.scales===undefined || validScales(source.scales),'Escalas inválidas.');
+  const invalidCode=new RegExp('[^.'+paintCodes+']');
   function validFine(rows:string[]|undefined,width:number,depth:number,invalid:RegExp) {
     return rows===undefined || (Array.isArray(rows) && rows.length===depth*fineScale &&
       rows.every(row=>{
@@ -79,16 +82,16 @@ export function compileRegion(input: unknown) {
           Number(start)+codes.length<=width*fineScale;
       }));
   }
-  check(validFine(source.fine,size,size,/[^.012]/) && ramps.every(r=>{
+  check(validFine(source.fine,size,size,invalidCode) && ramps.every(r=>{
     const box=rampBounds(r);
-    return validFine(r.fine,box.width,box.depth,/[^.0-8]/);
+    return validFine(r.fine,box.width,box.depth,invalidCode);
   }), 'Pintura livre inválida.');
   const {groundPaint}=source;
   check(groundPaint===undefined || (Array.isArray(groundPaint) && groundPaint.length===size &&
-    groundPaint.every(row=>typeof row==='string' && row.length<=size && !/[^.012]/.test(row))),
+    groundPaint.every(row=>typeof row==='string' && row.length<=size && !invalidCode.test(row))),
     'Pintura de solo inválida.');
   check(ramps.every(r=>r.paint===undefined || (typeof r.paint==='string' && r.paint.length<=24 &&
-    !/[^.0-8]/.test(r.paint))), 'Pintura de rampa inválida.');
+    !invalidCode.test(r.paint))), 'Pintura de rampa inválida.');
   const resolved = resolveRamps(ramps.map(({x,z,axis}) => {
     const alongX = axis === 'x';
     const lane = { x,z,width: alongX ? 6 : 4,depth: alongX ? 4 : 6 };
@@ -164,7 +167,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(source, [
     'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
-    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','transitions','softness','irregularity',
+    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','scales','transitions','softness','irregularity',
   ]);
 }
 export function parseRegion(json: string) {

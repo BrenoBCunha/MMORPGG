@@ -139,7 +139,7 @@ test('Vale v1 preserva as camadas junto à escarpa, na pista e após repintura',
 });
 
 test('Contrato v1 mantém a ordem dos códigos, valida limites e reproduz o mapa antigo',()=>{
-  assert.deepEqual(palettes.ramp,['grass','earth','stone','a','c','027','058','dry','mud']);
+  assert.deepEqual(palettes.ramp.slice(0,9),['grass','earth','stone','a','c','027','058','dry','mud']);
   const {source:s}=readVale();
   const pixels=surfacePixels(s);
   for(let j=0;j<s.size;j++) for(let i=0;i<s.size;i++) {
@@ -149,9 +149,9 @@ test('Contrato v1 mantém a ordem dos códigos, valida limites e reproduz o mapa
     assert.equal(pixels[k],palettes.ground.indexOf(s.ground[j>>2]![i>>2]!));
     assert.equal(pixels[k+2],ramp?1+palettes.ramp.indexOf(ramp.material??'earth'):0);
   }
-  for(const row of ['3','0'.repeat(33),'!','\n',null,{}])
+  for(const row of ['c','0'.repeat(33),'!','\n',null,{}])
     assert.throws(()=>compileRegion({...s,groundPaint:Array(32).fill(row)}),/solo/);
   assert.throws(()=>compileRegion({...s,groundPaint:['1']}),/solo/);
-  for(const paint of ['9','0'.repeat(25),'x',null,[]])
+  for(const paint of ['c','0'.repeat(25),'x',null,[]])
     assert.throws(()=>compileRegion({...s,ramps:[{...s.ramps[0],paint}]}),/rampa/);
 });

@@ -86,6 +86,24 @@ dialog strong{display:block;margin-bottom:20px}
 #transitions input{margin:4px 0 6px;cursor:pointer}
 #transitions output{font-variant-numeric:tabular-nums}
 #palette .choices button{font-size:11px}
+#manage{width:100%;justify-content:center;border:1px solid var(--line);margin-top:12px}
+#library{width:min(700px,95vw);max-height:94dvh}
+#library .bar{gap:8px;flex-wrap:wrap}
+#library input[type=search]{flex:1;min-width:130px}
+#library button{font-size:12px}
+#library select{max-width:42%}
+#library .columns,#library section>div{display:grid;grid-template-columns:48px 1fr repeat(3,74px) 80px;align-items:center;gap:6px;padding:5px 8px}
+#library .columns{color:var(--gold);font-size:11px;text-align:center;padding-right:24px}
+#library .columns span:first-child{grid-column:span 2;text-align:left}
+#library section{height:min(48dvh,470px);overflow:auto;scrollbar-gutter:stable}
+#library section>div{border-top:1px solid var(--line)}
+#library img{width:44px;height:40px;border-radius:3px;object-fit:cover;image-rendering:pixelated}
+#library section strong{font-size:13px;margin:0}
+#library section input{margin:0}
+#library input[type=checkbox]{width:17px;height:17px;justify-self:center;cursor:pointer}
+#library input:disabled{opacity:.3;cursor:default}
+#library output{color:#ffb18b}
+#library button:first-child{margin-right:auto;border-color:var(--line)}
 #swatches{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 6px}
 #swatches button{border-color:var(--line);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;white-space:normal;line-height:1.2;font-size:11px}
 #swatches button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}

@@ -175,9 +175,9 @@ land=vec2(position.x,-position.y);`,
       float floorId=surface.b>0. ? surface.b-1. : surface.r;
       vec3 mask=vec3(float(floorId==2.),float(floorId==1.),0.);` :
       'vec3 mask=texture2D(mixMap,mapUV+vec2(n-.5,noiseLand(p*1.3)-.5)*.0042).rgb;'}
-      vec3 base=texture2D(grassMap,p/8.4,-.65).rgb;
-      vec3 dirt=texture2D(dirtMap,p/5.7,-.42).rgb;
-      vec3 rocks=texture2D(stoneMap,p/2.15).rgb;
+      vec3 base=texture2D(grassMap,p/8.4${lab.forge ? "/baseScale.x" : ""},-.65).rgb;
+      vec3 dirt=texture2D(dirtMap,p/5.7${lab.forge ? "/baseScale.y" : ""},-.42).rgb;
+      vec3 rocks=texture2D(stoneMap,p/2.15${lab.forge ? "/baseScale.z" : ""}).rgb;
       vec3 grass=base*vec3(1.34,1.39,1.08)*(.52+.59*wide+.62*n);
       float dry=smoothstep(.42,.90,wide*.58+n*.68);
       grass=mix(grass,grass*vec3(1.22,1.02,.90)+vec3(.019,.011,.002),dry);

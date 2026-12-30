@@ -3,6 +3,7 @@ import './icons.ts';
 import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
 import { defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
+import { manageLibrary, restoreLibrary, saveLibrary } from './library.ts';
 import { materials } from './catalog.ts';
 import { View, rampBox } from './view.ts';
 
@@ -25,6 +26,7 @@ let tool: Tool = 'select', axis: 'x'|'z' = 'x', altitude = 3;
 let mode:Surface='ground';
 let meters=1;
 let shape:BrushShape='square';
+let library=restoreLibrary();
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
 let stroke: Stroke|undefined;
@@ -76,14 +78,20 @@ function levelAt(p:Point) {
   const i=Math.floor((p.x+s.size/2)/4),j=Math.floor((p.z+s.size/2)/4);
   return s.levels[j]![i]!;
 }
+function thumbnail(id:string) {
+  const ref=materials.find(m=>m.id===id)!;
+  return ref.category==='ground'?thumbnails[id]!:import.meta.env.BASE_URL+ref.file;
+}
 function palette() {
   const list=el('swatches');
   list.replaceChildren();
+  const ids=library.visible[mode];
+  if(!ids.includes(choices[mode])) choices[mode]=ids[0]!;
   for(const id of palettes[mode]) {
+    if(!ids.includes(id)) continue;
     const b=document.createElement('button');
     const img=new Image();
-    const ref=materials.find(m=>m.id===id)!;
-    img.src=ref.category==='ground' ? thumbnails[id]! : import.meta.env.BASE_URL+ref.file;
+    img.src=thumbnail(id);
     img.alt='';
     b.value=id;
     b.title=names[id]!;
@@ -257,7 +265,15 @@ function bindView() {
     else if(e.button!==0 || !p) return;
     else if(tool==='material' && e.altKey) {
       const id=materialAt(editor.map.source,mode,p,editor.map.walls);
-      if(id) { choices[mode]=id;properties();notice('Material selecionado · '+names[id]); }
+      if(id) {
+        if(!library.visible[mode].includes(id)){
+          notice(names[id]+' · Ative em Gerenciar materiais para pintar.');
+          return;
+        }
+        choices[mode]=id;
+        properties();
+        notice('Material selecionado · '+names[id]);
+      }
       else notice('Nenhuma superfície deste tipo sob o cursor.');
       return;
     }
@@ -328,6 +344,17 @@ function play() {
 }
 
 function setup() {
+  button('manage').onclick=()=>manageLibrary(library,editor.map.source.scales??[],thumbnail,next=>{
+    const source=editor.map.source;
+    const scales=next.scales.length?next.scales:undefined;
+    const changed=JSON.stringify(source.scales??[])!==JSON.stringify(next.scales);
+    saveLibrary(localStorage,next);
+    library=next;
+    palette();
+    properties();
+    if(changed) change(()=>editor.commit({...source,scales}));
+    notice('Biblioteca salva.');
+  });
   for(const key of blendKeys) {
     const input=el<HTMLInputElement>(key);
     const values=()=>({...(editor.map.source.transitions??defaultTransitions),[key]:input.valueAsNumber});
@@ -403,6 +430,7 @@ function setup() {
     dialog('create').close();
     void replace(async()=>{
       const s=createRegion(Number(dimension.value));
+      if(library.scales.length) s.scales=[...library.scales];
       s.name=name;
       // Fora do cruzamento de quatro células, inclusive no mapa mínimo.
       s.spawns[0] = {...s.spawns[0]!,x:2,z:2};

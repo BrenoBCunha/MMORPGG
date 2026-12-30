@@ -77,6 +77,7 @@
           <label for="irregularity">Irregularidade <output id="irregularityValue" for="irregularity"></output></label>
           <input id="irregularity" type="range" min="0" max="100" step="1">
         </div>
+        <button id="manage">Gerenciar materiais</button>
         <div id="swatches"></div>
         <output id="sample"></output>
       </div>
@@ -91,7 +92,26 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R1.2</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R2.1</b></footer>
+  <dialog id="library" aria-labelledby="libraryTitle">
+    <form method="dialog">
+      <strong id="libraryTitle">Gerenciar materiais</strong>
+      <div class="bar">
+        <input type="search" aria-label="Buscar por nome" placeholder="Buscar por nome">
+        <select aria-label="Categoria"></select>
+      </div>
+      <div class="columns"><span>Paleta</span><span>Solo</span><span>Escarpas</span><span>Rampas</span><span>Escala ×</span></div>
+      <section></section>
+      <p>A paleta fica neste navegador. A escala vale para o mapa atual e novos mapas. Valores maiores ampliam a textura.</p>
+      <output role="alert"></output>
+      <div class="bar">
+        <button type="button" value="reset">Restaurar padrão</button>
+        <button type="button" value="stored">Usar escalas salvas</button>
+        <button type="button" value="cancel">Cancelar</button>
+        <button type="button" value="apply" class="primary">Aplicar</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="create">
     <form id="form">
       <strong>Novo mapa</strong>

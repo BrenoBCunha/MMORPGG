@@ -1,3 +1,4 @@
+import { paintCodes } from './catalog.ts';
 import { compileRegion, type ForgeSource, type CompiledRegion } from './region.ts';
 
 import { packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
@@ -88,7 +89,7 @@ function sweep(layer:Layer,box:{left:number;top:number;width:number;depth:number
       const t=len2 ? Math.max(0,Math.min(1,(x*dx+z*dz)/len2)) : 0;
       if((x-t*dx)**2+(z-t*dz)**2>radius**2) continue;
       const inherited=base(Math.floor(i/fineScale),Math.floor(j/fineScale));
-      row=writeCode(row,i,inherited===Number(code)?'.':code);
+      row=writeCode(row,i,inherited===paintCodes.indexOf(code)?'.':code);
     }
     if(old===row) continue;
     layer.fine??=Array<string>(depth*fineScale).fill('');
@@ -134,7 +135,7 @@ export class Stroke {
     } else {
       if(!brushMeters.includes(diameter) || !palettes[mode].includes(material))
         throw Error('Pincel ou material inválido.');
-      const code=String(palettes[mode].indexOf(material));
+      const code=paintCodes[palettes[mode].indexOf(material)]!;
       const half=s.size/2;
       if(shape==='circle'){
         if(mode==='ground'){

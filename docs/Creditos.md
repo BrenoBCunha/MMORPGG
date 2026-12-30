@@ -81,7 +81,7 @@ CC0 permite uso e redistribuição. Os derivados CC BY 4.0 mantêm a licença, o
 
 ## [[M2.6.1-R]] · Rio experimental
 
-Somente o laboratório usa os derivados PNG de 256 × 256 em `public/river/`. CC0 permite uso no jogo e redistribuição dos arquivos. Fontes locais preservadas fora do Git em `local-assets/environment/sources/water/`.
+O laboratório usa os derivados PNG de 256 × 256 em `public/river/`. Desde [[M2.7.2-R2.1]], o World Forge e os mapas jogáveis também usam as três cores de cascalho, seixos e rochas do leito. CC0 permite uso no jogo e redistribuição dos arquivos. Fontes locais preservadas fora do Git em `local-assets/environment/sources/water/`.
 
 - [River Small Rocks](https://polyhaven.com/a/river_small_rocks) e [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles), [Poly Haven CC0](https://polyhaven.com/license). Dos dois ZIPs BLEND 2K com difusa JPG, normal GL e rugosidade EXR e deslocamento PNG, foram reduzidas apenas as difusas para rocks.png e pebbles.png.
 - [Gravel 035](https://ambientcg.com/view?id=Gravel035), [ambientCG CC0](https://docs.ambientcg.com/license/). ZIP PNG 2K com cor, AO, deslocamento, rugosidade, normais GL e DX. Cor e normal GL reduzidas para gravel.png e normal.png.
