@@ -109,12 +109,19 @@ export class View {
         ground=mix(ground,ink.rgb,ink.a);
         ground=mix(ground,vec3(.3,.9,1.),outline(selectedBox,p));
         bool eligible=brushLayer==0. || (brushLayer==2. ? surface.b>0. : surface.b==0.);
+        vec2 cursor=p;
+        if(brushLayer>=3.){
+          vec2 delta=p-hoverBox.xy;
+          float direction=brushLayer==3.?-1.:1.;
+          cursor=hoverBox.xy+vec2(delta.x+direction*delta.y,delta.y-direction*delta.x)*.70710678;
+          eligible=true;
+        }
         bool circle=hoverBox.w<0.;
         float radial=length(p-hoverBox.xy)-hoverBox.z*.5;
         float ring=1.-smoothstep(.5,1.7,abs(radial)/max(fwidth(radial),.0001));
-        if(eligible && (circle ? radial<0. : all(lessThan(abs(p-hoverBox.xy),hoverBox.zw*.5))))
+        if(eligible && (circle ? radial<0. : all(lessThan(abs(cursor-hoverBox.xy),hoverBox.zw*.5))))
           ground+=vec3(.24,.17,.045);
-        ground=mix(ground,vec3(1.,.73,.21),circle ? ring : outline(hoverBox,p));
+        ground=mix(ground,vec3(1.,.73,.21),circle ? ring : outline(hoverBox,cursor));
         diffuseColor.rgb*=ground;`);
     };
     this.clearFloor();
@@ -174,11 +181,11 @@ export class View {
     this.setScales(map.source.scales);
     this.previewTransitions(map.source.transitions);
     const old=this.map.source;
-    if(old.levels!==map.source.levels || old.ground!==map.source.ground || old.fine!==map.source.fine || old.groundPaint!==map.source.groundPaint ||
+    if(old.contours!==map.source.contours || old.levels!==map.source.levels || old.ground!==map.source.ground || old.fine!==map.source.fine || old.groundPaint!==map.source.groundPaint ||
        old.cliff!==map.source.cliff || old.walls!==map.source.walls || old.ramps!==map.source.ramps)
       this.paint(map.source);
     // As camadas de tinta não alteram vértices, normais ou colisões.
-    if(old.levels===map.source.levels && old.ramps.length===map.source.ramps.length &&
+    if(old.contours===map.source.contours && old.levels===map.source.levels && old.ramps.length===map.source.ramps.length &&
       old.ramps.every((r,i)=>{
         const next=map.source.ramps[i]!;
         return r.axis===next.axis && r.x===next.x && r.z===next.z;
@@ -279,8 +286,8 @@ export class View {
     this.selected.value.set(p?.x??0,p?.z??0,p?4:0,4);
     this.draw();
   }
-  highlight(b?: Area, layer?: 'ground'|'ramp',circle=false) {
-    this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:0;
+  highlight(b?: Area, layer?: 'ground'|'ramp'|'falling'|'rising',circle=false) {
+    this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:layer==='falling'?3:layer==='rising'?4:0;
     this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,(circle?-1:1)*(b?.depth??0));
     this.draw();
   }

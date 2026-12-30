@@ -1,4 +1,4 @@
-import { PlaneGeometry, Float32BufferAttribute } from 'three';
+import { Int8BufferAttribute, PlaneGeometry, Float32BufferAttribute } from 'three';
 
 // Reduz apenas regiões coplanares. O perímetro conserva cada vértice de 1 m
 // compartilhado com as escarpas, inclusive no prolongamento fora do mapa.
@@ -38,18 +38,28 @@ export function terraceGrid(field, extent) {
   // A faixa da rampa tem vértices nas bordas e acompanha a mesma diagonal do piso.
   const toe = new Float32Array(p.count);
   const ramp = new Float32Array(p.count);
+  const projection=field.projection && new Int8Array(p.count);
   const wall = new Float32Array(p.count);
   const stride = 2*extent+1;
   for (let i=0; i<p.count; i++) {
     wall[i] = field.highWall(p.getX(i), -p.getY(i));
+    if(projection) projection[i]=4*field.projection(p.getX(i),-p.getY(i));
     ramp[i] = field.rampMask(p.getX(i), -p.getY(i));
     if (Math.abs(p.getX(i)) === extent || Math.abs(p.getY(i)) === extent) continue;
     const adjacent = p.getZ(i-1)+p.getZ(i+1)+p.getZ(i-stride)+p.getZ(i+stride);
     toe[i] = Math.min(1, Math.max(0, (adjacent-4*p.getZ(i))/1.5));
   }
+  if(projection) grid.setAttribute('contourUV',new Int8BufferAttribute(projection,1));
   grid.setAttribute('rampMask', new Float32BufferAttribute(ramp,1));
   grid.setAttribute('highWall', new Float32BufferAttribute(wall,1));
   grid.setAttribute('toe', new Float32BufferAttribute(toe,1));
+  if(field.diagonal){
+    for(let j=0;j<2*extent;j++) for(let i=0;i<2*extent;i++){
+      if(!field.diagonal(i-extent,j-extent)) continue;
+      const a=j*stride+i,b=a+stride,c=b+1,d=a+1;
+      grid.index.array.set([a,b,c,a,c,d],6*(j*2*extent+i));
+    }
+  }
   grid.computeVertexNormals();
   compactFlats(grid, 2*extent);
   return grid;

@@ -1,3 +1,4 @@
+import { WallMap, cellKey, traceContours } from './contours.ts';
 import { alphabet } from './custom.ts';
 import { materials, tiles } from './catalog.ts';
 import type { ForgeSource } from './region.ts';
@@ -21,13 +22,13 @@ export type Wall = Edge & { material:string };
 
 export const floors = materials.map(m=>m.id);
 export const rocks = tiles.map(m=>m.id);
-export const palettes = { ground:floors, cliff:rocks, ramp:floors };
+export const palettes = { ground:floors, cliff:[...rocks,'earth'], ramp:floors };
 export const names: Record<string,string> = Object.fromEntries(materials.map(m=>[m.id,m.name]));
 export const edgeKey = (e:Edge) => [e.axis,e.x,e.z].join('/');
 
 // O eixo atravessa a divisa. A coordenada transversal identifica o segmento de 4 m.
 export function wallsOf(s:ForgeSource) {
-  const walls = new Map<string,Edge>();
+  const walls = new WallMap();
   const add = (e:Edge) => walls.set(edgeKey(e),e);
   const half=s.size/2;
   for (const [j,row] of s.levels.entries()) for (const [i,h] of row.entries()) {
@@ -41,17 +42,12 @@ export function wallsOf(s:ForgeSource) {
     if(Math.max(Math.abs(x),Math.abs(z))<half) add({x,z,axis:r.axis==='x'?'z':'x'});
   }
   for(const r of s.ramps) walls.delete(edgeKey(r));
+  traceContours(s,walls);
   return walls;
 }
 
-export function wallAt(walls:Map<string,Edge>,p:Point) {
-  const x=Math.floor(p.x/4)*4,z=Math.floor(p.z/4)*4;
-  for(const axis of ['x','z'] as const) for(const offset of [0,4]) {
-    const e=walls.get(edgeKey({x:x+(axis==='x'?offset:2),z:z+(axis==='z'?offset:2),axis}));
-    if(!e) continue;
-    const d=Math.abs(p[axis]-e[axis]);
-    if(d<=1) return e;
-  }
+export function wallAt(walls:WallMap,p:Point) {
+  return walls.cells.get(cellKey(Math.floor(p.x),Math.floor(p.z)))?.edge;
 }
 
 export function rampBounds(r:Edge) {
@@ -106,7 +102,7 @@ function fineCode(rows:string[]|undefined,x:number,z:number,base:number) {
   return row ? codeAt(unpackRow(row),Math.floor(x*fineScale),base) : base;
 }
 
-export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:Map<string,Edge>) {
+export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:WallMap) {
   const half=s.size/2;
   if(p.x < -half || p.z < -half || p.x >= half || p.z >= half) return;
   const x=Math.floor(p.x),z=Math.floor(p.z);
@@ -127,22 +123,19 @@ function meterPixels(s:ForgeSource) {
   const pixels=new Uint8Array(s.size*s.size*4);
   const walls=wallsOf(s);
   const painted=new Map(s.walls?.map(w=>[edgeKey(w),w.material]));
-  const fallback=indexOf(s,rocks,s.cliff);
+  // 255 aponta para a terra já residente em dirtMap, fora da matriz de rochas.
+  const wallLayer=(id:string)=>id==='earth'?255:indexOf(s,rocks,id);
+  const fallback=wallLayer(s.cliff);
   for(let j=0;j<s.size;j++) for(let i=0;i<s.size;i++) {
     const k=(j*s.size+i)*4;
     pixels[k]=groundCode(s,i,j);
     pixels[k+1]=fallback;
   }
-  // A faixa de cada divisa cobre os dois lábios de 1 m. No canto X tem prioridade.
-  for(const axis of ['z','x']) for(const wall of walls.values()) {
-    if(wall.axis!==axis) continue;
-    const layer=indexOf(s,rocks,painted.get(edgeKey(wall)) ?? s.cliff);
-    const w=axis==='x'?1:2,d=axis==='x'?2:1;
-    for(let z=wall.z-d;z<wall.z+d;z++) for(let x=wall.x-w;x<wall.x+w;x++) {
-      const k=((z+s.size/2)*s.size+x+s.size/2)*4;
-      pixels[k+1]=layer;
-      pixels[k+3]=axis==='x'?1:2;
-    }
+  for(const [key,{edge,projection}] of walls.cells){
+    const z=Math.round(key/1024),x=key-z*1024;
+    const k=((z+s.size/2)*s.size+x+s.size/2)*4;
+    pixels[k+1]=wallLayer(painted.get(edgeKey(edge))??s.cliff);
+    pixels[k+3]=projection;
   }
   for(const r of s.ramps) {
     const {left,top,width,depth}=rampBounds(r);

@@ -32,7 +32,8 @@ export function terraces() {
   return terraceField(64, level, ramps, 12);
 }
 
-export function terraceField(edge, level, ramps, amplitude = null) {
+/** @param {import('../../forge/contours.ts').WallMap} [contours] */
+export function terraceField(edge, level, ramps, amplitude = null, contours = undefined) {
   function rampAt(x, z, margin = 0) {
     return ramps.find(r => Math.abs(x-r.x) <= (r.dx || 2)+margin && Math.abs(z-r.z) <= (r.dz || 2)+margin);
   }
@@ -41,6 +42,8 @@ export function terraceField(edge, level, ramps, amplitude = null) {
   function vertex(x, z) {
     const r = rampAt(x, z);
     if (r) return r.from + (r.to-r.from) * (0.5 + ((x-r.x)*r.dx + (z-r.z)*r.dz)/(2*halfRun*halfRun));
+    const adjusted=contours?.height(x,z);
+    if(adjusted!==undefined) return adjusted;
     const a = level(x-.5,z-.5), b = level(x+.5,z-.5), c = level(x-.5,z+.5), d = level(x+.5,z+.5);
     if (a === b && a === c && a === d) return a;
     return (a+b+c+d)/4 + .42*Math.sin(x*12.3+z*7.9);
@@ -63,10 +66,10 @@ export function terraceField(edge, level, ramps, amplitude = null) {
     return Math.max(a,b,c,d)-Math.min(a,b,c,d)>3 ? 1 : 0;
   }
 
-  const field = heightfield(edge, edge + 48, amplitude, vertex);
+  const field = heightfield(edge, edge + 48, amplitude, vertex, contours?.diagonal);
   // Fora das rampas até o ombro quase plano de uma escarpa fica bloqueado.
   const blocks = field.barriers(0, (x,z) => !!rampAt(x+.5,z+.5) &&
-    Math.max(field.slope(x,z), field.slope(x+.75,z+.75)) <= 35);
+    field.maxSlope(x,z) <= 35);
   function unstable(x,z,radius) {
     const pad = radius+.3;
     if (Math.max(Math.abs(x),Math.abs(z)) > edge && field.slope(x,z) > 0) return true;
@@ -74,5 +77,5 @@ export function terraceField(edge, level, ramps, amplitude = null) {
       Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+.5);
   }
   const paths = ramps.map(({ x, z, dx, dz }) => [[x-dx, z-dz], [x+dx, z+dz]]);
-  return { ...field, terrain:field.height, blocks, unstable, paths, rampMask, highWall };
+  return { ...field, projection:contours?.projection, terrain:field.height, blocks, unstable, paths, rampMask, highWall };
 }

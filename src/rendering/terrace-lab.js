@@ -111,11 +111,12 @@ export async function createTerraceLab(params, forge = undefined) {
       shader.vertexShader = `
         uniform float lighting;
         attribute float toe, rampMask, highWall;
+        ${forge?'attribute float contourUV;':''}
         varying float wallWeight;
         varying float altitude, contactAO, rampWeight, projectionX;
       ` + shader.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
-        wallWeight=highWall;
+        wallWeight=${forge?'contourUV*.25':'highWall'};
         altitude=position.z;
         contactAO=toe;
         rampWeight=rampMask;
@@ -132,19 +133,31 @@ export async function createTerraceLab(params, forge = undefined) {
         // A normal de face saltava na diagonal. Só a projeção usa a normal compartilhada.
         float cliff=1.-smoothstep(.18,.87,rampWeight);
         ${forge ? `
-        vec3 wallX=texture(cliffMap,vec3(site.zy/(3.6*tileScale[int(surface.g)]),surface.g)).rgb;
-        vec3 wallZ=texture(cliffMap,vec3(site.xy/(3.6*tileScale[int(surface.g)]),surface.g)).rgb;
+        // Gradientes locais evitam saltos de mip nas trocas de camada.
+        float repeatWall=surface.g==255.?5.7*baseScale.y:3.6*tileScale[int(surface.g)];
+        vec3 du=dFdx(site)/repeatWall,dv=dFdy(site)/repeatWall;
+        vec3 wallX=wallSample(surface.g,site.zy/repeatWall,du.zy,dv.zy);
+        vec3 wallZ=wallSample(surface.g,site.xy/repeatWall,du.xy,dv.xy);
         ${blendSurface}` : `
         vec3 wallX=texture2D(cliffMap,site.zy/3.6).rgb;
         vec3 wallZ=texture2D(cliffMap,site.xy/3.6).rgb;`}
         float projectX=smoothstep(.2,.7,projectionX);
-        ${forge ? `
-        // No canto alto, a normal compartilhada pode apontar para a parede vizinha.
-        if(surface.a>0.) projectX=mix(projectX,float(surface.a==1.),smoothstep(0.,.1,wallWeight));` : ''}
         vec3 wall=mix(wallZ,wallX,projectX);
+        ${forge ? `
+        if(abs(wallWeight)>0.){
+          vec2 tangent=vec2(1.,sign(wallWeight))*.70710678;
+          vec2 uv=vec2(dot(site.xz,tangent),altitude)/repeatWall;
+          vec3 diagonal=wallSample(surface.g,uv,
+            vec2(dot(du.xz,tangent),du.y),vec2(dot(dv.xz,tangent),dv.y));
+          wall=mix(wall,diagonal,smoothstep(.2,.7,abs(wallWeight)));
+        }
+        // A inclinação da face distingue o plano de qualquer parede, inclusive em cotas intermediárias.
+        vec3 face=cross(du,dv);
+        float exposed=step(.001*abs(face.y)+1.e-12,length(face.xz));` : `
         // Bordas irregulares de terra e capim sobre os lábios da rocha.
         float rim=max(abs(fract(altitude/3.+.5)-.5)*3.,1.5*wallWeight);
         float exposed=smoothstep(0.,.12,rim)*smoothstep(.01,.26,rim+.55*(n-.49));
+        `}
         ground=mix(ground,wall*(.92+.42*n),cliff*exposed);
         if(lighting>1.5) ground*=1.-.25*contactAO*contactAO;
         vec2 masks=`).replace('diffuseColor.rgb*=ground;', `

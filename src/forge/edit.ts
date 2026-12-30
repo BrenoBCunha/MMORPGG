@@ -119,7 +119,7 @@ export class Stroke {
     const a=this.previous ?? p;
     let painted=false;
     if(mode==='cliff') {
-      const steps=Math.max(1,Math.ceil(Math.hypot(a.x-p.x,a.z-p.z)/2));
+      const steps=Math.max(1,Math.ceil(Math.hypot(a.x-p.x,a.z-p.z)*2));
       const radius=(diameter-1)/2;
       for(let k=1;k<=steps;k++) for(let j=-radius;j<=radius;j++) for(let i=-radius;i<=radius;i++) {
         const q={x:a.x+(p.x-a.x)*k/steps+i*4,z:a.z+(p.z-a.z)*k/steps+j*4};

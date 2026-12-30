@@ -11,6 +11,7 @@ export const sizes = [8, 16, 32, 64, 128, 256];
 type Placement = { id: string; asset: string; x: number; z: number; scale: number; yaw: number };
 export type ForgeSource = {
   version: 1; id: string; name: string; size: number; seed: number;
+  contours?: 'square'|'diagonal';
   levels: number[][]; ground: string[][]; cliff: string;
   groundPaint?: string[];
   fine?: string[];
@@ -34,7 +35,7 @@ export function createRegion(size = 128): ForgeSource {
   check(sizes.includes(size), 'Dimensão inválida');
   const grid = <T>(value: T) => Array.from({ length: size / 4 }, () => Array<T>(size / 4).fill(value));
   return { version: 1, id: 'nova', name: 'Nova região', size, seed: 1,
-    levels: grid(0), ground: grid('grass'), cliff: 'a', ramps: [], objects: [],
+    contours:'diagonal', levels: grid(0), ground: grid('grass'), cliff: 'a', ramps: [], objects: [],
     vegetation: [], exclusions: [], blocked: [], water: [], connections: [],
     start: 'inicio', spawns: [{ id: 'inicio', x: 0, z: 0, headingDegrees: 45 }] };
 }
@@ -48,6 +49,7 @@ export function compileRegion(input: unknown) {
   check(source?.version === 1 && sizes.includes(source.size), 'Versão ou dimensão inválida');
   const { size, levels, ground, seed, ramps, blocked, exclusions, vegetation, objects, spawns } = source;
   const edge = size / 2, n = size / 4;
+  check(source.contours===undefined || source.contours==='square' || source.contours==='diagonal','Contorno inválido.');
   check(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Semente inválida');
   check([levels, ground, ramps, blocked, exclusions, vegetation, objects, spawns, source.water,
     source.connections].every(Array.isArray) && !source.water.length && !source.connections.length,
@@ -114,7 +116,7 @@ export function compileRegion(input: unknown) {
       Number.isFinite(w.z) && (w.axis==='x' || w.axis==='z') && supported(w.material,'cliff')
       && available.delete(edgeKey(w))), 'Material, posição ou segmento de escarpa inválido.');
   }
-  const field = terraceField(edge, level, resolved);
+  const field = terraceField(edge, level, resolved, null, walls);
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
   const ids = new Set(spawns.map(s => s.id));
@@ -170,7 +172,7 @@ export function serializeRegion(source: ForgeSource) {
   compileRegion(source);
   // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
   return JSON.stringify(compact(source), [
-    'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
+    'version','id','name','size','seed','contours','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
     'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);

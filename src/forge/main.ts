@@ -6,6 +6,7 @@ import { defaultTransitions, type Transitions, levels, materialAt, names, palett
 import { capacity, compact, textureCanvas, verifyTextures, type Custom } from './custom.ts';
 import { manageLibrary, restoreLibrary, readSnapshot, database } from './library.ts';
 import { materials } from './catalog.ts';
+import { cellKey } from './contours.ts';
 import { View, rampBox } from './view.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -81,6 +82,7 @@ function showTransitions(values:Transitions) {
   }
 }
 function info() {
+  el<HTMLSelectElement>('contours').value=editor.map.source.contours??'square';
   showTransitions(editor.map.source.transitions??defaultTransitions);
   const {source}=editor.map;
   el('name').textContent=source.name;
@@ -254,7 +256,10 @@ function hover(p?:Point) {
   view.highlight({...c,width:d,depth:d});
   if(tool==='material') {
     const w=wallAt(editor.map.walls,p);
-    if(w) view.highlight({...w,width:w.axis==='x'?2:d,depth:w.axis==='z'?2:d});
+    const projection=editor.map.walls.cells.get(cellKey(Math.floor(p.x),Math.floor(p.z)))?.projection;
+    if(w && projection && projection>=3)
+      view.highlight({...w,width:d,depth:Math.SQRT2},projection===3?'falling':'rising');
+    else if(w) view.highlight({...w,width:w.axis==='x'?2:d,depth:w.axis==='z'?2:d});
     if(stroke?.color(p,mode,choices[mode],Number(width.value))) view.paint(stroke.draft);
   }
   if(stroke && (tool==='raise'||tool==='lower'||tool==='paint')) {
@@ -383,6 +388,11 @@ function play() {
 }
 
 function setup() {
+  const contours=el<HTMLSelectElement>('contours');
+  contours.onchange=()=>{
+    change(()=>editor.commit({...editor.map.source,contours:contours.value==='diagonal'?'diagonal':'square'}));
+    info();
+  };
   button('manage').onclick=()=>{
     const source=editor.map.source;
     const used=new Set([source,...editor.undoStack,...editor.redoStack].flatMap(s=>s.custom?.map(m=>m.id)??[]));

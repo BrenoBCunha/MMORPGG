@@ -13,6 +13,11 @@ export const blendFunctions = /* glsl */ `
   uniform vec3 baseScale;
   uniform float tileScale[${layers}];
 
+  vec3 wallSample(float layer,vec2 uv,vec2 dx,vec2 dy){
+    if(layer==255.) return textureGrad(dirtMap,uv,dx,dy).rgb*vec3(2.32,2.18,1.80)+vec3(.043,.025,.007);
+    return textureGrad(cliffMap,vec3(uv,layer),dx,dy).rgb;
+  }
+
   vec3 sampleTile(int layer,vec2 uv,vec2 dx,vec2 dy){
     float size=tileScale[layer];
     return textureGrad(cliffMap,vec3(uv/size,float(layer)),dx/size,dy/size).rgb;
