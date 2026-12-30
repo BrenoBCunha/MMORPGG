@@ -86,3 +86,9 @@ Somente o laboratório usa os derivados PNG de 256 × 256 em `public/river/`. CC
 - [River Small Rocks](https://polyhaven.com/a/river_small_rocks) e [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles), [Poly Haven CC0](https://polyhaven.com/license). Dos dois ZIPs BLEND 2K com difusa JPG, normal GL e rugosidade EXR e deslocamento PNG, foram reduzidas apenas as difusas para rocks.png e pebbles.png.
 - [Gravel 035](https://ambientcg.com/view?id=Gravel035), [ambientCG CC0](https://docs.ambientcg.com/license/). ZIP PNG 2K com cor, AO, deslocamento, rugosidade, normais GL e DX. Cor e normal GL reduzidas para gravel.png e normal.png.
 - Water 001 e Water 002, CC0 conforme confirmação do autor do projeto. As pastas não identificam o fornecedor nem incluem licença. Mapas locais de cor, normal, oclusão JPG, deslocamento PNG e especular (001) ou rugosidade (002). Apenas as normais JPG de 1024 × 1024 foram reduzidas para cross.png e flow.png.
+
+## [[M2.6.4-R]] · Patamares
+
+- [ambientCG CC0](https://docs.ambientcg.com/license/) · [Rock 027](https://ambientcg.com/view?id=Rock027), [Rock 030](https://ambientcg.com/view?id=Rock030) e [Rock 058](https://ambientcg.com/view?id=Rock058).
+- [Poly Haven CC0](https://polyhaven.com/license) · [Rock Face](https://polyhaven.com/a/rock_face) de Greg Zaal e Dario Barresi, [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) de Rob Tuytel e [Dry Mud Field 001](https://polyhaven.com/a/dry_mud_field_001) de Rob Tuytel e Rico Cilliers.
+- Mapas de cor 2K reduzidos e tonalizados por `tools/terrace-textures.py`. Aerial Rocks 02 permanece apenas na biblioteca de fontes e no registro histórico de [[M2.6.4]].

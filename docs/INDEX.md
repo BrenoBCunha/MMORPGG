@@ -18,7 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
-- [[M2.6.4]] — patamares de Pinávia, controles, comparativos e medições.
+- [[M2.6.4-R]] — revisão das rampas e escarpas, comparativos de materiais, iluminação e desempenho. [[M2.6.4]] registra a primeira versão.
 - [[M2.6.1-R]] — revisão de relevo e hidrografia no Pages, com comparativos. [[M2.6.1]] registra o ensaio anterior.
 - [[Catalogo_M2511]] e [[Armazenamento_M2511]] — recursos ativos, preservação e inventário.
 - [[M2.5.8-Revisao]] — laboratório integral, validação e [[Catalogo_M258]].
