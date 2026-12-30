@@ -1,0 +1,133 @@
+import prototype from '../data/prototype.json' with { type: 'json' };
+import { resolveRamps, terraceField } from '../data/regions/terraces.js';
+import { randomSequence } from '../world/forest.ts';
+import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
+import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
+import { assets, materials } from './catalog.ts';
+
+export const sizes = [8, 16, 32, 64, 128, 256];
+type Placement = { id: string; asset: string; x: number; z: number; scale: number; yaw: number };
+export type ForgeSource = {
+  version: 1; id: string; name: string; size: number; seed: number;
+  levels: number[][]; ground: string[][]; cliff: string;
+  ramps: { x: number; z: number; axis: 'x' | 'z' }[];
+  objects: Placement[];
+  vegetation: (Rect & { asset: string; count: number })[];
+  exclusions: Rect[]; blocked: Rect[];
+  start: string; spawns: Spawn[];
+  water: []; connections: [];
+};
+
+function check(ok: boolean, message: string): asserts ok {
+  if (!ok) throw Error(message);
+}
+
+export function createRegion(size = 128): ForgeSource {
+  check(sizes.includes(size), 'Dimensão inválida');
+  const grid = <T>(value: T) => Array.from({ length: size / 4 }, () => Array<T>(size / 4).fill(value));
+  return { version: 1, id: 'nova', name: 'Nova região', size, seed: 1,
+    levels: grid(0), ground: grid('grass'), cliff: 'a', ramps: [], objects: [],
+    vegetation: [], exclusions: [], blocked: [], water: [], connections: [],
+    start: 'inicio', spawns: [{ id: 'inicio', x: 0, z: 0, headingDegrees: 45 }] };
+}
+
+function overlaps(a: Rect, b: Rect) {
+  return Math.abs(a.x-b.x)*2 < a.width+b.width && Math.abs(a.z-b.z)*2 < a.depth+b.depth;
+}
+
+export function compileRegion(input: unknown) {
+  const source = input as ForgeSource;
+  check(source?.version === 1 && sizes.includes(source.size), 'Versão ou dimensão inválida');
+  const { size, levels, ground, seed, ramps, blocked, exclusions, vegetation, objects, spawns } = source;
+  const edge = size / 2, n = size / 4;
+  check(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Semente inválida');
+  check([levels, ground, ramps, blocked, exclusions, vegetation, objects, spawns, source.water,
+    source.connections].every(Array.isArray) && !source.water.length && !source.connections.length,
+    'Listas inválidas ou extensão ainda indisponível');
+  for (const grid of [levels, ground]) {
+    check(grid.length === n && grid.every(row => Array.isArray(row) && row.length === n), 'Grade inválida');
+  }
+  const material = (id: string, category: string) => materials.some(m => m.id === id && m.category === category);
+  check(material(source.cliff, 'cliff') && ground.every(row => row.every(id => material(id, 'ground'))),
+    'Material desconhecido');
+  for (const [j,row] of levels.entries()) for (const [i,h] of row.entries()) {
+    check([-3,0,3,6,9].includes(h) && Math.abs(h-(row[i-1] ?? h)) <= 3 &&
+      Math.abs(h-(levels[j-1]?.[i] ?? h)) <= 3, 'Desnível inválido');
+  }
+  function inside({ x,z,width,depth }: Rect) {
+    return [x,z,width,depth].every(Number.isFinite) && width > 0 && depth > 0 &&
+      Math.abs(x)+width/2 <= edge && Math.abs(z)+depth/2 <= edge;
+  }
+  check([...blocked,...exclusions,...vegetation].every(inside), 'Área fora dos limites');
+  const index = (v: number) => Math.max(0, Math.min(n-1, Math.floor((v+edge)/4)));
+  const level = (x: number,z: number) => levels[index(z)]![index(x)]!;
+  const lanes: Rect[] = [];
+  const resolved = resolveRamps(ramps.map(({x,z,axis}) => {
+    const alongX = axis === 'x';
+    const lane = { x,z,width: alongX ? 6 : 4,depth: alongX ? 4 : 6 };
+    check((alongX || axis === 'z') && inside(lane) && (alongX ? x : z)%4 === 0 &&
+      Math.abs((alongX ? z : x)%4) === 2 && !lanes.some(b => overlaps(lane,b)) &&
+      !blocked.some(b => overlaps(lane,b)), 'Rampa sem espaço ou fora da grade');
+    lanes.push(lane);
+    return [x,z,axis];
+  }), level);
+  check(resolved.every(r => Math.abs(r.from-r.to) === 3), 'Rampa exige dois níveis adjacentes');
+  const field = terraceField(edge, level, resolved);
+  const solids: RegionObject[] = [];
+  const placements: Placement[] = [];
+  const ids = new Set(spawns.map(s => s.id));
+  function place(p: Placement, generated: boolean) {
+    const asset = assets.get(p.asset);
+    check(!!asset && Number.isFinite(p.scale) && p.scale > 0 && Number.isFinite(p.yaw) &&
+      (asset.rotation === 'free' || p.yaw === 0), 'Asset ou transformação inválida');
+    const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw));
+    const box = (x: number,z: number,w: number,d: number) => ({ x,z,
+      width: (c*w+s*d)*p.scale, depth: (s*w+c*d)*p.scale });
+    const area = box(p.x,p.z,asset.xyz[0]!,asset.xyz[2]!);
+    if (!inside(area) || lanes.some(b => overlaps(area,b)) ||
+      field.blocks.some(b => overlaps(area,b))) return false;
+    if (generated && (exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
+      spawns.some(t => overlaps(area,{ ...t,width: 2,depth: 2 })))) return false;
+    placements.push(p);
+    asset.boxes.forEach(([u,v,w,d],i) => solids.push({
+      ...box(p.x+u!*p.scale,p.z+v!*p.scale,w!,d!), id: 'box:'+p.id+':'+i,
+      height: asset.xyz[1]!*p.scale, kind: asset.category === 'building' ? 'house' : 'prop',
+    }));
+    return true;
+  }
+  for (const obj of objects) {
+    check(typeof obj.id === 'string' && !!obj.id.trim() && !ids.has(obj.id), 'ID de objeto inválido');
+    ids.add(obj.id);
+    check(place(obj,false), 'Objeto fora dos limites ou sobre escarpa/rampa');
+  }
+  const random = randomSequence(seed);
+  for (const [i,area] of vegetation.entries()) {
+    const kind = assets.get(area.asset)?.category;
+    check((kind === 'tree' || kind === 'plant') && Number.isInteger(area.count) &&
+      area.count >= 0 && area.count <= area.width*area.depth*4, 'Distribuição inválida');
+    for (let j=0; j<area.count; j++) {
+      const id = 'veg:'+i+':'+j;
+      check(!ids.has(id), 'ID reservado para vegetação');
+      place({ id, asset: area.asset, x: area.x+(random()-.5)*area.width,
+        z: area.z+(random()-.5)*area.depth, scale: .8+random()*.4, yaw: 0 }, true);
+    }
+  }
+  const region = loadRegion({ schemaVersion: 1, halfSize: edge, id: source.id, name: source.name,
+    objects: solids, exits: [], spawns, start: source.start }, prototype.player.radius, [...field.blocks,...blocked]);
+  for (const { x,z,dx,dz } of resolved) {
+    const a = { x: x-dx, z: z-dz }, b = { x: x+dx, z: z+dz };
+    const end = region.navigation.move(a,b);
+    check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
+      end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado');
+  }
+  return { source, field, placements, region };
+}
+
+export type CompiledRegion = ReturnType<typeof compileRegion>;
+export function serializeRegion(source: ForgeSource) {
+  compileRegion(source);
+  return JSON.stringify(source);
+}
+export function parseRegion(json: string) {
+  return compileRegion(JSON.parse(json));
+}

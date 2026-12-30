@@ -20,6 +20,7 @@ import {
 } from 'three';
 import { GLTFLoader as Loader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { assets } from '../forge/catalog.ts';
 import placements from '../data/regions/village.json' with { type: 'json' };
 import {
   villageStart as start,
@@ -31,7 +32,8 @@ import {
 import { landscape } from './landscape.ts';
 import { groundLayer } from './village-ground.js';
 import './pinavia.css';
-export async function createPinavia() {
+/** @param {import('../forge/region.ts').CompiledRegion} [forge] */
+export async function createPinavia(forge) {
   async function pack(name) {
     const res = await fetch(import.meta.env.BASE_URL + 'pinavia/' + name + '.json');
     if (!res.ok || !res.headers.get('content-type')?.includes('application/json'))
@@ -39,7 +41,8 @@ export async function createPinavia() {
     return res.json();
   }
   const params = new URLSearchParams(location.search);
-  const relief = params.get('mapa') === 'relevo'
+  const relief = forge ? await (await import('./terrace-lab.js')).createTerraceLab(new URLSearchParams(), forge)
+    : params.get('mapa') === 'relevo'
     ? await (await import('./relief-lab.js')).createLab(params)
     : params.get('mapa') === 'patamares'
       ? await (await import('./terrace-lab.js')).createTerraceLab(params)
@@ -64,6 +67,11 @@ export async function createPinavia() {
     }),
   );
   function mount(world, data, trees) {
+    if (forge) {
+      const size = data.halfSize + 48;
+      sprites(world, textures, data, size, forgeTrees);
+      return groundLayer(state, world, textures, data, size, forgeTrees);
+    }
     const { ground, pines } = landscape(data);
     const list = [
       ...data.objects.filter((o) => o.kind === 'house').map((o) => ({ ...o, building: true })),
@@ -75,8 +83,9 @@ export async function createPinavia() {
   }
   const clearing = { x: -40, z: -27, headingDegrees: 60 };
   const state = {
+    forge,
     relief,
-    start,
+    start: forge?.region.spawn ?? start,
     mount,
     sprites,
     init,
@@ -84,12 +93,21 @@ export async function createPinavia() {
     shade: { value: null },
     contact: { value: 1 },
     cast: { value: 1 },
-    mapTrees: () => active.filter((t) => Math.max(Math.abs(t.x), Math.abs(t.z)) < 64),
+    mapTrees: () => active.filter((t) => Math.max(Math.abs(t.x), Math.abs(t.z)) < (forge?.region.data.halfSize ?? 64)),
   };
   // All thresholds and collision rectangles use metres in Three XZ.
-  const buildings = files.arch;
-  const entries = files.access;
-  const items = files.items;
+  const buildings = forge ? [] : files.arch;
+  const entries = forge ? [] : files.access;
+  const items = forge ? [] : files.items;
+  const forgeTrees = [];
+  for (const { asset, x, z, scale, yaw } of forge?.placements ?? []) {
+    const house = placements.arch.find(m => m.id === asset);
+    if (house) buildings.push({ ...house, x, z, s: scale });
+    else if (base.sun[asset]) {
+      const height = assets.get(asset).xyz[1]*scale;
+      forgeTrees.push({ x, z, height, asset, width: .6*scale, depth: .6*scale });
+    } else items.push({ id: asset, x, z, s: scale, yaw });
+  }
   const foundation = { value: null },
     strength = { value: 0 },
     reach = { value: 0.95 };
@@ -110,15 +128,15 @@ export async function createPinavia() {
   }
   function applyPalette() {
     contactSettings();
-    homes[0].children[0].material.aoMapIntensity = 0.68 * ao.value;
+    if (homes.length) homes[0].children[0].material.aoMapIntensity = 0.68 * ao.value;
     real.value = ui.mode.value === 'B';
     density.value = +ui.res.value;
     debugZ.value = ui.debugZ.checked;
   }
   async function loadContact() {
     const atlas = document.createElement('canvas');
-    atlas.width = 2560;
-    atlas.height = 2304;
+    atlas.width = forge ? 2048 : 2560;
+    atlas.height = forge ? 2048 : 2304;
     const ctx = atlas.getContext('2d', { alpha: false });
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, atlas.width, atlas.height);
@@ -127,6 +145,13 @@ export async function createPinavia() {
       const image = new Image();
       image.src = (m.res ? ambientPNG : architecturePNG)[m.id + '_contact'];
       await image.decode();
+      if (forge) {
+        const ppm = atlas.width / forge.source.size;
+        const scale = ppm * m.s / 32;
+        const w = image.width * scale, h = image.height * scale;
+        ctx.drawImage(image, atlas.width/2 + m.x*ppm - w/2, atlas.height/2 + m.z*ppm - h/2, w, h);
+        continue;
+      }
       ctx.drawImage(
         image,
         Math.round((m.x + 40) * 32 - image.width / 2),
@@ -254,9 +279,9 @@ export async function createPinavia() {
     tex.needsUpdate = true;
   }
   async function placeEnvironment(load) {
-    const details = [...items, ...naturalDetails()];
+    const details = forge ? items : [...items, ...naturalDetails()];
     stamp(details);
-    await Promise.all(buildings.map((m) => makeCard(m, [{ x: m.x, z: m.z, s: 1 }], true)));
+    await Promise.all(buildings.map((m) => makeCard(m, [{ x: m.x, z: m.z, s: m.s ?? 1 }], true)));
     for (const [id, m] of Object.entries(files.outdoors)) {
       const group = details.filter((t) => t.id === id);
       if (!group.length) continue;
@@ -559,7 +584,7 @@ export async function createPinavia() {
 <small>L · ocultar painel &nbsp; M · mapa<br>
 <a style="color:#dfc99a" href="https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7" target="_blank" rel="noopener">Realistic fir trees pack (LODS, gameready)</a> · LOLIPOP · <a style="color:#dfc99a" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Escala, implantação, materiais e iluminação adaptados<br>Medieval 50 · Agent On Air · CC0<br><a style="color:#dfc99a" href="https://sketchfab.com/3d-models/modular-wooden-carts-af74acbb85754446a5637fe323810876">Modular Wooden Carts</a> · Dominik Biały · CC BY 4.0 · escala e projeção adaptadas</small>`;
   panel.hidden = true;
-  if (import.meta.env.DEV) document.body.append(panel);
+  if (!forge && import.meta.env.DEV) document.body.append(panel);
   const ui = Object.fromEntries([...panel.querySelectorAll('[id]')].map((el) => [el.id, el]));
   const report = panel.querySelector('output');
   let renderer,
@@ -587,6 +612,12 @@ export async function createPinavia() {
     active = all = list.filter((t) => !t.building && !t.small);
   }
   function configureMap(spawn) {
+    if (forge) {
+      state.nav = region.navigation;
+      state.active = active;
+      reset(state.nav, region.spawn);
+      return;
+    }
     active = all;
     const terrain = relief?.experimentalRiver
       ? { ...region.data, objects: region.data.objects.filter(o => o.kind !== 'water') }
@@ -777,11 +808,12 @@ export async function createPinavia() {
       lastMix = ratio;
       let n = 0;
       for (const t of all) {
-        const lol = t.rank < Math.round((all.length * ratio) / 100);
+        const lol = forge ? t.asset.startsWith('lol') : t.rank < Math.round((all.length * ratio) / 100);
         if (lol) n++;
         t.key = lol
           ? 'lol' + (t.meters < 2.8 ? 3 : t.meters < 5.9 ? 2 : t.angle > 3.14 ? 1 : 0)
           : 'ph' + Math.floor((4 * t.angle) / 6.283);
+        if (forge) t.key = t.asset;
         const seed = t.angle / 6.283;
         t.tint.setRGB(0.86 + 0.21 * seed, 0.92 + 0.13 * seed, 0.96 + 0.15 * (1 - seed));
         if (lol) t.tint.multiplyScalar(1.11);
@@ -841,7 +873,7 @@ export async function createPinavia() {
     ctx.scale(canvas.width / (extent * 2), canvas.height / (extent * 2));
     ctx.translate(extent, extent);
     ctx.globalCompositeOperation = 'lighten';
-    const place = corridors(),
+    const place = forge ? () => true : corridors(),
       kept = [];
     for (const [i, t] of all.entries()) {
       const seed = fract(Math.sin(i * 12.87 + 8) * 3981);
@@ -863,11 +895,12 @@ export async function createPinavia() {
       t.idFir = (small ? 6 : adult ? 0 : 3) + (i % 3);
       const m = models[t.idFir];
       t.meters = m.height * (small ? 1 + seed * 0.9 : adult ? 0.94 + seed * 0.48 : 1 + seed * 0.46);
-      t.angle = seed * 6.283;
+      if (forge) t.meters = t.height;
+      t.angle = forge ? 0 : seed * 6.283;
       t.last = -1;
       const x = m.rx * t.meters,
         z = m.rz * t.meters;
-      t.width = t.depth = Math.max(0.18, 2 * Math.max(x, z));
+      if (!forge) t.width = t.depth = Math.max(0.18, 2 * Math.max(x, z));
       if (!place(t)) continue;
       t.y = ground(t.x, t.z);
       kept.push(t);
@@ -893,7 +926,7 @@ export async function createPinavia() {
       ctx.restore();
     }
     active = all = kept;
-    for (const [id, x, z, w, d] of layout) {
+    for (const [id, x, z, w, d] of forge ? [] : layout) {
       if (id !== 'Cottage') continue;
       for (let i = 12; i >= 0; i--) {
         const b = i * 0.06;
@@ -1015,7 +1048,7 @@ export async function createPinavia() {
     region = data;
     reset = restart;
     const load = (src) => new Loader().loadAsync(src);
-    await Promise.all([loadVillage(load), loadForest()]);
+    await Promise.all([forge ? loadContact() : loadVillage(load), loadForest()]);
     plant();
     prepareTrees();
     await placeEnvironment(load);

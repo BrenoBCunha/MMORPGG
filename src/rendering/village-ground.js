@@ -29,7 +29,7 @@ export function groundLayer(lab, scene, textures, data, size, list) {
       ctx.fillRect(-extent, -extent, 2 * extent, 2 * extent),
       (ctx.globalCompositeOperation = `lighten`),
       (ctx.lineJoin = ctx.lineCap = `round`));
-    let paths = plan.trails.map((e) => e.map((e) => [e[0], e[1]]));
+    let paths = lab.forge ? [] : plan.trails.map((e) => e.map((e) => [e[0], e[1]]));
     for (const exit of data.exits) {
       const horizontal = Math.abs(exit.x) > Math.abs(exit.z);
       const sign = Math.sign(horizontal ? exit.x : exit.z);
@@ -41,7 +41,7 @@ export function groundLayer(lab, scene, textures, data, size, list) {
       }
       paths.push(extension);
     }
-    if (lab.relief?.paths) paths.push(...lab.relief.paths);
+    if (!lab.forge && lab.relief?.paths) paths.push(...lab.relief.paths);
     lab.paths = paths;
     for (const [index, path] of paths.entries()) {
       ctx.beginPath();
@@ -62,14 +62,20 @@ export function groundLayer(lab, scene, textures, data, size, list) {
         ctx.fillRect(-1, -1, 2, 2),
         ctx.restore());
     }
-    (dab(0, 0, 4.2, 3.7, `#ff0000`), dab(-5.35, -4.95, 3.7, 3.6, `#ed0000`));
-    for (let e of trees)
+    if (lab.forge) {
+      const { ground, size } = lab.forge.source;
+      for (const [j,row] of ground.entries()) for (const [i,id] of row.entries()) {
+        ctx.fillStyle = id === 'stone' ? 'red' : id === 'earth' ? 'lime' : 'black';
+        ctx.fillRect(i*4-size/2,j*4-size/2,4,4);
+      }
+    } else (dab(0, 0, 4.2, 3.7, `#ff0000`), dab(-5.35, -4.95, 3.7, 3.6, `#ed0000`));
+    for (let e of lab.forge ? [] : trees)
       e.small ||
         (e.building
           ? dab(e.x, e.z, e.width * 1.02, e.depth * 1.09, `#ed0000`)
           : dab(e.x, e.z, e.height * 0.53, e.height * 0.53, `#00eb00`));
     ctx.fillStyle = `blue`;
-    for (let e of plan.plots) ctx.fillRect(e[0] - e[2] / 2, e[1] - e[3] / 2, e[2], e[3]);
+    for (let e of lab.forge ? [] : plan.plots) ctx.fillRect(e[0] - e[2] / 2, e[1] - e[3] / 2, e[2], e[3]);
     let shade = maskCanvas(resolution),
       shadowCtx = shade.ctx;
     ((shadowCtx.fillStyle = `black`),
@@ -110,7 +116,8 @@ export function groundLayer(lab, scene, textures, data, size, list) {
         labContact: lab.contact,
         labCast: lab.cast,
         extent: { value: extent },
-        river: { value: region.bridge.x },
+        regionSize: { value: data.halfSize * 2 },
+        river: { value: region.bridge?.x ?? 10000 },
       }),
         (e.vertexShader =
           `varying vec2 land;
@@ -124,7 +131,7 @@ land=vec2(position.x,-position.y);`,
           `
       varying vec2 land;
       uniform sampler2D foundation; uniform float labContact,labCast,aoGain,aoRange; uniform sampler2D grassMap,dirtMap,stoneMap,mixMap,shadeMap;
-      uniform float extent,river;
+      uniform float extent,river,regionSize;
       float hashLand(vec2 p){
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
@@ -158,6 +165,7 @@ land=vec2(position.x,-position.y);`,
       float paved=1.-smoothstep(3.,13.,length(p)+n*3.);
       vec3 path=mix(dust,rocks*vec3(1.62,1.59,1.48),paved*smoothstep(.33,.82,mask.r+n*.35-.2));
       ground=mix(ground,path,road);
+      ${lab.forge ? 'ground=mix(mix(grass,dust,mask.g),rocks*1.6,mask.r);' : ''}
       float furrow=smoothstep(-.86,.88,sin(p.x*11.+noiseLand(p)*.48));
       vec3 plot=mix(dirt*vec3(1.42,1.03,.79),grass*vec3(1.85,1.24,.62),furrow*.96);
       ground=mix(ground,plot,mask.b);
@@ -168,7 +176,7 @@ land=vec2(position.x,-position.y);`,
       vec2 blurred=texture2D(shadeMap,mapUV,1.45).rg;
       float castShade=labCast*mix(masks.r,blurred.r,.42);
       float contact=labContact*mix(masks.g,blurred.g,.19);
-      float gap=texture2D(foundation,(land-vec2(0.,4.))/vec2(80.,72.)+.5).r;
+      float gap=texture2D(foundation,${lab.forge ? 'land/regionSize' : '(land-vec2(0.,4.))/vec2(80.,72.)'}+.5).r;
       float footing=aoGain*(1.-smoothstep(0.,aoRange,gap));
       float extraAO=max(0.,footing-contact)/max(.23,1.-.77*contact);
       vec3 transmittance=mix(vec3(1.),vec3(.145,.156,.18),castShade);
@@ -315,5 +323,6 @@ land=vec2(position.x,-position.y);`,
     );
   }
   addTerrain(scene, textures, data, size, list);
+  if (lab.forge) return;
   return addBridgeAndFences(scene, textures, data, size);
 }

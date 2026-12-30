@@ -28,7 +28,7 @@ function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-export function loadRegion(data: RegionData, radius: number) {
+export function loadRegion(data: RegionData, radius: number, barriers: ObstacleFootprint[] = []) {
   requireValue(data?.schemaVersion === 1, 'Versão de região incompatível.');
   requireValue(hasText(data.id) && hasText(data.name), 'Informe id e nome da região.');
   const { halfSize, spawns, objects, exits } = data;
@@ -71,7 +71,7 @@ export function loadRegion(data: RegionData, radius: number) {
 
   const trees = forestTrees(data);
   for (const tree of trees) requireValue(!ids.has(tree.id), `ID repetido: ${tree.id}.`);
-  const navigation = new NavigationMap(halfSize, radius, [...solids, ...trees]);
+  const navigation = new NavigationMap(halfSize, radius, [...solids, ...trees, ...barriers]);
   for (const spawn of spawns) {
     requireValue(Number.isFinite(spawn.headingDegrees), `Direção inválida em ${spawn.id}.`);
     requireValue(navigation.isWalkable(spawn), `Ponto de início bloqueado ou fora da região: ${spawn.id}.`);

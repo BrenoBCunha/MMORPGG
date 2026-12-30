@@ -10,31 +10,35 @@ import { GameSession, STEP_SECONDS } from './simulation/game-session.ts';
 import { races, type Race } from './rendering/avatar.ts';
 import { element, Hud } from './ui/hud.ts';
 
-void start();
-
-async function start(): Promise<void> {
+export async function start(loadForge?: () => Promise<import('./forge/region.ts').CompiledRegion>): Promise<void> {
   const hud = new Hud(changeZoom);
   let region: import('./world/region.ts').Region;
-  const query = new URLSearchParams(location.search);
+  const query = new URLSearchParams(loadForge ? '' : location.search);
   const lab = import.meta.env.DEV && query.get('mapa') === 'hybrid';
+  let forge: import('./forge/region.ts').CompiledRegion | undefined;
   let standard = false;
   try {
-    const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('mapa') === 'previa'
+    const preview = import.meta.env.DEV && query.get('mapa') === 'previa'
       ? sessionStorage.getItem('region-preview') : null;
     standard = !lab && !preview && query.get('mapa') !== 'campo';
     if (standard && !import.meta.env.HAS_PINAVIA) {
       hud.showUnavailable('Pinávia M2.5.11 exige os pacotes privados descritos em PIPELINE_3D. ');
       const link = document.createElement('a');
-      link.href = '?mapa=campo';
+      link.href = './?mapa=campo';
       link.textContent = 'Abrir campo de testes';
       link.style.color = 'inherit';
       element('status').append(link);
       return;
     }
-    const data = lab ? (await import('./data/regions/hybrid.ts')).hybrid
-      : preview ? JSON.parse(preview) : query.get('mapa') === 'campo' ? field : villageData();
-    region = loadRegion(data, prototype.player.radius);
-    if (standard) region.spawn = villageStart;
+    if (loadForge) {
+      forge = await loadForge();
+      region = forge.region;
+    } else {
+      const data = lab ? (await import('./data/regions/hybrid.ts')).hybrid
+        : preview ? JSON.parse(preview) : query.get('mapa') === 'campo' ? field : villageData();
+      region = loadRegion(data, prototype.player.radius);
+      if (standard) region.spawn = villageStart;
+    }
   } catch (error) {
     hud.showUnavailable(error instanceof Error ? error.message : 'Dados de região inválidos.');
     return;
@@ -50,7 +54,7 @@ async function start(): Promise<void> {
 
   let map: ReturnType<typeof attachMap> | undefined;
   try {
-    const village = standard ? await (await import('./rendering/pinavia.js')).createPinavia() : undefined;
+    const village = standard ? await (await import('./rendering/pinavia.js')).createPinavia(forge) : undefined;
     const layer = lab ? await (await import('./rendering/hybrid.ts')).createHybrid(p => session.moveTo(p)) : undefined;
     world = new WorldRenderer(viewport, current, region.data, region.trees, layer, village);
     world.render(current, current, 0, 0, null);
@@ -59,7 +63,7 @@ async function start(): Promise<void> {
       id => world.selectRace(id),
     );
     if (village) {
-      map = attachMap(region, (p: { x: number; z: number }) => hud.setBlocked(!session.moveTo(p)), village);
+      if (!forge) map = attachMap(region, (p: { x: number; z: number }) => hud.setBlocked(!session.moveTo(p)), village);
       await village.init(region, (navigation: typeof region.navigation, spawn: typeof region.spawn) => {
         session = new GameSession({ navigation, spawn });
         previous = current = session.snapshot();
@@ -68,7 +72,7 @@ async function start(): Promise<void> {
     }
   } catch (error) {
     console.error(error);
-    hud.showUnavailable(standard ? 'Pinávia M2.5.11 indisponível. Confira os pacotes privados e WebGL. Campo de teste disponível em ?mapa=campo.' : lab ? 'Laboratório indisponível. Confira local-assets/sprites e o WebGL.' : undefined);
+    hud.showUnavailable(forge ? 'Falha ao renderizar a região experimental. Confira os pacotes de Pinávia e o WebGL.' : standard ? 'Pinávia M2.5.11 indisponível. Confira os pacotes privados e WebGL. Campo de teste disponível em ?mapa=campo.' : lab ? 'Laboratório indisponível. Confira local-assets/sprites e o WebGL.' : undefined);
     return;
   }
 

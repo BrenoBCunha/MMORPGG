@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "id": "vale",
+  "name": "Vale das Três Alturas",
+  "size": 32,
+  "seed": 270,
+  "levels": [
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3],
+    [-3, -3, 0, 0, 0, 0, 3, 3]
+  ],
+  "ground": [
+    ["grass", "grass", "grass", "earth", "earth", "grass", "grass", "grass"],
+    ["grass", "grass", "grass", "earth", "earth", "grass", "grass", "grass"],
+    ["grass", "grass", "grass", "earth", "earth", "grass", "grass", "grass"],
+    ["grass", "grass", "grass", "earth", "earth", "grass", "grass", "grass"],
+    ["earth", "earth", "earth", "earth", "earth", "earth", "earth", "earth"],
+    ["grass", "grass", "grass", "stone", "stone", "grass", "grass", "grass"],
+    ["grass", "grass", "grass", "earth", "earth", "grass", "grass", "grass"],
+    ["grass", "grass", "grass", "earth", "earth", "grass", "grass", "grass"]
+  ],
+  "cliff": "a",
+  "ramps": [
+    {
+      "x": -8,
+      "z": 2,
+      "axis": "x"
+    },
+    {
+      "x": 8,
+      "z": 2,
+      "axis": "x"
+    }
+  ],
+  "objects": [
+    {
+      "id": "obj0",
+      "asset": "Casa_01",
+      "x": -1.25,
+      "z": -6,
+      "scale": 1,
+      "yaw": 0
+    },
+    {
+      "id": "obj1",
+      "asset": "Torre_de_Vigia",
+      "x": 1,
+      "z": 11,
+      "scale": 0.75,
+      "yaw": 0
+    },
+    {
+      "id": "obj2",
+      "asset": "Well",
+      "x": -3.25,
+      "z": 1,
+      "scale": 1,
+      "yaw": 0
+    },
+    {
+      "id": "obj3",
+      "asset": "Stone",
+      "x": 4.6,
+      "z": -3,
+      "scale": 1,
+      "yaw": 0
+    },
+    {
+      "id": "obj4",
+      "asset": "Bench",
+      "x": 2.8,
+      "z": 4.2,
+      "scale": 1,
+      "yaw": 0.5
+    }
+  ],
+  "vegetation": [
+    {
+      "asset": "lol0",
+      "count": 14,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    },
+    {
+      "asset": "lol2",
+      "count": 14,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    },
+    {
+      "asset": "ph2",
+      "count": 14,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    },
+    {
+      "asset": "Grass",
+      "count": 300,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    },
+    {
+      "asset": "Bush",
+      "count": 47,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    },
+    {
+      "asset": "Herb",
+      "count": 47,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    },
+    {
+      "asset": "Fern",
+      "count": 47,
+      "x": 0,
+      "z": 0,
+      "width": 32,
+      "depth": 32
+    }
+  ],
+  "exclusions": [
+    {
+      "x": 0,
+      "z": 2,
+      "width": 32,
+      "depth": 5
+    },
+    {
+      "x": 0,
+      "z": 0,
+      "width": 8,
+      "depth": 14
+    }
+  ],
+  "blocked": [
+    {
+      "x": 15.5,
+      "z": -15.5,
+      "width": 1,
+      "depth": 1
+    }
+  ],
+  "start": "vale",
+  "spawns": [
+    {
+      "id": "vale",
+      "x": 0.3,
+      "z": 2.25,
+      "headingDegrees": 45
+    }
+  ],
+  "water": [],
+  "connections": []
+}

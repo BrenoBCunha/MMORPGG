@@ -13,7 +13,7 @@ export function heightfield(edge, extent, amplitude, elevation) {
         high = Math.max(high, h);
       }
     }
-  const scale = amplitude / (high - low || 1);
+  const scale = amplitude == null ? 1 : amplitude / (high - low || 1);
   for (let i = 0; i < samples.length; i++) samples[i] *= scale;
 
   function sample(x, z, slope = false) {
