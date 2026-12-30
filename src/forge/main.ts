@@ -6,6 +6,7 @@ import { defaultTransitions, type Transitions, levels, materialAt, names, palett
 import { capacity, compact, textureCanvas, verifyTextures, type Custom } from './custom.ts';
 import { manageLibrary, restoreLibrary, readSnapshot, database } from './library.ts';
 import { materials } from './catalog.ts';
+import { anchorRamp } from './ramp.ts';
 import { cellKey } from './contours.ts';
 import { View, rampBox } from './view.ts';
 
@@ -19,7 +20,7 @@ const help: Record<Tool,string> = {
   raise:'Eleve 3 m por gesto. Clique ou arraste e solte para aplicar.',
   lower:'Rebaixe 3 m por gesto. Clique ou arraste e solte para aplicar.',
   paint:'Aplique a cota escolhida. As cotas vão de −6 a 18 m.',
-  ramp:'Aproxime o cursor da divisa entre dois níveis. Clique para confirmar a faixa dourada.',
+  ramp:'Clique na borda do patamar. A faixa dourada indica a descida até o terreno inferior.',
   remove:'Clique sobre uma rampa para recuperar a escarpa original.',
 };
 let view: View;
@@ -239,7 +240,7 @@ function hover(p?:Point) {
   status(p);
   if(!p) {view.highlight(); if(stroke) stroke.previous=undefined; return;}
   if(tool==='ramp' || tool==='remove') {
-    const r=tool==='ramp'?snapRamp(p,axis):rampAt(editor.map.source,p);
+    const r=tool==='ramp'?anchorRamp(editor.map.source,snapRamp(p,axis)):rampAt(editor.map.source,p);
     if(r) {view.highlight(rampBox(r)); return;}
   }
   if(tool==='material' && mode!=='cliff') {
@@ -317,7 +318,7 @@ function bindView() {
       return;
     } else if(tool==='ramp' || tool==='remove') {
       const s=editor.map.source;
-      const r=tool==='ramp'?snapRamp(p,axis):rampAt(s,p);
+      const r=tool==='ramp'?anchorRamp(s,snapRamp(p,axis)):rampAt(s,p);
       if(r) change(()=>editor.commit(withRamp(s,r,tool==='remove')));
       else notice('Nenhuma rampa neste ponto.');
       return;

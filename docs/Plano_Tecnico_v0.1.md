@@ -186,8 +186,10 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R1.2]] — Pincel circular livre | Homologada integralmente | Disco livre com máscara de 25 cm e quadrado métrico para solo e rampas |
 | [[M2.7.2-R2.1]] — Catálogo interno de materiais | Homologada | Paletas, seleção por superfície, escalas e persistência |
 | [[M2.7.2-R2.2]] — Importação de texturas personalizadas | Homologada integralmente | Biblioteca local, portabilidade do JSON e 24 códigos adicionais |
-| [[M2.7.2-R3.1]] — Contornos diagonais de relevo | Aguarda homologação | Escolha A/B por mapa e continuidade de materiais nas escarpas. Pincel circular de relevo é proposta experimental condicionada à homologação da R3.1 |
-| M2.7.2-R3.2 — Reformulação das rampas | Planejado, aguarda autorização | Investigar rejeição inconsistente de rampas adjacentes, posicionamento lateral, mensagens imprecisas e fragmentos de escarpas dentro de rampas adjacentes. Garantir continuidade entre rampas consecutivas e acesso a patamares de 2 × 2 células. |
+| [[M2.7.2-R3.1]] — Contornos diagonais de relevo | Homologada integralmente | Escolha A/B por mapa e continuidade de materiais nas escarpas. Pincel circular de relevo permanece como proposta experimental |
+| [[M2.7.2-R3.2a]] — Geometria e rampas paralelas | Aguarda homologação | Topo na borda, descida de 5 m, acesso a patamares de 2 × 2 células, adjacência lateral, cobertura dos materiais e diagnósticos |
+| M2.7.2-R3.2b — Conexões automáticas perpendiculares | Planejada, aguarda autorização | Encontros entre direções diferentes |
+| M2.7.2-R3.3 — Rampas diagonais experimentais | Planejada, aguarda autorização | Avaliar inclinação, conexão e navegação em diagonais |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |

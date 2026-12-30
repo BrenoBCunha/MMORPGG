@@ -10,7 +10,8 @@ import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
 import type { TileScale } from './catalog.ts';
 import { levels, maskSize, surfacePixels, type Transitions } from './terrain.ts';
 import type { ForgeSource, CompiledRegion } from './region.ts';
-import type { Point, Ramp } from './edit.ts';
+import type { Point } from './edit.ts';
+import { rampBox } from './ramp.ts';
 import { assets } from './catalog.ts';
 
 type Area = Point & { width: number; depth: number };
@@ -188,7 +189,7 @@ export class View {
     if(old.contours===map.source.contours && old.levels===map.source.levels && old.ramps.length===map.source.ramps.length &&
       old.ramps.every((r,i)=>{
         const next=map.source.ramps[i]!;
-        return r.axis===next.axis && r.x===next.x && r.z===next.z;
+        return r.down===next.down && r.axis===next.axis && r.x===next.x && r.z===next.z;
       })) {
       this.map=map;
       if(old.spawns!==map.source.spawns) this.annotate();
@@ -250,11 +251,12 @@ export class View {
       fill(mini,b,'#ffca60');
       ctx.fillStyle='#ffce77';
       ctx.save();
-      ctx.translate(r.x,r.z);
+      ctx.translate(b.x,b.z);
       if (r.axis==='z') ctx.rotate(Math.PI/2);
       ctx.strokeStyle='#ffce77';
       ctx.lineWidth=.13;
-      ctx.strokeRect(-2.92,-1.92,5.84,3.84);
+      const length=Math.max(b.width,b.depth);
+      ctx.strokeRect(-length/2+.08,-1.92,length-.16,3.84);
       for (let x=-2;x<=2;x++) ctx.fillRect(x-.05,-1.8,.1,.35);
       ctx.restore();
     }
@@ -358,6 +360,4 @@ export class View {
     });
   }
 }
-export function rampBox(r: Ramp) {
-  return { ...r,width:r.axis==='x'?6:4,depth:r.axis==='x'?4:6 };
-}
+export { rampBox };

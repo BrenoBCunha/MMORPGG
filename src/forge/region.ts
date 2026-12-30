@@ -1,9 +1,10 @@
 import prototype from '../data/prototype.json' with { type: 'json' };
-import { resolveRamps, terraceField } from '../data/regions/terraces.js';
+import { maxSlope, rampProfile, rampBox, type RampAnchor } from './ramp.ts';
+import { terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
-import { fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
+import { fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
 import { assets, materials, validScales, type TileScale } from './catalog.ts';
 
@@ -18,7 +19,7 @@ export type ForgeSource = {
   custom?: Custom[];
   scales?: TileScale[];
   transitions?: Transitions;
-  ramps: (Edge & { material?: string; paint?: string; fine?: string[] })[];
+  ramps: (RampAnchor & { material?: string; paint?: string; fine?: string[] })[];
   walls?: Wall[];
   objects: Placement[];
   vegetation: (Rect & { asset: string; count: number })[];
@@ -97,18 +98,30 @@ export function compileRegion(input: unknown) {
   check(groundPaint===undefined || (Array.isArray(groundPaint) && groundPaint.length===size &&
     groundPaint.every(row=>typeof row==='string' && row.length<=size && !invalidCode.test(row))),
     'Pintura de solo inválida.');
-  check(ramps.every(r=>r.paint===undefined || (typeof r.paint==='string' && r.paint.length<=24 &&
+  check(ramps.every(r=>r.paint===undefined || (typeof r.paint==='string' && r.paint.length<=rampBox(r).width*rampBox(r).depth &&
     !invalidCode.test(r.paint))), 'Pintura de rampa inválida.');
-  const resolved = resolveRamps(ramps.map(({x,z,axis}) => {
-    const alongX = axis === 'x';
-    const lane = { x,z,width: alongX ? 6 : 4,depth: alongX ? 4 : 6 };
-    check((alongX || axis === 'z') && inside(lane) && (alongX ? x : z)%4 === 0 &&
-      Math.abs((alongX ? z : x)%4) === 2 && !lanes.some(b => overlaps(lane,b)) &&
-      !blocked.some(b => overlaps(lane,b)), 'Rampa sem espaço ou fora da grade');
+  const resolved=ramps.map((r,i)=>{
+    const {x,z,axis,down}=r;
+    const alongX=axis==='x';
+    check((alongX || axis==='z') && (down===undefined || down===1 || down===-1) &&
+      (alongX?x:z)%4===0 && Math.abs((alongX?z:x)%4)===2,'Rampa fora da grade.');
+    const lane=rampBox(r);
+    check(inside(lane) && Math.abs(r[axis])<edge,'Rampa ultrapassa o limite do mapa.');
+    check(!blocked.some(b=>overlaps(lane,b)),'Espaço da rampa bloqueado por restrição de navegação.');
+    const result=rampProfile(r,level,elevation.step);
+    for(let k=0;k<i;k++){
+      const other=lanes[k]!,prior=ramps[k]!;
+      check(!overlaps(lane,other),'Conflito com outra rampa. As pistas se sobrepõem.');
+      const touching=Math.abs(lane.x-other.x)*2<=lane.width+other.width &&
+        Math.abs(lane.z-other.z)*2<=lane.depth+other.depth;
+      if(touching && (down || prior.down)){
+        check(prior.axis===axis && prior.down===down && prior[axis]===r[axis] &&
+          level(prior.x,prior.z)===level(x,z),'Conflito com outra rampa. As bordas têm perfis incompatíveis.');
+      }
+    }
     lanes.push(lane);
-    return [x,z,axis];
-  }), level);
-  check(resolved.every(r => Math.abs(r.from-r.to) === elevation.step), 'A rampa precisa ligar células com 3 m de desnível. Confira ou remova a rampa.');
+    return result;
+  });
   const walls=wallsOf(source);
   if(source.walls !== undefined) {
     const available=new Map(walls);
@@ -117,6 +130,11 @@ export function compileRegion(input: unknown) {
       && available.delete(edgeKey(w))), 'Material, posição ou segmento de escarpa inválido.');
   }
   const field = terraceField(edge, level, resolved, null, walls);
+  for(const {x,z,width,depth} of lanes){
+    for(let j=z-depth/2;j<z+depth/2;j++) for(let i=x-width/2;i<x+width/2;i++){
+      check(field.maxSlope(i,j)<=maxSlope,'Inclinação incompatível. Uma face da rampa excede 35°.');
+    }
+  }
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
   const ids = new Set(spawns.map(s => s.id));
@@ -128,6 +146,7 @@ export function compileRegion(input: unknown) {
     const box = (x: number,z: number,w: number,d: number) => ({ x,z,
       width: (c*w+s*d)*p.scale, depth: (s*w+c*d)*p.scale });
     const area = box(p.x,p.z,asset.xyz[0]!,asset.xyz[2]!);
+    if(!generated) check(!lanes.some(b=>overlaps(area,b)),'Conflito da rampa com o objeto '+p.id+'.');
     if (!inside(area) || lanes.some(b => overlaps(area,b)) ||
       field.blocks.some(b => overlaps(area,b))) return false;
     if (generated && (exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
@@ -162,7 +181,7 @@ export function compileRegion(input: unknown) {
     const a = { x: x-dx, z: z-dz }, b = { x: x+dx, z: z+dz };
     const end = region.navigation.move(a,b);
     check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
-      end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado');
+      end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado. Verifique espaço livre nos dois extremos.');
   }
   return { source, field, placements, region, walls };
 }
@@ -173,7 +192,7 @@ export function serializeRegion(source: ForgeSource) {
   // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
   return JSON.stringify(compact(source), [
     'version','id','name','size','seed','contours','levels','ground','cliff','ramps','objects','vegetation',
-    'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
+    'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','asset','scale',
     'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);
 }

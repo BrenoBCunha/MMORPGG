@@ -23,10 +23,11 @@ export const blendFunctions = /* glsl */ `
     return textureGrad(cliffMap,vec3(uv/size,float(layer)),dx/size,dy/size).rgb;
   }
 
-  float neighborPaint(ivec2 pixel) {
+  float neighborPaint(float current,bool lane,ivec2 pixel) {
     ivec2 bound=textureSize(mixMap,0)-ivec2(1);
     vec2 code=floor(texelFetch(mixMap,clamp(pixel,ivec2(0),bound),0).rb*255.+.5);
-    return code.y>0. ? code.y-1. : code.x;
+    if(lane!=(code.y>0.)) return current;
+    return lane ? code.y-1. : code.x;
   }
 
   vec2 edgeOffset(vec2 p,float n){
@@ -78,7 +79,7 @@ export const blendSurface = /* glsl */ `
       if(wy[j]<=0.) continue;
       for(int i=0;i<4;i++){
         if(wx[i]<=0.) continue;
-        int id=int(neighborPaint(first+ivec2(i,j)));
+        int id=int(neighborPaint(floorId,surface.b>0.,first+ivec2(i,j)));
         float weight=wx[i]*wy[j];
         if(id<3) soil[id]+=weight;
         else { stoneWeights[id-3]+=weight; hasRock=true; }
@@ -97,9 +98,9 @@ export const blendSurface = /* glsl */ `
     vec4 ids=vec4(floorId);
     ivec2 here=ivec2(floor(p+regionSize*.5));
     ivec2 shift=ivec2(toward);
-    if(f.x>0.) ids.y=neighborPaint(here+ivec2(shift.x,0));
-    if(f.y>0.) ids.z=neighborPaint(here+ivec2(0,shift.y));
-    if(f.x>0. && f.y>0.) ids.w=neighborPaint(here+shift);
+    if(f.x>0.) ids.y=neighborPaint(floorId,surface.b>0.,here+ivec2(shift.x,0));
+    if(f.y>0.) ids.z=neighborPaint(floorId,surface.b>0.,here+ivec2(0,shift.y));
+    if(f.x>0. && f.y>0.) ids.w=neighborPaint(floorId,surface.b>0.,here+shift);
 
     // Reaproveita as três amostras originais de solo. Na pista, busca cada
     // rocha distinta uma única vez, com gradientes das UV originais.

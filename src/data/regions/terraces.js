@@ -41,7 +41,7 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
   // Uma fileira de vértices irregulares entre os lábios de cada escarpa.
   function vertex(x, z) {
     const r = rampAt(x, z);
-    if (r) return r.from + (r.to-r.from) * (0.5 + ((x-r.x)*r.dx + (z-r.z)*r.dz)/(2*halfRun*halfRun));
+    if (r) return r.from + (r.to-r.from) * (0.5 + ((x-r.x)*r.dx + (z-r.z)*r.dz)/(2*(r.dx*r.dx+r.dz*r.dz)));
     const adjusted=contours?.height(x,z);
     if(adjusted!==undefined) return adjusted;
     const a = level(x-.5,z-.5), b = level(x+.5,z-.5), c = level(x-.5,z+.5), d = level(x+.5,z+.5);
@@ -51,12 +51,12 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
 
   // Reserva a pista inteira e prolonga a transição nos ombros até o piso plano.
   function rampMask(x,z) {
-    const r = rampAt(x,z,1);
+    const r = rampAt(x,z) ?? rampAt(x,z,1);
     if (!r) return 0;
     const along = Math.abs(r.dx ? x-r.x : z-r.z);
     const across = Math.abs(r.dx ? z-r.z : x-r.x);
     if (across <= 2) return 1;
-    return Math.min(1, along/(halfRun-1));
+    return Math.min(1, along/((r.dx||r.dz)-1));
   }
 
   // A máscara contínua cobre cotas intermediárias de uma parede alta.

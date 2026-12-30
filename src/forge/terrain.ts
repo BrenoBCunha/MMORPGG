@@ -1,3 +1,4 @@
+import { rampBounds } from './ramp.ts';
 import { WallMap, cellKey, traceContours } from './contours.ts';
 import { alphabet } from './custom.ts';
 import { materials, tiles } from './catalog.ts';
@@ -37,9 +38,15 @@ export function wallsOf(s:ForgeSource) {
     if(j && s.levels[j-1]![i]!==h) add({x,z:z-2,axis:'z'});
   }
   // Ombros ao lado da pista também podem expor rocha.
-  for(const r of s.ramps) for(const a of [-2,2]) for(const b of [-2,2]) {
-    const x=r.x+a,z=r.z+b;
-    if(Math.max(Math.abs(x),Math.abs(z))<half) add({x,z,axis:r.axis==='x'?'z':'x'});
+  for(const r of s.ramps) for(const side of [-2,2]){
+    const cross=r.axis==='x'?'z':'x';
+    const shared=s.ramps.some(n=>n.axis===r.axis && n.down===r.down &&
+      n[r.axis]===r[r.axis] && n[cross]===r[cross]+2*side);
+    if(shared && r.down) continue;
+    for(const offset of r.down?[2*r.down,6*r.down]:[-2,2]){
+      const x=r.x+(r.axis==='x'?offset:side),z=r.z+(r.axis==='x'?side:offset);
+      if(Math.max(Math.abs(x),Math.abs(z))<half) add({x,z,axis:cross});
+    }
   }
   for(const r of s.ramps) walls.delete(edgeKey(r));
   traceContours(s,walls);
@@ -50,10 +57,7 @@ export function wallAt(walls:WallMap,p:Point) {
   return walls.cells.get(cellKey(Math.floor(p.x),Math.floor(p.z)))?.edge;
 }
 
-export function rampBounds(r:Edge) {
-  const width=r.axis==='x'?6:4, depth=10-width;
-  return {left:r.x-width/2,top:r.z-depth/2,width,depth};
-}
+export { rampBounds } from './ramp.ts';
 
 // A borda final pertence ao próximo metro, como na textura de controle.
 export function rampAt(source:ForgeSource,p:Point) {

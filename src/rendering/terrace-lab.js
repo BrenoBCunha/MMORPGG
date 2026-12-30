@@ -131,7 +131,7 @@ export async function createTerraceLab(params, forge = undefined) {
       ` + shader.fragmentShader.replace('vec2 masks=', `
         vec3 site=vec3(p.x,altitude,p.y);
         // A normal de face saltava na diagonal. Só a projeção usa a normal compartilhada.
-        float cliff=1.-smoothstep(.18,.87,rampWeight);
+        float cliff=${forge?'float(surface.b==0.)':'1.-smoothstep(.18,.87,rampWeight)'};
         ${forge ? `
         // Gradientes locais evitam saltos de mip nas trocas de camada.
         float repeatWall=surface.g==255.?5.7*baseScale.y:3.6*tileScale[int(surface.g)];

@@ -1,3 +1,4 @@
+import { rampBox } from './ramp.ts';
 import type { ForgeSource } from './region.ts';
 import type { Edge } from './terrain.ts';
 
@@ -27,10 +28,11 @@ export class WallMap extends Map<string,Edge>{
 function candidates(s:ForgeSource) {
   const nodes=new Map<number,Cut[]>();
   const half=s.size/2;
+  const lanes=s.ramps.map(rampBox);
   for(let j=1;j<s.levels.length;j++) for(let i=1;i<s.levels.length;i++){
     const x=i*4-half,z=j*4-half;
-    if(s.ramps.some(r=>Math.abs(x-r.x)<=(r.axis==='x'?5:4) &&
-      Math.abs(z-r.z)<=(r.axis==='z'?5:4))) continue;
+    if(lanes.some(r=>Math.abs(x-r.x)<=r.width/2+2 &&
+      Math.abs(z-r.z)<=r.depth/2+2)) continue;
     const h=[s.levels[j-1]![i-1]!,s.levels[j-1]![i]!,s.levels[j]![i-1]!,s.levels[j]![i]!];
     if(new Set(h).size!==2) continue;
     const cuts:Cut[]=[];
