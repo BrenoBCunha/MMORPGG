@@ -39,9 +39,9 @@ export function terraceGrid(field, extent) {
   const toe = new Float32Array(p.count);
   const ramp = new Float32Array(p.count);
   const stride = 2*extent+1;
-  for (let i=stride+1; i<p.count-stride-1; i++) {
-    if (Math.abs(p.getX(i)) === extent) continue;
+  for (let i=0; i<p.count; i++) {
     ramp[i] = field.rampMask(p.getX(i), -p.getY(i));
+    if (Math.abs(p.getX(i)) === extent || Math.abs(p.getY(i)) === extent) continue;
     const adjacent = p.getZ(i-1)+p.getZ(i+1)+p.getZ(i-stride)+p.getZ(i+stride);
     toe[i] = Math.min(1, Math.max(0, (adjacent-4*p.getZ(i))/1.5));
   }

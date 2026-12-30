@@ -1,7 +1,7 @@
 import { randomSequence } from '../world/forest.ts';
 import plan from '../data/regions/village-plan.json' with { type: 'json' };
 import {
-  CanvasTexture,
+  CanvasTexture, Texture, RepeatWrapping, SRGBColorSpace,
   MeshStandardMaterial,
   Mesh,
   PlaneGeometry,
@@ -12,6 +12,24 @@ import {
   ShaderMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+export async function terrainTextures(urls) {
+  const textures = {};
+  await Promise.all(
+    Object.entries(urls).map(async ([name, url]) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const texture = new Texture(image);
+      texture.colorSpace = SRGBColorSpace;
+      texture.wrapS = texture.wrapT = RepeatWrapping;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      textures[name] = texture;
+    }),
+  );
+  return textures;
+}
+
 export function groundLayer(lab, scene, textures, data, size, list) {
   function maskCanvas(size) {
     let canvas = document.createElement(`canvas`);
@@ -20,7 +38,7 @@ export function groundLayer(lab, scene, textures, data, size, list) {
     return ((texture.flipY = false), { texture: texture, ctx: canvas.getContext(`2d`) });
   }
   function paintTerrain(data, extent, trees, underlay) {
-    let resolution = 2048,
+    let resolution = lab.editor ? 512 : 2048,
       scale = resolution / (2 * extent),
       { ctx: ctx, texture: blend } = maskCanvas(resolution);
     (ctx.scale(scale, scale),
@@ -186,6 +204,7 @@ land=vec2(position.x,-position.y);`,
           )));
     };
     lab.shade.value = shade;
+    if (lab.editor) lab.editor.blend = blend;
     const originalLand = material.onBeforeCompile;
     material.onBeforeCompile = (shader) => {
       originalLand(shader);

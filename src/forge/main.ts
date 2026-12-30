@@ -1,8 +1,334 @@
-import { start } from '../main.ts';
-import { parseRegion } from './region.ts';
+import './ui.css';
+import './icons.ts';
+import { Editor, Stroke, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
+import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
+import { View, rampBox } from './view.ts';
 
-void start(async () => {
-  const response = await fetch(import.meta.env.BASE_URL + 'regions/experimental.json');
-  if (!response.ok) throw Error('Região experimental indisponível.');
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const button = (id:string) => el<HTMLButtonElement>(id);
+const buttons = (selector:string) => document.querySelectorAll<HTMLButtonElement>(selector);
+const pressed = (b:HTMLElement,value:boolean) => b.setAttribute('aria-pressed',String(value));
+const help: Record<Tool,string> = {
+  select:'Clique para consultar a célula. O início pode ser definido no ponto exato do clique.',
+  raise:'Eleve 3 m por gesto. Clique ou arraste e solte para aplicar.',
+  lower:'Rebaixe 3 m por gesto. Clique ou arraste e solte para aplicar.',
+  paint:'Aplique a cota escolhida. A diferença entre vizinhas pode chegar a 3 m.',
+  ramp:'Aproxime o cursor da divisa entre dois níveis. Clique para confirmar a faixa dourada.',
+  remove:'Clique sobre uma rampa para recuperar a escarpa original.',
+};
+let view: View;
+let editor: Editor;
+let tool: Tool = 'select', axis: 'x'|'z' = 'x', altitude = 3;
+let selected: Point|undefined;
+let stroke: Stroke|undefined;
+let pan: Point|undefined;
+let pointer: number|undefined;
+let loading = false;
+let timer = 0;
+const width = el<HTMLInputElement>('width');
+const test = el('test');
+const dimension = el<HTMLSelectElement>('dimension');
+const file = el<HTMLInputElement>('input');
+const dialog = (id:string) => el<HTMLDialogElement>(id);
+const busy = () => loading || pointer !== undefined || !test.hidden;
+
+function notice(message='',persist=false) {
+  clearTimeout(timer);
+  el('notice').textContent=message;
+  if(!persist && message) timer=window.setTimeout(()=>notice(),5000);
+}
+function error(reason:unknown) {
+  notice(reason instanceof Error ? reason.message : 'Operação inválida.');
+}
+function info() {
+  const {source}=editor.map;
+  el('name').textContent=source.name;
+  el('size').textContent=`${source.size} × ${source.size} m`;
+  el('count').textContent=String(source.ramps.length);
+  el('dirty').textContent=editor.dirty?'Não salvo':'';
+  document.title=(editor.dirty?'* ':'')+source.name+' · World Forge';
+  button('undo').disabled=!editor.undoStack.length;
+  button('redo').disabled=!editor.redoStack.length;
+  button('spawn').disabled=!selected;
+  el('cell').textContent=selected ?
+    `X ${selected.x.toFixed(2)}　Z ${selected.z.toFixed(2)} · ${levelAt(selected)} m` :
+    'Nenhuma célula selecionada';
+}
+function levelAt(p:Point) {
+  const s=editor.map.source;
+  const i=Math.floor((p.x+s.size/2)/4),j=Math.floor((p.z+s.size/2)/4);
+  return s.levels[j]![i]!;
+}
+function properties() {
+  for(const b of buttons('[data-tool]')) {
+    const active=b.dataset.tool===tool;
+    pressed(b,active);
+    if(active) el('tool').textContent=b.title;
+  }
+  for(const b of buttons('[data-axis]')) pressed(b,b.dataset.axis===axis);
+  for(const b of buttons('#levels button')) pressed(b,Number(b.value)===altitude);
+  el('help').textContent=help[tool];
+  el('brush').hidden=!['raise','lower','paint'].includes(tool);
+  el('orientation').hidden=tool!=='ramp';
+  el('paint').hidden=tool!=='paint';
+  el('selection').hidden=tool!=='select';
+  el('brushSize').textContent=width.value+' × '+width.value+' células';
+  pressed(button('top'),view.top);
+  pressed(button('iso'),!view.top);
+  pressed(button('grid'),view.grid.value);
+  pressed(button('blocks'),view.blocks);
+  pressed(button('heights'),view.heights);
+  view.highlight();
+}
+
+async function vale() {
+  const response=await fetch(import.meta.env.BASE_URL+'regions/experimental.json');
+  if(!response.ok) throw Error('Não foi possível abrir o Vale das Três Alturas.');
   return parseRegion(await response.text());
-});
+}
+async function replace(read:()=>Promise<CompiledRegion>) {
+  if(busy()) return;
+  loading=true;
+  document.body.inert=true;
+  notice('Carregando terreno…',true);
+  try {
+    const next=await read();
+    if(editor?.dirty && !confirm('Descartar as alterações não salvas e substituir o mapa?')) {
+      notice();
+      return;
+    }
+    await view.load(next);
+    editor=new Editor(next);
+    tool='select';
+    selected=undefined;
+    info();
+    properties();
+    status();
+    notice();
+  } catch(e) {
+    notice('Não foi possível abrir o mapa. '+(e instanceof Error?e.message:''),!editor);
+  } finally {
+    document.body.inert=false;
+    loading=false;
+  }
+}
+
+function change(action:()=>void) {
+  try {
+    action();
+    view.update(editor.map);
+    view.highlight();
+    info();
+    status();
+    notice();
+  } catch(e) {
+    view.annotate();
+    error(e);
+  }
+}
+
+function status(p?:Point) {
+  const {source,region,field}=editor.map;
+  const walk=p && region.navigation.isWalkable(p);
+  el('coords').textContent=p?`X ${p.x.toFixed(2)}　 Z ${p.z.toFixed(2)}`:'X —　 Z —';
+  el('alt').textContent=p?`Altitude ${field.height(p.x,p.z).toFixed(2)} m · Cota ${levelAt(p)} m`:'Altitude —';
+  el('walk').textContent=p?(walk?'Transitável':'Bloqueado'):'';
+  el('walk').style.color=walk?'#83dbc1':'#ff997f';
+  const i=p?Math.floor((p.x+source.size/2)/4):0,j=p?Math.floor((p.z+source.size/2)/4):0;
+  const names:Record<string,string>={grass:'Grama',earth:'Terra',stone:'Pedra'};
+  el('material').textContent=p?(rampAt(source,p)?'Rampa':names[source.ground[j]![i]!]!):'Terreno';
+}
+
+function hover(p?:Point) {
+  status(p);
+  if(!p) {view.highlight(); if(stroke) stroke.previous=undefined; return;}
+  if(tool==='ramp' || tool==='remove') {
+    const r=tool==='ramp'?snapRamp(p,axis):rampAt(editor.map.source,p);
+    if(r) {view.highlight(rampBox(r)); return;}
+  }
+  const c=cell(p);
+  const d=el('brush').hidden?4:4*Number(width.value);
+  view.highlight({...c,width:d,depth:d});
+  if(stroke && (tool==='raise'||tool==='lower'||tool==='paint')) {
+    const points=stroke.apply(c,tool,Number(width.value),altitude);
+    if(points.length) view.preview(points);
+  }
+}
+function finish(cancel=false) {
+  const drawing=stroke;
+  stroke=undefined;
+  pan=undefined;
+  pointer=undefined;
+  if(!drawing) return;
+  if(cancel || !drawing.changed) { view.annotate(); return; }
+  change(()=>editor.commit(drawing.draft));
+}
+function bindView() {
+  const host=view.host;
+  host.oncontextmenu=e=>e.preventDefault();
+  host.onwheel=e=>{
+    e.preventDefault();
+    if(!busy()) view.zoom(Math.exp(Math.sign(e.deltaY)*.14));
+  };
+  host.onpointerdown=e=>{
+    if(busy()) return;
+    const p=view.pick(e);
+    if(e.button===1 || e.button===2) pan={x:e.clientX,z:e.clientY};
+    else if(e.button!==0 || !p) return;
+    else if(tool==='select') {
+      selected={x:p.x,z:p.z};
+      view.select(cell(p));
+      info();
+      hover(p);
+      return;
+    } else if(tool==='ramp' || tool==='remove') {
+      const s=editor.map.source;
+      const r=tool==='ramp'?snapRamp(p,axis):rampAt(s,p);
+      if(r) change(()=>editor.commit(withRamp(s,r,tool==='remove')));
+      else notice('Nenhuma rampa neste ponto.');
+      return;
+    } else stroke=new Stroke(editor.map.source);
+    pointer=e.pointerId;
+    host.setPointerCapture(pointer);
+    if(!pan) hover(p);
+  };
+  host.onpointermove=e=>{
+    if(loading || !editor || (pointer!==undefined && pointer!==e.pointerId)) return;
+    if(pan) {
+      view.pan(e.clientX-pan.x,e.clientY-pan.z);
+      pan={x:e.clientX,z:e.clientY};
+    } else hover(view.pick(e));
+  };
+  host.onpointerup=e=>{
+    if(pointer!==e.pointerId) return;
+    if(stroke) hover(view.pick(e));
+    finish();
+  };
+  host.onlostpointercapture=host.onpointercancel=e=>{ if(e.pointerId===pointer) finish(true); };
+  host.onpointerleave=()=>{ if(editor && pointer===undefined) hover(); };
+  window.addEventListener('blur',()=>finish(true));
+}
+
+function save() {
+  try {
+    const source=editor.map.source;
+    const link=document.createElement('a');
+    link.download=source.id.replace(/[^a-z0-9_-]/gi,'_')+'.json';
+    link.href=URL.createObjectURL(new Blob([serializeRegion(source)],{type:'application/json'}));
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    editor.saved=source;
+    info();
+    notice('Download do JSON iniciado.');
+  } catch(e) { error(e); }
+}
+function play() {
+  try {
+    const key=crypto.randomUUID();
+    sessionStorage.setItem('forge:'+key,serializeRegion(editor.map.source));
+    const frame=document.createElement('iframe');
+    frame.title='Teste jogável';
+    frame.src='./index.html?forgeTest='+key;
+    frame.onload=()=>frame.focus();
+    test.hidden=false;
+    test.append(frame);
+    button('back').onclick=()=>{
+      frame.remove();
+      sessionStorage.removeItem('forge:'+key);
+      test.hidden=true;
+      view.draw();
+    };
+  } catch(e) { error(e); }
+}
+
+function setup() {
+  for(const size of sizes) dimension.add(new Option(`${size} × ${size} m`,String(size)));
+  dimension.value='128';
+  for(const h of [-3,0,3,6,9]) {
+    const b=document.createElement('button');
+    b.textContent=b.value=String(h);
+    b.onclick=()=>{ altitude=h; properties(); };
+    el('levels').append(b);
+  }
+  for(const b of buttons('[data-tool]')) b.onclick=()=>{
+    if(busy()) return;
+    tool=b.dataset.tool as Tool;
+    properties();
+  };
+  for(const b of buttons('[data-axis]')) b.onclick=()=>{axis=b.dataset.axis==='x'?'x':'z';properties();};
+  width.oninput=properties;
+  button('spawn').onclick=()=>{
+    if(!selected) return;
+    const s=editor.map.source;
+    const spawns=s.spawns.map(p=>p.id===s.start?{...p,...selected}:p);
+    change(()=>editor.commit({...s,spawns}));
+  };
+  for(const id of ['iso','top']) button(id).onclick=()=>{
+    view.top=id==='top';
+    properties();
+    view.draw();
+  };
+  button('grid').onclick=()=>{view.grid.value=!view.grid.value;properties();};
+  for(const key of ['blocks','heights'] as const) button(key).onclick=()=>{
+    view[key]=!view[key];
+    properties();
+    view.annotate();
+  };
+  button('fit').onclick=()=>view.fit();
+  button('in').onclick=()=>view.zoom(.8);
+  button('out').onclick=()=>view.zoom(1.25);
+  button('new').onclick=()=>dialog('create').showModal();
+  button('open').onclick=()=>dialog('load').showModal();
+  for(const b of buttons('[data-close]')) b.onclick=()=>b.closest('dialog')!.close();
+  el('form').onsubmit=e=>{
+    e.preventDefault();
+    const name=el<HTMLInputElement>('title').value.trim();
+    if(!name) {el<HTMLInputElement>('title').focus();return;}
+    dialog('create').close();
+    void replace(async()=>{
+      const s=createRegion(Number(dimension.value));
+      s.name=name;
+      // Fora do cruzamento de quatro células, inclusive no mapa mínimo.
+      s.spawns[0] = {...s.spawns[0]!,x:2,z:2};
+      s.id=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+      return compileRegion(s);
+    });
+  };
+  button('file').onclick=()=>file.click();
+  file.onchange=()=>{
+    const f=file.files?.[0];
+    if(!f) return;
+    dialog('load').close();
+    file.value='';
+    void replace(async()=>parseRegion(await f.text()));
+  };
+  button('vale').onclick=()=>{ dialog('load').close(); void replace(vale); };
+  button('save').onclick=save;
+  button('undo').onclick=()=>change(()=>editor.history(false));
+  button('redo').onclick=()=>change(()=>editor.history(true));
+  button('play').onclick=play;
+  window.addEventListener('beforeunload',e=>{
+    if(editor?.dirty){e.preventDefault();e.returnValue=true;}
+  });
+  window.addEventListener('keydown',e=>{
+    if(!editor || busy() || document.querySelector('dialog[open]')) return;
+    const k=e.key.toLowerCase();
+    if(e.ctrlKey || e.metaKey) {
+      const id= k==='s'?'save':k==='y'||(k==='z'&&e.shiftKey)?'redo':k==='z'?'undo':null;
+      if(id){e.preventDefault();button(id).click();}
+    } else if(k==='f'||k==='g') button(k==='f'?'fit':'grid').click();
+    else if(/^[1-6]$/.test(k)) buttons('[data-tool]')[Number(k)-1]?.click();
+    else if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k)) {
+      e.preventDefault();
+      view.pan(k==='arrowleft'?28:k==='arrowright'?-28:0,k==='arrowup'?28:k==='arrowdown'?-28:0);
+    }
+  });
+  bindView();
+}
+try {
+  view=new View(el('view'),el<HTMLCanvasElement>('mini'));
+  setup();
+  void replace(vale);
+} catch(e) {
+  notice('Falha ao iniciar o World Forge. Confira o suporte ao WebGL. '+String(e),true);
+}

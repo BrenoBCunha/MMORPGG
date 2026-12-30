@@ -18,6 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.7.1]] — editor de relevo, histórico, importação e teste jogável.
 - [[M2.7.0]] — World Forge, formato das regiões, catálogo e prova jogável.
 - [[M2.6.4-R3]] — correção homologada de materiais nos cantos e nas laterais das rampas, com comparativos.
 - [[M2.6.4-R2]] — retorno ao relevo interpolado com rampas de 6 m. Histórico em [[M2.6.4]] e [[M2.6.4-R]].

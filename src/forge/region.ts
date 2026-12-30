@@ -51,8 +51,9 @@ export function compileRegion(input: unknown) {
   check(material(source.cliff, 'cliff') && ground.every(row => row.every(id => material(id, 'ground'))),
     'Material desconhecido');
   for (const [j,row] of levels.entries()) for (const [i,h] of row.entries()) {
-    check([-3,0,3,6,9].includes(h) && Math.abs(h-(row[i-1] ?? h)) <= 3 &&
-      Math.abs(h-(levels[j-1]?.[i] ?? h)) <= 3, 'Desnível inválido');
+    check([-3,0,3,6,9].includes(h), 'Altitude fora dos níveis permitidos (−3 a 9 m).');
+    check(Math.abs(h-(row[i-1] ?? h)) <= 3 &&
+      Math.abs(h-(levels[j-1]?.[i] ?? h)) <= 3, 'O desnível entre células vizinhas não pode ultrapassar 3 m.');
   }
   function inside({ x,z,width,depth }: Rect) {
     return [x,z,width,depth].every(Number.isFinite) && width > 0 && depth > 0 &&
@@ -71,7 +72,7 @@ export function compileRegion(input: unknown) {
     lanes.push(lane);
     return [x,z,axis];
   }), level);
-  check(resolved.every(r => Math.abs(r.from-r.to) === 3), 'Rampa exige dois níveis adjacentes');
+  check(resolved.every(r => Math.abs(r.from-r.to) === 3), 'A rampa precisa ligar células com 3 m de desnível. Confira ou remova a rampa.');
   const field = terraceField(edge, level, resolved);
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
@@ -126,7 +127,12 @@ export function compileRegion(input: unknown) {
 export type CompiledRegion = ReturnType<typeof compileRegion>;
 export function serializeRegion(source: ForgeSource) {
   compileRegion(source);
-  return JSON.stringify(source);
+  // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
+  return JSON.stringify(source, [
+    'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
+    'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
+    'yaw','width','depth','count','headingDegrees',
+  ]);
 }
 export function parseRegion(json: string) {
   return compileRegion(JSON.parse(json));

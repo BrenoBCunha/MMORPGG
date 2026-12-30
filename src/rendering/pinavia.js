@@ -13,10 +13,8 @@ import {
   Group,
   OrthographicCamera,
   NearestFilter,
-  SRGBColorSpace,
   Color,
   Float32BufferAttribute,
-  RepeatWrapping,
 } from 'three';
 import { GLTFLoader as Loader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -30,7 +28,7 @@ import {
   inPlot,
 } from '../data/regions/village.js';
 import { landscape } from './landscape.ts';
-import { groundLayer } from './village-ground.js';
+import { groundLayer, terrainTextures } from './village-ground.js';
 import './pinavia.css';
 /** @param {import('../forge/region.ts').CompiledRegion} [forge] */
 export async function createPinavia(forge) {
@@ -52,20 +50,7 @@ export async function createPinavia(forge) {
     ['bosque', 'sprites', 'village', 'terrain'].map(pack),
   );
   const files = { ...base, ...placements };
-  const textures = {};
-  await Promise.all(
-    Object.entries(urls).map(async ([name, url]) => {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const texture = new Texture(image);
-      texture.colorSpace = SRGBColorSpace;
-      texture.wrapS = texture.wrapT = RepeatWrapping;
-      texture.anisotropy = 4;
-      texture.needsUpdate = true;
-      textures[name] = texture;
-    }),
-  );
+  const textures = await terrainTextures(urls);
   function mount(world, data, trees) {
     if (forge) {
       const size = data.halfSize + 48;

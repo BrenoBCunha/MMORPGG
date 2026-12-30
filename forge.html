@@ -1,1 +1,96 @@
-<!-- game-shell -->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>World Forge</title>
+  <link rel="icon" href="data:,">
+  <link rel="license" href="./pinavia/CREDITOS.txt">
+</head>
+<body>
+  <header>
+    <div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 2 37 12v16L20 38 3 28V12Z M3 26l11-15 7 10 5-6 11 12M8 30l7-9 7 10 5-6 5 6"/></svg>World Forge</div>
+    <button id="new" data-icon="new">Novo</button>
+    <button id="open" data-icon="open">Abrir</button>
+    <button id="save" data-icon="save" title="Ctrl + S">Salvar</button>
+    <i></i>
+    <button id="undo" data-icon="undo" title="Ctrl + Z">Desfazer</button>
+    <button id="redo" data-icon="redo" title="Ctrl + Y">Refazer</button>
+    <button id="play" class="primary" data-icon="play">Testar mapa</button>
+  </header>
+  <aside class="left">
+    <h2>Ferramentas</h2>
+    <nav>
+      <button data-tool="select" data-icon="select">Selecionar<kbd>1</kbd></button>
+      <h3>Relevo</h3>
+      <button data-tool="raise" data-icon="raise">Elevar<kbd>2</kbd></button>
+      <button data-tool="lower" data-icon="lower">Rebaixar<kbd>3</kbd></button>
+      <button data-tool="paint" data-icon="paint">Fixar altitude<kbd>4</kbd></button>
+      <h3>Rampas</h3>
+      <button data-tool="ramp" data-icon="ramp">Posicionar<kbd>5</kbd></button>
+      <button data-tool="remove" data-icon="remove">Remover<kbd>6</kbd></button>
+    </nav>
+    <div class="future"><h3>Em breve</h3>
+      <span data-icon="layers">Materiais</span><span data-icon="tree">Vegetação</span>
+      <span data-icon="home">Estruturas</span><span data-icon="cube">Objetos</span>
+    </div>
+  </aside>
+  <main>
+    <div id="view"></div>
+    <div class="bar cameras">
+      <button id="iso" data-icon="iso">Isométrica</button><button id="top" data-icon="top">Superior</button>
+    </div>
+    <div class="bar overlays">
+      <button id="grid" data-icon="grid" title="Grade de 4 m (G)">Grade</button>
+      <button id="heights" data-icon="layers" title="Cotas por célula">Altitudes</button>
+      <button id="blocks" data-icon="block" title="Obstáculos e restrições">Bloqueios</button>
+    </div>
+    <div id="notice" role="status">Carregando terreno…</div>
+    <div class="bar zoom">
+      <button id="fit" data-icon="fit" title="Enquadrar mapa (F)" aria-label="Enquadrar mapa"></button>
+      <button id="out" aria-label="Afastar">−</button><output id="zoom"></output><button id="in" aria-label="Aproximar">+</button>
+    </div>
+    <div class="hint">Arraste com o botão direito para mover · Roda para zoom</div>
+  </main>
+  <aside class="right">
+    <section>
+      <h2>Propriedades</h2>
+      <strong id="tool"></strong>
+      <p id="help"></p>
+      <div id="brush">
+        <label for="width">Pincel <output id="brushSize"></output></label>
+        <input id="width" type="range" min="1" max="9" step="2" value="1">
+        <div id="paint"><h3>Altitude alvo (m)</h3><div class="choices" id="levels"></div></div>
+      </div>
+      <div id="orientation"><h3>Orientação</h3><div class="choices"><button data-axis="x">Eixo X</button><button data-axis="z">Eixo Z</button></div><p>6 × 4 m · Desnível de 3 m</p></div>
+      <div id="selection"><p id="cell">Nenhuma célula selecionada</p><button id="spawn" data-icon="pin">Definir início aqui</button></div>
+    </section>
+    <section class="region">
+      <h2>Região <small id="dirty"></small></h2>
+      <strong id="name"></strong>
+      <dl><dt>Dimensões</dt><dd id="size"></dd><dt>Grade</dt><dd>4 × 4 m</dd><dt>Rampas</dt><dd id="count"></dd></dl>
+      <canvas id="mini" width="320" height="320" title="Clique para mover a câmera"></canvas>
+      <div class="legend"><span>Início</span><span>Rampa</span></div>
+    </section>
+  </aside>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.1</b></footer>
+  <dialog id="create">
+    <form id="form">
+      <strong>Novo mapa</strong>
+      <label for="title">Nome da região</label><input id="title" required maxlength="80" value="Nova região">
+      <label for="dimension">Dimensões</label><select id="dimension"></select>
+      <p>Grama plana a 0 m, sem objetos ou vegetação.</p>
+      <div class="actions"><button type="button" data-close>Cancelar</button><button class="primary">Criar mapa</button></div>
+    </form>
+  </dialog>
+  <dialog id="load">
+    <strong>Abrir região</strong><p>Escolha um arquivo do World Forge ou abra o mapa de exemplo.</p>
+    <button id="file" data-icon="open">Importar JSON v1</button>
+    <input hidden type="file" id="input" accept=".json,application/json">
+    <button id="vale" data-icon="iso">Vale das Três Alturas</button>
+    <div class="actions"><button data-close>Cancelar</button></div>
+  </dialog>
+  <div id="test" hidden><button id="back" data-icon="undo">Voltar ao editor</button></div>
+  <script type="module" src="./src/forge/main.ts"></script>
+</body>
+</html>

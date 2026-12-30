@@ -11,6 +11,8 @@ const views = [
   ['Leste', 42, 18], ['Ponte', 29.5, 10], ['Oeste', -38, 26],
 ];
 
+/** @param {URLSearchParams} params
+ * @param {import('../forge/region.ts').CompiledRegion} [forge] */
 export async function createTerraceLab(params, forge = undefined) {
   const flat = params.get('plano') === '1';
   const lighting = { value: Math.max(0, ['A','B','C'].indexOf(params.get('luz'))) };
@@ -28,6 +30,7 @@ export async function createTerraceLab(params, forge = undefined) {
   const x = Number(params.get('x')), z = Number(params.get('z'));
   const lab = {
     ...field,
+    dispose() { textures.forEach(t => t.dispose()); },
     ...bridgePicking(() => floor, 0),
     ...(forge && { plank: () => 0 }),
     deck: 0,

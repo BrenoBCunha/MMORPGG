@@ -114,7 +114,11 @@ export async function start(loadForge?: () => Promise<import('./forge/region.ts'
 
     const destination = world.pointAt(event.clientX, event.clientY);
     if (destination) {
-      hud.setBlocked(!session.moveTo(destination));
+      const found = session.moveTo(destination);
+      const end = session.destination();
+      // O A* pode escolher a borda acessível mais próxima de uma área isolada.
+      const projected = forge && end && Math.hypot(end.x-destination.x,end.z-destination.z) > .001;
+      hud.setBlocked(!found || !!projected);
     }
   });
 

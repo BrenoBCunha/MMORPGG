@@ -1,0 +1,284 @@
+import {
+  CanvasTexture, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial,
+  OrthographicCamera, Raycaster, Scene, Vector2, Vector3, Vector4, WebGLRenderer,
+  type Texture,
+} from 'three';
+import settings from '../data/prototype.json' with { type: 'json' };
+import { createTerraceLab } from '../rendering/terrace-lab.js';
+import { terraceGrid } from '../rendering/terrace-grid.js';
+import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
+import type { CompiledRegion } from './region.ts';
+import type { Point, Ramp } from './edit.ts';
+import { assets } from './catalog.ts';
+
+type Area = Point & { width: number; depth: number };
+type Floor = Mesh<ReturnType<typeof terraceGrid>, MeshStandardMaterial>;
+const colors = ['#496c65','#73935c','#a5ae67','#ccae69','#e4ce97'];
+const unit = (v: number) => v.toLocaleString('pt-BR',{ maximumFractionDigits: 1 });
+
+export class View {
+  host: HTMLElement;
+  mini: HTMLCanvasElement;
+  scene = new Scene();
+  renderer = new WebGLRenderer({ alpha:true, antialias:true });
+  camera = new OrthographicCamera(-1,1,1,-1,.1,1200);
+  ray = new Raycaster();
+  target = new Vector3();
+  span = 32;
+  top = false;
+  grid = { value:true };
+  heights = false;
+  blocks = false;
+  hover = { value:new Vector4() };
+  selected = { value:new Vector4() };
+  map!: CompiledRegion;
+  floor?: Floor;
+  private frame = 0;
+  private clearFloor = () => {};
+  private overlay = document.createElement('canvas');
+  private marks = new CanvasTexture(this.overlay);
+  private textures = fetch(import.meta.env.BASE_URL+'pinavia/terrain.json')
+    .then(r => r.json()).then(terrainTextures);
+
+  constructor(host: HTMLElement, mini: HTMLCanvasElement) {
+    this.host = host;
+    this.mini = mini;
+    this.marks.flipY = false;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    host.append(this.renderer.domElement);
+    const sun = new DirectionalLight(0xffe6c4,2.22);
+    sun.position.set(-24,31,18);
+    this.scene.add(sun,new HemisphereLight(0xe4eefc,0x877556,1.06));
+    new ResizeObserver(() => this.draw()).observe(host);
+    mini.onclick = e => {
+      const bounds = mini.getBoundingClientRect();
+      const size = this.map.source.size;
+      this.target.set(((e.clientX-bounds.left)/bounds.width-.5)*size,this.target.y,
+        ((e.clientY-bounds.top)/bounds.height-.5)*size);
+      this.draw();
+    };
+  }
+
+  async load(map: CompiledRegion) {
+    const [maps,relief] = await Promise.all([this.textures,createTerraceLab(new URLSearchParams(),map)]);
+    const edge = map.source.size/2;
+    const zero = {value:0}, none = {value:null};
+    const lab = { forge:map, relief, editor:{} as { blend?:Texture }, shade:{value:null as Texture|null},
+      foundation:none, strength:zero, reach:{value:1}, contact:zero, cast:zero, canopy:none, weight:zero };
+    const layer = new Scene();
+    groundLayer(lab,layer,maps,map.region.data,edge,[]);
+    const floor = layer.children[0] as Floor;
+    const base = floor.material.onBeforeCompile;
+    floor.material.onBeforeCompile = (shader,renderer) => {
+      base.call(floor.material,shader,renderer);
+      Object.assign(shader.uniforms, { showGrid:this.grid, hoverBox:this.hover,
+        selectedBox:this.selected, marks:{value:this.marks} });
+      shader.fragmentShader = `
+        uniform bool showGrid;
+        uniform vec4 hoverBox,selectedBox;
+        uniform sampler2D marks;
+        float outline(vec4 box,vec2 p){
+          vec2 d=(box.zw*.5-abs(p-box.xy))/max(fwidth(p),vec2(.0001));
+          return box.z>0. ? 1.-smoothstep(.5,1.7,abs(min(d.x,d.y))) : 0.;
+        }
+      ` + shader.fragmentShader.replace('diffuseColor.rgb*=ground;',`
+        if(showGrid){
+          vec2 lines=abs(fract(p*.25+.5)-.5)/max(fwidth(p*.25),vec2(.0001));
+          ground=mix(ground,vec3(.025,.04,.05),.72*(1.-smoothstep(.05,1.,min(lines.x,lines.y))));
+        }
+        vec4 ink=texture2D(marks,mapUV);
+        ground=mix(ground,ink.rgb,ink.a);
+        ground=mix(ground,vec3(.3,.9,1.),outline(selectedBox,p));
+        if(all(lessThan(abs(p-hoverBox.xy),hoverBox.zw*.5))) ground+=vec3(.24,.17,.045);
+        ground=mix(ground,vec3(1.,.73,.21),outline(hoverBox,p));
+        diffuseColor.rgb*=ground;`);
+    };
+    this.clearFloor();
+    this.clearFloor = () => {
+      this.scene.remove(floor);
+      floor.geometry.dispose();
+      floor.material.dispose();
+      lab.editor.blend?.dispose();
+      lab.shade.value?.dispose();
+      relief.dispose();
+    };
+    this.floor = floor;
+    this.scene.add(floor);
+    this.overlay.width = this.overlay.height = Math.min(2048,map.source.size*12);
+    this.marks.dispose();
+    this.marks = new CanvasTexture(this.overlay);
+    this.marks.flipY = false;
+    this.map = map;
+    this.highlight();
+    this.select();
+    this.fit();
+    this.annotate();
+  }
+
+  update(map: CompiledRegion) {
+    const floor = this.floor!;
+    const next = terraceGrid(map.field,map.source.size/2);
+    floor.geometry.dispose();
+    floor.geometry = next;
+    this.target.y += (map.field.max+map.field.min-this.map.field.max-this.map.field.min)/2;
+    this.map = map;
+    this.annotate();
+  }
+
+  annotate() {
+    const {region,field,source,placements} = this.map;
+    const size = source.size;
+    const ctx = this.overlay.getContext('2d')!;
+    const mini = this.mini.getContext('2d')!;
+    for (const c of [ctx,mini]) {
+      const k = c.canvas.width/size;
+      c.setTransform(k,0,0,k,c.canvas.width/2,c.canvas.height/2);
+      c.clearRect(-size/2,-size/2,size,size);
+    }
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.font='bold 1.15px sans-serif';
+    for (const [j,row] of source.levels.entries()) for (const [i,h] of row.entries()) {
+      const x = i*4-size/2,z = j*4-size/2;
+      mini.fillStyle=colors[h/3+1]!;
+      mini.fillRect(x,z,4.02,4.02);
+      if (this.heights) {
+        ctx.fillStyle='#10202cbb';
+        ctx.fillRect(x+1,z+1.25,2,1.5);
+        ctx.fillStyle='white';
+        ctx.fillText(String(h),x+2,z+2);
+      }
+    }
+    function fill(c: CanvasRenderingContext2D, b: Area, color: string) {
+      c.fillStyle=color;
+      c.fillRect(b.x-b.width/2,b.z-b.depth/2,b.width,b.depth);
+    }
+    for (const b of region.data.objects) {
+      fill(ctx,b,b.kind==='house'?'#583d25ea':'#23302dd0');
+      fill(mini,b,'#263238');
+    }
+    for (const p of placements) {
+      const a = assets.get(p.asset)!;
+      if (a.category !== 'tree' && a.category !== 'plant') continue;
+      ctx.beginPath();
+      ctx.fillStyle=a.category==='tree'?'#103628':'#28432290';
+      ctx.arc(p.x,p.z,(a.category==='tree'?.67:.19)*p.scale,0,Math.PI*2);
+      ctx.fill();
+    }
+    if (this.blocks) for (const b of [...field.blocks,...source.blocked,...region.data.objects])
+      fill(ctx,b,'#ef3535bc');
+    for (const r of source.ramps) {
+      const b = rampBox(r);
+      fill(mini,b,'#ffca60');
+      fill(ctx,b,'#ffc65b55');
+      ctx.save();
+      ctx.translate(r.x,r.z);
+      if (r.axis==='z') ctx.rotate(Math.PI/2);
+      ctx.strokeStyle='#ffce77';
+      ctx.lineWidth=.13;
+      ctx.strokeRect(-2.92,-1.92,5.84,3.84);
+      for (let x=-2;x<=2;x++) ctx.fillRect(x-.05,-1.8,.1,3.6);
+      ctx.restore();
+    }
+    for (const c of [ctx,mini]) {
+      const r = c===mini ? Math.max(.5,size/60) : .68;
+      c.beginPath();
+      c.arc(region.spawn.x,region.spawn.z,r,0,Math.PI*2);
+      c.fillStyle='#39fbd3';
+      c.fill();
+      c.strokeStyle='#0e3934';
+      c.lineWidth=r*.26;
+      c.stroke();
+    }
+    this.marks.needsUpdate=true;
+    this.draw();
+  }
+
+  preview(points: Point[]) {
+    const ctx=this.overlay.getContext('2d')!;
+    ctx.fillStyle='#ffcd7288';
+    for (const p of points) ctx.fillRect(p.x-2,p.z-2,4,4);
+    if (points.length) {
+      this.marks.needsUpdate=true;
+      this.draw();
+    }
+  }
+
+  select(p?: Point) {
+    this.selected.value.set(p?.x??0,p?.z??0,p?4:0,4);
+    this.draw();
+  }
+  highlight(b?: Area) {
+    this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,b?.depth??0);
+    this.draw();
+  }
+  fit() {
+    const { min,max } = this.map.field;
+    this.target.set(0,(min+max)/2,0);
+    const aspect=this.host.clientWidth/this.host.clientHeight;
+    const size=this.map.source.size;
+    this.span=this.top ? 1.18*size*Math.max(1,1/aspect)
+      : 1.08*Math.max(size*Math.SQRT2/aspect,size+.82*(max-min));
+    this.draw();
+  }
+  zoom(factor: number) {
+    this.span=MathUtils.clamp(this.span*factor,5,850);
+    this.draw();
+  }
+  pan(dx:number,dy:number) {
+    const k=this.span/this.host.clientHeight;
+    const angle=this.top ? 0 : MathUtils.degToRad(settings.camera.azimuthDegrees);
+    const s=Math.sin(angle),c=Math.cos(angle);
+    const v=dy/(this.top ? 1 : Math.sin(MathUtils.degToRad(settings.camera.elevationDegrees)));
+    this.target.x-=k*(dx*c+v*s);
+    this.target.z-=k*(v*c-dx*s);
+    const edge=this.map.source.size/2;
+    this.target.x=MathUtils.clamp(this.target.x,-edge,edge);
+    this.target.z=MathUtils.clamp(this.target.z,-edge,edge);
+    this.draw();
+  }
+  private project() {
+    const {clientWidth:w,clientHeight:h}=this.host;
+    const a=this.span/2,b=a*w/h;
+    const cam=this.camera;
+    Object.assign(cam,{left:-b,right:b,top:a,bottom:-a});
+    if(this.top) {
+      cam.up.set(0,0,-1);
+      cam.position.set(0,600,0);
+    } else {
+      cam.up.set(0,1,0);
+      cam.position.setFromSphericalCoords(600,MathUtils.degToRad(90-settings.camera.elevationDegrees),
+        MathUtils.degToRad(settings.camera.azimuthDegrees));
+    }
+    cam.position.add(this.target);
+    cam.lookAt(this.target);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+  }
+  pick(e: PointerEvent) {
+    if (!this.floor) return;
+    const rect=this.host.getBoundingClientRect();
+    this.project();
+    this.floor.updateMatrixWorld();
+    this.ray.setFromCamera(new Vector2((e.clientX-rect.left)*2/rect.width-1,
+      1-(e.clientY-rect.top)*2/rect.height),this.camera);
+    const p=this.ray.intersectObject(this.floor,false)[0]?.point;
+    if (p && Math.max(Math.abs(p.x),Math.abs(p.z))<this.map.source.size/2) return p;
+  }
+  draw() {
+    if (this.frame) return;
+    this.frame=requestAnimationFrame(()=>{
+      this.frame=0;
+      const {clientWidth:w,clientHeight:h}=this.host;
+      if(!this.floor || !w || !h) return;
+      this.project();
+      const canvas=this.renderer.domElement;
+      if(canvas.clientWidth!==w || canvas.clientHeight!==h) this.renderer.setSize(w,h);
+      this.renderer.render(this.scene,this.camera);
+      document.getElementById('zoom')!.textContent=unit(100*settings.camera.viewHeight/this.span)+'%';
+    });
+  }
+}
+export function rampBox(r: Ramp) {
+  return { ...r,width:r.axis==='x'?6:4,depth:r.axis==='x'?4:6 };
+}
