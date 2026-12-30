@@ -1,4 +1,5 @@
-import { materials, tiles, paintCodes } from './catalog.ts';
+import { alphabet } from './custom.ts';
+import { materials, tiles } from './catalog.ts';
 import type { ForgeSource } from './region.ts';
 
 export const elevation = { min:-6, max:18, step:3 } as const;
@@ -70,15 +71,20 @@ export function rampAt(source:ForgeSource,p:Point) {
 // Ponto e sufixo ausente herdam o material anterior à pintura métrica.
 function codeAt(line:string|undefined,index:number,base:number) {
   const c=line?.[index];
-  return !c || c==='.' ? base : paintCodes.indexOf(c);
+  return !c || c==='.' ? base : alphabet.indexOf(c);
+}
+
+function indexOf(s:ForgeSource,ids:string[],id:string){
+  const index=ids.indexOf(id);
+  return index>=0?index:ids.length+(s.custom?.findIndex(m=>m.id===id)??-1);
 }
 
 export function groundCode(s:ForgeSource,i:number,j:number) {
-  return codeAt(s.groundPaint?.[j],i,floors.indexOf(s.ground[j>>2]![i>>2]!));
+  return codeAt(s.groundPaint?.[j],i,indexOf(s,floors,s.ground[j>>2]![i>>2]!));
 }
 
-export function rampCode(r:ForgeSource['ramps'][number],index:number) {
-  return codeAt(r.paint,index,palettes.ramp.indexOf(r.material??'earth'));
+export function rampCode(s:ForgeSource,r:ForgeSource['ramps'][number],index:number) {
+  return codeAt(r.paint,index,indexOf(s,palettes.ramp,r.material??'earth'));
 }
 
 export const fineScale=4;
@@ -104,12 +110,13 @@ export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:Map<string,
   const half=s.size/2;
   if(p.x < -half || p.z < -half || p.x >= half || p.z >= half) return;
   const x=Math.floor(p.x),z=Math.floor(p.z);
-  if(mode==='ground') return floors[fineCode(s.fine,p.x+half,p.z+half,groundCode(s,x+half,z+half))];
+  const ids=floors.concat(s.custom?.map(m=>m.id)??[]);
+  if(mode==='ground') return ids[fineCode(s.fine,p.x+half,p.z+half,groundCode(s,x+half,z+half))];
   if(mode==='ramp') {
     const ramp=rampAt(s,p);
     if(!ramp) return;
     const {left,top,width}=rampBounds(ramp);
-    return palettes.ramp[fineCode(ramp.fine,p.x-left,p.z-top,rampCode(ramp,(z-top)*width+x-left))];
+    return ids[fineCode(ramp.fine,p.x-left,p.z-top,rampCode(s,ramp,(z-top)*width+x-left))];
   }
   const wall=wallAt(walls??wallsOf(s),p);
   return wall && (s.walls?.find(w=>edgeKey(w)===edgeKey(wall))?.material ?? s.cliff);
@@ -120,7 +127,7 @@ function meterPixels(s:ForgeSource) {
   const pixels=new Uint8Array(s.size*s.size*4);
   const walls=wallsOf(s);
   const painted=new Map(s.walls?.map(w=>[edgeKey(w),w.material]));
-  const fallback=rocks.indexOf(s.cliff);
+  const fallback=indexOf(s,rocks,s.cliff);
   for(let j=0;j<s.size;j++) for(let i=0;i<s.size;i++) {
     const k=(j*s.size+i)*4;
     pixels[k]=groundCode(s,i,j);
@@ -129,7 +136,7 @@ function meterPixels(s:ForgeSource) {
   // A faixa de cada divisa cobre os dois lábios de 1 m. No canto X tem prioridade.
   for(const axis of ['z','x']) for(const wall of walls.values()) {
     if(wall.axis!==axis) continue;
-    const layer=rocks.indexOf(painted.get(edgeKey(wall)) ?? s.cliff);
+    const layer=indexOf(s,rocks,painted.get(edgeKey(wall)) ?? s.cliff);
     const w=axis==='x'?1:2,d=axis==='x'?2:1;
     for(let z=wall.z-d;z<wall.z+d;z++) for(let x=wall.x-w;x<wall.x+w;x++) {
       const k=((z+s.size/2)*s.size+x+s.size/2)*4;
@@ -140,7 +147,7 @@ function meterPixels(s:ForgeSource) {
   for(const r of s.ramps) {
     const {left,top,width,depth}=rampBounds(r);
     for(let j=0;j<depth;j++) for(let i=0;i<width;i++)
-      pixels[((top+j+s.size/2)*s.size+left+i+s.size/2)*4+2]=1+rampCode(r,j*width+i);
+      pixels[((top+j+s.size/2)*s.size+left+i+s.size/2)*4+2]=1+rampCode(s,r,j*width+i);
   }
   return pixels;
 }
@@ -171,7 +178,7 @@ export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
       const start=Number(row.slice(0,colon));
       const offset=((top*fineScale+j)*width+left*fineScale+start)*4+channel;
       for(let i=colon+1;i<row.length;i++) if(row[i]!=='.')
-        out[offset+4*(i-colon-1)]=paintCodes.indexOf(row[i]!)+(channel===2?1:0);
+        out[offset+4*(i-colon-1)]=alphabet.indexOf(row[i]!)+(channel===2?1:0);
     });
   }
   if(s.fine) overlay(s.fine,0,0,0);

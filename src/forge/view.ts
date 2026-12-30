@@ -38,6 +38,7 @@ export class View {
   floor?: Floor;
   private sun = new DirectionalLight(0xffe6c4,2.22);
   private surface!: DataTexture;
+  private setCustom!: (items:ForgeSource['custom'])=>void;
   private setScales!: (values?:TileScale[])=>void;
   private setTransitions!: (values?:Transitions)=>void;
   private frame = 0;
@@ -118,6 +119,7 @@ export class View {
     };
     this.clearFloor();
     this.surface=lab.editor.blend as DataTexture;
+    this.setCustom=relief.setCustom;
     this.setScales=relief.setScales;
     this.setTransitions=relief.setTransitions;
     const radius=edge*Math.SQRT2+24;
@@ -147,6 +149,8 @@ export class View {
   }
 
   paint(source:ForgeSource) {
+    this.setCustom(source.custom);
+    this.setScales(source.scales);
     const width=maskSize(source);
     const image=this.surface.image;
     if(image.width!==width){

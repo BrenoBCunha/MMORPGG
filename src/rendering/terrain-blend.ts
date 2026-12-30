@@ -1,6 +1,7 @@
 import { tiles } from '../forge/catalog.ts';
 
-const layers=tiles.length;
+import { capacity } from '../forge/custom.ts';
+const layers=tiles.length+capacity;
 // A máscara métrica usa quatro vizinhos. A fina integra a mesma curva em XZ.
 // A soma dos alcances é menor que meio metro, preservando o núcleo de 1 m.
 export const maxFeather = 0.32;
@@ -8,6 +9,7 @@ export const maxWarp = 0.17;
 
 export const blendFunctions = /* glsl */ `
   uniform vec2 edgeBlend;
+  uniform int activeTiles;
   uniform vec3 baseScale;
   uniform float tileScale[${layers}];
 
@@ -65,7 +67,7 @@ export const blendSurface = /* glsl */ `
     vec4 wx=coverage(start.x,radius),wy=coverage(start.y,radius);
     vec3 soil=vec3(0.);
     float stoneWeights[${layers}];
-    for(int k=0;k<${layers};k++) stoneWeights[k]=0.;
+    for(int k=0;k<activeTiles;k++) stoneWeights[k]=0.;
     bool hasRock=false;
     for(int j=0;j<4;j++){
       if(wy[j]<=0.) continue;
@@ -78,7 +80,7 @@ export const blendSurface = /* glsl */ `
       }
     }
     ground=(grass*soil.x+dust*soil.y+rocks*1.6*soil.z)*variation;
-    if(hasRock) for(int k=0;k<${layers};k++){
+    if(hasRock) for(int k=0;k<activeTiles;k++){
       if(stoneWeights[k]>0.)
         ground+=sampleTile(k,laneUV,gradX,gradY)*((.92+.42*n)*stoneWeights[k]);
     }

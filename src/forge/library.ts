@@ -1,10 +1,13 @@
 import { materials, validScales, type TileScale } from './catalog.ts';
 import { palettes, type Surface } from './terrain.ts';
 
+import { importTexture } from './importer.ts';
+import { textureCanvas, verifyTextures, validCustom, type Custom } from './custom.ts';
+
 const key='world-forge.palette.v1';
 const surfaces=Object.keys(palettes) as Surface[];
 const labels={ground:'Solo',cliff:'Escarpas',ramp:'Rampas'};
-type Config={visible:Record<Surface,string[]>;scales:TileScale[]};
+export type Config={visible:Record<Surface,string[]>;scales:TileScale[]};
 
 export function defaults():Config {
   const original=materials.slice(0,9).map(m=>m.id);
@@ -30,14 +33,43 @@ export function saveLibrary(storage:Pick<Storage,"setItem">,config:Config) {
   storage.setItem(key,JSON.stringify(config));
 }
 
-export function searchLibrary(query:string,group:string) {
+type Snapshot={items:Custom[];config:Config};
+export function database(save?:Snapshot):Promise<Snapshot|undefined>{
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('world-forge-materials',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('library');
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      const tx=db.transaction('library',save?'readwrite':'readonly');
+      const store=tx.objectStore('library');
+      const op=save?store.put(save,'current'):store.get('current');
+      tx.oncomplete=()=>{db.close();resolve(save??op.result);};
+      tx.onabort=()=>{db.close();reject(tx.error);};
+    };
+  });
+}
+
+export async function readSnapshot(){
+  const snapshot=await database();
+  if(snapshot){
+    if(!Array.isArray(snapshot.items) || !snapshot.items.every(m=>validCustom([m])))
+      throw Error('Biblioteca inválida.');
+    await verifyTextures(snapshot.items);
+  }
+  return snapshot;
+}
+
+export function searchLibrary(query:string,group:string,extra:Custom[]=[]) {
   const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const name=normalize(query.trim());
-  return materials.filter(m=>(!group || m.group===group) && normalize(m.name).includes(name));
+  return [...materials,...extra].filter(m=>(!group || m.group===group) && normalize(m.name).includes(name));
 }
 
 export function manageLibrary(config:Config, scales:TileScale[], image:(id:string)=>string,
-  apply:(next:Config)=>void) {
+  apply:(next:Config,items:Custom[])=>Promise<void>,items:Custom[],protectedIds:Set<string>) {
+  let extra=[...items];
+  const previews=new Map<string,string>();
   const panel=document.querySelector<HTMLDialogElement>('#library')!;
   const filter=panel.querySelector('select')!;
   const query=panel.querySelector<HTMLInputElement>('input[type=search]')!;
@@ -50,20 +82,36 @@ export function manageLibrary(config:Config, scales:TileScale[], image:(id:strin
   message.textContent='';
   function render(){
     list.replaceChildren();
-    for(const item of searchLibrary(query.value,filter.value)){
+    for(const item of searchLibrary(query.value,filter.value,extra)){
       const {id,name}=item;
       const row=document.createElement('div');
-      const thumb=new Image();
-      thumb.src=image(id);
-      thumb.alt='';
       const title=document.createElement('strong');
       title.textContent=name;
+      const thumb=new Image();
+      if('rgb' in item){
+        if(!previews.has(id)) previews.set(id,textureCanvas(item).toDataURL());
+        thumb.src=previews.get(id)!;
+        const remove=document.createElement('button');
+        remove.type='button';
+        remove.textContent=protectedIds.has(id)?'Em uso':'Remover';
+        remove.disabled=protectedIds.has(id);
+        remove.onclick=()=>{
+          extra=extra.filter(m=>m.id!==id);
+          for(const k of surfaces) draft.visible[k]=draft.visible[k].filter(v=>v!==id);
+          draft.scales=draft.scales.filter(v=>v.id!==id);
+          render();
+        };
+        const details=document.createElement('small');
+        details.textContent=item.origin+' · '+item.license;
+        title.append(details,remove);
+      } else thumb.src=image(id);
+      thumb.alt='';
       row.append(thumb,title);
       for(const surface of surfaces){
         const input=document.createElement('input');
         const ids=draft.visible[surface];
         input.type='checkbox';
-        input.disabled=!palettes[surface].includes(id);
+        input.disabled=!("rgb" in item) && !palettes[surface].includes(id);
         input.checked=ids.includes(id);
         if(input.disabled) input.title='Disponível para solo e rampas';
         input.setAttribute('aria-label',name+' · '+labels[surface]);
@@ -89,9 +137,20 @@ export function manageLibrary(config:Config, scales:TileScale[], image:(id:strin
     }
     if(!list.childElementCount) list.textContent='Nenhum material encontrado.';
   }
+  panel.querySelector<HTMLButtonElement>('button[value=import]')!.onclick=()=>importTexture((item,scale,targets)=>{
+    const duplicate=extra.find(m=>m.id===item.id);
+    if(duplicate) throw Error('Textura já cadastrada como '+duplicate.name+'.');
+    extra.unshift(item);
+    for(const k of targets) draft.visible[k].push(item.id);
+    if(scale!==1) draft.scales.push({id:item.id,scale});
+    query.value=filter.value='';
+    render();
+    list.scrollTop=0;
+    message.textContent='Use Aplicar para salvar a importação.';
+  });
   query.oninput=filter.onchange=render;
   panel.querySelector<HTMLButtonElement>('button[value=stored]')!.onclick=()=>{
-    draft.scales=[...config.scales];
+    draft.scales=config.scales.filter(s=>!s.id.startsWith('tex-')||extra.some(m=>m.id===s.id));
     message.textContent='Escalas da biblioteca carregadas. Use Aplicar para atualizar o mapa.';
     render();
   };
@@ -103,11 +162,16 @@ export function manageLibrary(config:Config, scales:TileScale[], image:(id:strin
     message.textContent='';
     render();
   };
-  panel.querySelector<HTMLButtonElement>('button[value=apply]')!.onclick=()=>{
+  panel.querySelector<HTMLButtonElement>('button[value=apply]')!.onclick=async()=>{
     try {
-      apply(draft);
+      if(surfaces.some(s=>!draft.visible[s].length)) throw Error('Mantenha um material por superfície.');
+      if(!validScales(draft.scales,extra)) throw Error('Revise as escalas de 0,25 a 4.');
+      panel.inert=true;
+      const selected=extra.map(item=>({...item,targets:surfaces.filter(s=>draft.visible[s].includes(item.id))}));
+      await apply(draft,selected);
       panel.close();
     } catch(e) { message.textContent=e instanceof Error?e.message:'Falha ao salvar a biblioteca.'; }
+    finally { panel.inert=false; }
   };
   render();
   panel.showModal();

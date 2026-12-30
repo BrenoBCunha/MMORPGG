@@ -87,18 +87,41 @@ dialog strong{display:block;margin-bottom:20px}
 #transitions output{font-variant-numeric:tabular-nums}
 #palette .choices button{font-size:11px}
 #manage{width:100%;justify-content:center;border:1px solid var(--line);margin-top:12px}
-#library{width:min(700px,95vw);max-height:94dvh}
+#library{width:min(780px,96vw);height:min(735px,96dvh);max-height:96dvh;overflow:hidden;padding:clamp(10px,2vh,20px)}
+#library form{height:100%;display:flex;flex-direction:column;gap:8px}
+#library form>strong,#library .bar input,#library .bar select,#library p{margin:0}
+#library .bar{position:static;box-shadow:none;background:transparent;border:none;padding:0}
+#library .bar button{border-color:var(--line)}
+#library section button{padding:2px 5px;color:var(--gold);font-size:11px}
+#library section small{display:block;overflow-wrap:anywhere}
+#importTexture{width:min(490px,96vw)}
+#importTexture label{gap:8px;justify-content:space-between}
+#importTexture label :is(input,select){width:72%;margin:4px 0}
+#importTexture .choices{gap:18px;margin:12px 0}
+#importTexture input[type=checkbox]{width:16px}
+#importTexture .preview{display:flex;gap:14px;align-items:center;color:var(--muted);margin-bottom:12px}
+#importTexture img{width:80px;height:80px;image-rendering:pixelated}
+#importTexture output{color:#ffb18b}
+#importTexture .actions{justify-content:flex-end}
+@media(max-height:520px){#library p{display:none}}
 #library .bar{gap:8px;flex-wrap:wrap}
 #library input[type=search]{flex:1;min-width:130px}
 #library button{font-size:12px}
 #library select{max-width:42%}
-#library .columns,#library section>div{display:grid;grid-template-columns:48px 1fr repeat(3,74px) 80px;align-items:center;gap:6px;padding:5px 8px}
+#library .columns,#library section>div{display:grid;grid-template-columns:48px minmax(0,1fr) repeat(3,clamp(56px,10vw,74px)) 76px;align-items:center;gap:6px;padding:5px 8px}
 #library .columns{color:var(--gold);font-size:11px;text-align:center;padding-right:24px}
 #library .columns span:first-child{grid-column:span 2;text-align:left}
-#library section{height:min(48dvh,470px);overflow:auto;scrollbar-gutter:stable}
+#library section{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
 #library section>div{border-top:1px solid var(--line)}
 #library img{width:44px;height:40px;border-radius:3px;object-fit:cover;image-rendering:pixelated}
-#library section strong{font-size:13px;margin:0}
+#library section strong{font-size:13px;margin:0;min-width:0}
+@media(max-width:640px){
+  #library .columns,#library section>div{grid-template-columns:34px minmax(0,1fr) repeat(3,48px) 60px;gap:3px}
+  #library .columns{font-size:10px}
+  #library img{width:32px;height:32px}
+  #library .bar{gap:3px}
+  #library .bar button{padding:5px;font-size:11px}
+}
 #library section input{margin:0}
 #library input[type=checkbox]{width:17px;height:17px;justify-self:center;cursor:pointer}
 #library input:disabled{opacity:.3;cursor:default}

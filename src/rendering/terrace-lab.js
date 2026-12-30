@@ -1,4 +1,5 @@
 import { DataArrayTexture, LinearMipmapLinearFilter, DataTexture, NearestFilter, DoubleSide, RedFormat, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
+import { capacity, textureCanvas } from '../forge/custom.ts';
 import { defaultTransitions } from '../forge/terrain.ts';
 import { blendSurface } from './terrain-blend.ts';
 import { terraces } from '../data/regions/terraces.js';
@@ -50,17 +51,30 @@ export async function createTerraceLab(params, forge = undefined) {
     map.magFilter = NearestFilter;
     return map;
   }));
-  const rock = { value: forge ? cliffArray(textures) : textures[0] }, overlay = { value: 0 }, collision = { value: null };
+  const customLayers=items=>items.map(item=>({image:textureCanvas(item)}));
+  let custom=forge?.source.custom??[];
+  const rock = { value: forge ? cliffArray([...textures,...customLayers(custom)]) : textures[0] }, overlay = { value: 0 }, collision = { value: null };
   const baseScale={value:new Float32Array(3)};
-  const tileScale={value:new Float32Array(tiles.length)};
+  const tileScale={value:new Float32Array(tiles.length+capacity)};
+  const activeTiles={value:tiles.length+custom.length};
+  function setCustom(items=[]){
+    if(items.length===custom.length && items.every((item,i)=>item.id===custom[i].id)) return;
+    const next=cliffArray([...textures,...customLayers(items)]);
+    rock.value.dispose();
+    rock.value=next;
+    activeTiles.value=tiles.length+items.length;
+    custom=items;
+  }
   function setScales(values=[]) {
-    catalog.forEach(({id},i)=>{
+    [...catalog,...custom].forEach(({id},i)=>{
       const scale=values.find(item=>item.id===id)?.scale??1;
       if(i<3) baseScale.value[i]=scale;
       else tileScale.value[i-3]=scale;
     });
   }
-  if(forge) setScales(forge.source.scales);
+  if(forge) {
+    setScales(forge.source.scales);
+  }
   const edgeBlend={value:[0,0]};
   function setTransitions({softness,irregularity}=defaultTransitions) {
     edgeBlend.value[0]=softness/100;
@@ -71,7 +85,7 @@ export async function createTerraceLab(params, forge = undefined) {
   const x = Number(params.get('x')), z = Number(params.get('z'));
   const lab = {
     ...field,
-    setTransitions, setScales,
+    setTransitions, setScales, setCustom,
     dispose() { if (forge) rock.value.dispose(); textures.forEach(t => t.dispose()); },
     ...bridgePicking(() => floor, 0),
     ...(forge && { plank: () => 0 }),
@@ -92,7 +106,7 @@ export async function createTerraceLab(params, forge = undefined) {
       mesh.castShadow = lighting.value > 0;
     },
     banks(shader) {
-      if (forge) Object.assign(shader.uniforms,{edgeBlend,baseScale,tileScale});
+      if (forge) Object.assign(shader.uniforms,{edgeBlend,baseScale,tileScale,activeTiles});
       Object.assign(shader.uniforms, { cliffMap: rock, inspection: overlay, blockedMap: collision, lighting });
       shader.vertexShader = `
         uniform float lighting;

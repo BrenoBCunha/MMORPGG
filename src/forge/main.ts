@@ -3,7 +3,8 @@ import './icons.ts';
 import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
 import { defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
-import { manageLibrary, restoreLibrary, saveLibrary } from './library.ts';
+import { capacity, compact, textureCanvas, verifyTextures, type Custom } from './custom.ts';
+import { manageLibrary, restoreLibrary, readSnapshot, database } from './library.ts';
 import { materials } from './catalog.ts';
 import { View, rampBox } from './view.ts';
 
@@ -27,6 +28,27 @@ let mode:Surface='ground';
 let meters=1;
 let shape:BrushShape='square';
 let library=restoreLibrary();
+let imported:Custom[]=[];
+const materialName=(id:string)=>names[id]??imported.find(m=>m.id===id)?.name??id;
+function mergeItems(items:Custom[]){
+  const previous=new Set(imported.map(m=>m.id));
+  for(const item of items){
+    if(previous.has(item.id)) continue;
+    imported.push(item);
+    for(const target of item.targets??['ground','cliff','ramp']) library.visible[target].push(item.id);
+  }
+}
+async function initialize(){
+  document.body.inert=true;
+  try {
+    const snapshot=await readSnapshot();
+    if(snapshot){
+      library=snapshot.config;
+      imported=snapshot.items;
+    }
+  } catch {notice('Biblioteca local indisponível.');}
+  await replace(vale);
+}
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
 let stroke: Stroke|undefined;
@@ -79,6 +101,8 @@ function levelAt(p:Point) {
   return s.levels[j]![i]!;
 }
 function thumbnail(id:string) {
+  const custom=imported.find(m=>m.id===id);
+  if(custom) return textureCanvas(custom).toDataURL();
   const ref=materials.find(m=>m.id===id)!;
   return ref.category==='ground'?thumbnails[id]!:import.meta.env.BASE_URL+ref.file;
 }
@@ -87,14 +111,14 @@ function palette() {
   list.replaceChildren();
   const ids=library.visible[mode];
   if(!ids.includes(choices[mode])) choices[mode]=ids[0]!;
-  for(const id of palettes[mode]) {
+  for(const id of palettes[mode].concat(imported.map(m=>m.id))) {
     if(!ids.includes(id)) continue;
     const b=document.createElement('button');
     const img=new Image();
     img.src=thumbnail(id);
     img.alt='';
     b.value=id;
-    b.title=names[id]!;
+    b.title=materialName(id);
     b.append(img,b.title);
     b.onclick=()=>{choices[mode]=id;properties();};
     list.append(b);
@@ -151,16 +175,19 @@ async function replace(read:()=>Promise<CompiledRegion>) {
   notice('Carregando terreno…',true);
   try {
     const next=await read();
+    next.source=compact(next.source);
     if(editor?.dirty && !confirm('Descartar as alterações não salvas e substituir o mapa?')) {
       notice();
       return;
     }
+    await verifyTextures(next.source.custom);
     await view.load(next);
+    mergeItems(next.source.custom??[]);
     editor=new Editor(next);
     if(!thumbnails.grass) {
       Object.assign(thumbnails,await view.previews());
-      palette();
     }
+    palette();
     tool='select';
     selected=undefined;
     info();
@@ -201,9 +228,9 @@ function status(p?:Point) {
   const surface= p && rampAt(source,p) ? 'ramp' : p && field.slope(p.x,p.z)>0 ? 'cliff' : 'ground';
   const id=p && materialAt(source,surface,p,editor.map.walls);
   const label={ground:'Solo',cliff:'Escarpa',ramp:'Rampa'};
-  el('material').textContent=id ? label[surface]+' · '+names[id] : 'Terreno';
+  el('material').textContent=id ? label[surface]+' · '+materialName(id) : 'Terreno';
   const sample=p && materialAt(source,mode,p,editor.map.walls);
-  el('sample').textContent='Sob o cursor · '+(sample ? names[sample] : '—');
+  el('sample').textContent='Sob o cursor · '+(sample ? materialName(sample) : '—');
 }
 
 function hover(p?:Point) {
@@ -267,12 +294,12 @@ function bindView() {
       const id=materialAt(editor.map.source,mode,p,editor.map.walls);
       if(id) {
         if(!library.visible[mode].includes(id)){
-          notice(names[id]+' · Ative em Gerenciar materiais para pintar.');
+          notice(materialName(id)+' · Ative em Gerenciar materiais para pintar.');
           return;
         }
         choices[mode]=id;
         properties();
-        notice('Material selecionado · '+names[id]);
+        notice('Material selecionado · '+materialName(id));
       }
       else notice('Nenhuma superfície deste tipo sob o cursor.');
       return;
@@ -289,7 +316,20 @@ function bindView() {
       if(r) change(()=>editor.commit(withRamp(s,r,tool==='remove')));
       else notice('Nenhuma rampa neste ponto.');
       return;
-    } else stroke=new Stroke(editor.map.source);
+    } else {
+      const s=editor.map.source;
+      const id=choices[mode];
+      const item=tool==='material' && imported.find(m=>m.id===id);
+      if(item && !s.custom?.some(m=>m.id===id)){
+        if((s.custom?.length??0)>=capacity){
+          notice('Limite de 24 texturas personalizadas por mapa.');
+          return;
+        }
+        const scale=library.scales.find(m=>m.id===id);
+        stroke=new Stroke({...s,custom:[...s.custom??[],item],
+          scales:scale?[...s.scales??[],scale]:s.scales});
+      } else stroke=new Stroke(s);
+    }
     pointer=e.pointerId;
     host.setPointerCapture(pointer);
     if(!pan) hover(p);
@@ -327,8 +367,7 @@ function save() {
 function play() {
   try {
     const key=crypto.randomUUID();
-    sessionStorage.setItem('forge:'+key,serializeRegion(editor.map.source));
-    const frame=document.createElement('iframe');
+    const frame=Object.assign(document.createElement('iframe'),{forgeMap:serializeRegion(editor.map.source)});
     frame.title='Teste jogável';
     frame.src='./index.html?forgeTest='+key;
     frame.onload=()=>frame.focus();
@@ -336,7 +375,7 @@ function play() {
     test.append(frame);
     button('back').onclick=()=>{
       frame.remove();
-      sessionStorage.removeItem('forge:'+key);
+      frame.forgeMap='';
       test.hidden=true;
       view.draw();
     };
@@ -344,17 +383,23 @@ function play() {
 }
 
 function setup() {
-  button('manage').onclick=()=>manageLibrary(library,editor.map.source.scales??[],thumbnail,next=>{
+  button('manage').onclick=()=>{
     const source=editor.map.source;
-    const scales=next.scales.length?next.scales:undefined;
-    const changed=JSON.stringify(source.scales??[])!==JSON.stringify(next.scales);
-    saveLibrary(localStorage,next);
-    library=next;
-    palette();
-    properties();
-    if(changed) change(()=>editor.commit({...source,scales}));
-    notice('Biblioteca salva.');
-  });
+    const used=new Set([source,...editor.undoStack,...editor.redoStack].flatMap(s=>s.custom?.map(m=>m.id)??[]));
+    const active=(id:string)=>!id.startsWith('tex-') || source.custom?.some(m=>m.id===id);
+    const initial=[...source.scales??[],...library.scales.filter(s=>!active(s.id))];
+    manageLibrary(library,initial,thumbnail,async(next,items)=>{
+      const scales=next.scales.filter(m=>active(m.id));
+      const changed=JSON.stringify(source.scales??[])!==JSON.stringify(scales);
+      await database({items,config:next});
+      imported=items;
+      library=next;
+      palette();
+      properties();
+      if(changed) change(()=>editor.commit({...source,scales:scales.length?scales:undefined}));
+      notice('Biblioteca salva.');
+    },imported,used);
+  };
   for(const key of blendKeys) {
     const input=el<HTMLInputElement>(key);
     const values=()=>({...(editor.map.source.transitions??defaultTransitions),[key]:input.valueAsNumber});
@@ -430,7 +475,7 @@ function setup() {
     dialog('create').close();
     void replace(async()=>{
       const s=createRegion(Number(dimension.value));
-      if(library.scales.length) s.scales=[...library.scales];
+      if(library.scales.length) s.scales=library.scales.filter(m=>!m.id.startsWith("tex-"));
       s.name=name;
       // Fora do cruzamento de quatro células, inclusive no mapa mínimo.
       s.spawns[0] = {...s.spawns[0]!,x:2,z:2};
@@ -473,7 +518,7 @@ function setup() {
 try {
   view=new View(el('view'),el<HTMLCanvasElement>('mini'));
   setup();
-  void replace(vale);
+  void initialize();
 } catch(e) {
   notice('Falha ao iniciar o World Forge. Confira o suporte ao WebGL. '+String(e),true);
 }

@@ -1,4 +1,4 @@
-import { paintCodes } from './catalog.ts';
+import { alphabet, compact } from './custom.ts';
 import { compileRegion, type ForgeSource, type CompiledRegion } from './region.ts';
 
 import { packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
@@ -89,7 +89,7 @@ function sweep(layer:Layer,box:{left:number;top:number;width:number;depth:number
       const t=len2 ? Math.max(0,Math.min(1,(x*dx+z*dz)/len2)) : 0;
       if((x-t*dx)**2+(z-t*dz)**2>radius**2) continue;
       const inherited=base(Math.floor(i/fineScale),Math.floor(j/fineScale));
-      row=writeCode(row,i,inherited===paintCodes.indexOf(code)?'.':code);
+      row=writeCode(row,i,inherited===alphabet.indexOf(code)?'.':code);
     }
     if(old===row) continue;
     layer.fine??=Array<string>(depth*fineScale).fill('');
@@ -133,9 +133,10 @@ export class Stroke {
         painted=true;
       }
     } else {
-      if(!brushMeters.includes(diameter) || !palettes[mode].includes(material))
+      const ids=palettes[mode].concat(s.custom?.map(m=>m.id)??[]);
+      if(!brushMeters.includes(diameter) || !ids.includes(material))
         throw Error('Pincel ou material inválido.');
-      const code=paintCodes[palettes[mode].indexOf(material)]!;
+      const code=alphabet[ids.indexOf(material)]!;
       const half=s.size/2;
       if(shape==='circle'){
         if(mode==='ground'){
@@ -143,7 +144,7 @@ export class Stroke {
             (i,j)=>groundCode(s,i,j));
         } else for(const r of s.ramps){
           const box=rampBounds(r);
-          if(sweep(r,box,a,p,diameter/2,code,(i,j)=>rampCode(r,j*box.width+i))) painted=true;
+          if(sweep(r,box,a,p,diameter/2,code,(i,j)=>rampCode(s,r,j*box.width+i))) painted=true;
         }
       } else trace(paintBox(a,diameter),paintBox(p,diameter),(cx,cz)=>{
         const left=cx-diameter/2,top=cz-diameter/2;
@@ -229,7 +230,7 @@ export class Editor {
       const active=wallsOf(source);
       source={...source,walls:source.walls.filter(w=>active.has(edgeKey(w)))};
     }
-    const next = compileRegion(source);
+    const next = compileRegion(compact(source));
     this.undoStack.push(this.map.source);
     if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack.length = 0;

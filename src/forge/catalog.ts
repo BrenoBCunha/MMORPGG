@@ -20,9 +20,9 @@ export const materials = [
 export const tiles=materials.filter(m=>m.category==='cliff');
 export const paintCodes='0123456789abcdefghijklmnopqrstuvwxyz'.slice(0,materials.length);
 export type TileScale={id:string;scale:number};
-export function validScales(values:unknown): values is TileScale[] {
-  return Array.isArray(values) && values.length<=materials.length &&
-    values.every(v=>v && materials.some(m=>m.id===v.id) && Number.isFinite(v.scale) &&
+export function validScales(values:unknown,extra:{id:string}[]=[]): values is TileScale[] {
+  return Array.isArray(values) && values.length<=materials.length+extra.length &&
+    values.every(v=>v && (materials.some(m=>m.id===v.id) || extra.some(m=>m.id===v.id)) && Number.isFinite(v.scale) &&
       v.scale>=.25 && v.scale<=4) && new Set(values.map(v=>v.id)).size===values.length;
 }
 

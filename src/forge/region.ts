@@ -4,7 +4,8 @@ import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
 import { fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
-import { assets, materials, paintCodes, validScales, type TileScale } from './catalog.ts';
+import { alphabet, compact, validCustom, type Custom } from './custom.ts';
+import { assets, materials, validScales, type TileScale } from './catalog.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
 type Placement = { id: string; asset: string; x: number; z: number; scale: number; yaw: number };
@@ -13,6 +14,7 @@ export type ForgeSource = {
   levels: number[][]; ground: string[][]; cliff: string;
   groundPaint?: string[];
   fine?: string[];
+  custom?: Custom[];
   scales?: TileScale[];
   transitions?: Transitions;
   ramps: (Edge & { material?: string; paint?: string; fine?: string[] })[];
@@ -53,11 +55,14 @@ export function compileRegion(input: unknown) {
   for (const grid of [levels, ground]) {
     check(grid.length === n && grid.every(row => Array.isArray(row) && row.length === n), 'Grade inválida');
   }
-  const material = (id: string, category: string) => materials.some(m => m.id === id && m.category === category);
-  check(material(source.cliff, 'cliff') && ground.every(row => row.every(id => palettes.ground.includes(id))),
+  check(source.custom===undefined || validCustom(source.custom),'Texturas personalizadas inválidas.');
+  const customIds=source.custom?.map(m=>m.id)??[];
+  const paintCodes=alphabet.slice(0,materials.length+customIds.length);
+  const supported=(id:string,layer:'ground'|'cliff'|'ramp')=>palettes[layer].includes(id)||customIds.includes(id);
+  check(supported(source.cliff, 'cliff') && ground.every(row => row.every(id => supported(id,'ground'))),
     'Material desconhecido');
   check(levels.every(row=>row.every(h=>allowedLevels.includes(h))), 'Altitude fora dos níveis permitidos.');
-  check(ramps.every(r=>r && (r.material===undefined || palettes.ramp.includes(r.material))), 'Material de rampa inválido.');
+  check(ramps.every(r=>r && (r.material===undefined || supported(r.material,'ramp'))), 'Material de rampa inválido.');
   function inside({ x,z,width,depth }: Rect) {
     return [x,z,width,depth].every(Number.isFinite) && width > 0 && depth > 0 &&
       Math.abs(x)+width/2 <= edge && Math.abs(z)+depth/2 <= edge;
@@ -68,7 +73,7 @@ export function compileRegion(input: unknown) {
   const lanes: Rect[] = [];
   check(source.transitions===undefined || validTransitions(source.transitions),
     'Suavização e irregularidade devem ser percentuais inteiros de 0 a 100.');
-  check(source.scales===undefined || validScales(source.scales),'Escalas inválidas.');
+  check(source.scales===undefined || validScales(source.scales,source.custom),'Escalas inválidas.');
   const invalidCode=new RegExp('[^.'+paintCodes+']');
   function validFine(rows:string[]|undefined,width:number,depth:number,invalid:RegExp) {
     return rows===undefined || (Array.isArray(rows) && rows.length===depth*fineScale &&
@@ -106,7 +111,7 @@ export function compileRegion(input: unknown) {
   if(source.walls !== undefined) {
     const available=new Map(walls);
     check(Array.isArray(source.walls) && source.walls.every(w=>w && Number.isFinite(w.x) &&
-      Number.isFinite(w.z) && (w.axis==='x' || w.axis==='z') && palettes.cliff.includes(w.material)
+      Number.isFinite(w.z) && (w.axis==='x' || w.axis==='z') && supported(w.material,'cliff')
       && available.delete(edgeKey(w))), 'Material, posição ou segmento de escarpa inválido.');
   }
   const field = terraceField(edge, level, resolved);
@@ -164,10 +169,10 @@ export type CompiledRegion = ReturnType<typeof compileRegion>;
 export function serializeRegion(source: ForgeSource) {
   compileRegion(source);
   // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
-  return JSON.stringify(source, [
+  return JSON.stringify(compact(source), [
     'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
-    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','scales','transitions','softness','irregularity',
+    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);
 }
 export function parseRegion(json: string) {

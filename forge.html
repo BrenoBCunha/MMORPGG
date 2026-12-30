@@ -92,13 +92,33 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R2.1</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R2.2</b></footer>
+  <dialog id="importTexture">
+    <form>
+      <strong>Importar textura</strong>
+      <input type="file" required accept=".png,.jpg,.jpeg,.webp" aria-label="Imagem">
+      <div class="preview"><img alt="Prévia" hidden><span>PNG, JPG ou WebP · até 8 MiB<br>16 a 4096 px por eixo → 256 × 256<br>Fundo branco para transparência</span></div>
+      <label>Nome<input name="title" required maxlength="80"></label>
+      <label>Categoria<select name="group"></select></label>
+      <label>Origem<input name="origin" required maxlength="200"></label>
+      <label>Licença<input name="license" required maxlength="200"></label>
+      <label>Escala ×<input type="number" name="scale" min=".25" max="4" step="any" value="1" required></label>
+      <div class="choices">
+        <label><input type="checkbox" name="ground" checked> Solo</label>
+        <label><input type="checkbox" name="cliff"> Escarpas</label>
+        <label><input type="checkbox" name="ramp" checked> Rampas</label>
+      </div>
+      <output role="alert"></output>
+      <div class="actions"><button type="button" data-close>Cancelar</button><button class="primary" disabled>Adicionar</button></div>
+    </form>
+  </dialog>
   <dialog id="library" aria-labelledby="libraryTitle">
     <form method="dialog">
       <strong id="libraryTitle">Gerenciar materiais</strong>
       <div class="bar">
         <input type="search" aria-label="Buscar por nome" placeholder="Buscar por nome">
         <select aria-label="Categoria"></select>
+        <button type="button" value="import">Importar textura</button>
       </div>
       <div class="columns"><span>Paleta</span><span>Solo</span><span>Escarpas</span><span>Rampas</span><span>Escala ×</span></div>
       <section></section>
