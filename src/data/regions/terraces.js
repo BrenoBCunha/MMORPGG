@@ -56,6 +56,13 @@ export function terraceField(edge, level, ramps, amplitude = null) {
     return Math.min(1, along/(halfRun-1));
   }
 
+  // A máscara contínua cobre cotas intermediárias de uma parede alta.
+  function highWall(x,z) {
+    if (amplitude != null || rampAt(x,z)) return 0;
+    const a=level(x-.5,z-.5), b=level(x+.5,z-.5), c=level(x-.5,z+.5), d=level(x+.5,z+.5);
+    return Math.max(a,b,c,d)-Math.min(a,b,c,d)>3 ? 1 : 0;
+  }
+
   const field = heightfield(edge, edge + 48, amplitude, vertex);
   // Fora das rampas até o ombro quase plano de uma escarpa fica bloqueado.
   const blocks = field.barriers(0, (x,z) => !!rampAt(x+.5,z+.5) &&
@@ -67,5 +74,5 @@ export function terraceField(edge, level, ramps, amplitude = null) {
       Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+.5);
   }
   const paths = ramps.map(({ x, z, dx, dz }) => [[x-dx, z-dz], [x+dx, z+dz]]);
-  return { ...field, terrain:field.height, blocks, unstable, paths, rampMask };
+  return { ...field, terrain:field.height, blocks, unstable, paths, rampMask, highWall };
 }

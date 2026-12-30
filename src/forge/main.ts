@@ -2,6 +2,8 @@ import './ui.css';
 import './icons.ts';
 import { Editor, Stroke, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
+import { levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
+import { materials } from './catalog.ts';
 import { View, rampBox } from './view.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -9,6 +11,7 @@ const button = (id:string) => el<HTMLButtonElement>(id);
 const buttons = (selector:string) => document.querySelectorAll<HTMLButtonElement>(selector);
 const pressed = (b:HTMLElement,value:boolean) => b.setAttribute('aria-pressed',String(value));
 const help: Record<Tool,string> = {
+  material:'Arraste para pintar. Alt + clique copia o material da superfície escolhida.',
   select:'Clique para consultar a célula. O início pode ser definido no ponto exato do clique.',
   raise:'Eleve 3 m por gesto. Clique ou arraste e solte para aplicar.',
   lower:'Rebaixe 3 m por gesto. Clique ou arraste e solte para aplicar.',
@@ -19,6 +22,8 @@ const help: Record<Tool,string> = {
 let view: View;
 let editor: Editor;
 let tool: Tool = 'select', axis: 'x'|'z' = 'x', altitude = 3;
+let mode:Surface='ground';
+const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
 let stroke: Stroke|undefined;
 let pan: Point|undefined;
@@ -59,7 +64,28 @@ function levelAt(p:Point) {
   const i=Math.floor((p.x+s.size/2)/4),j=Math.floor((p.z+s.size/2)/4);
   return s.levels[j]![i]!;
 }
+function palette() {
+  const list=el('swatches');
+  list.replaceChildren();
+  for(const id of palettes[mode]) {
+    const b=document.createElement('button');
+    const img=new Image();
+    const ref=materials.find(m=>m.id===id)!;
+    img.src=ref.category==='ground' ? thumbnails[id]! : import.meta.env.BASE_URL+ref.file;
+    img.alt='';
+    b.value=id;
+    b.title=names[id]!;
+    b.append(img,b.title);
+    b.onclick=()=>{choices[mode]=id;properties();};
+    list.append(b);
+  }
+}
+const thumbnails:Record<string,string>={};
+
 function properties() {
+  for(const b of buttons('[data-mode]')) pressed(b,b.dataset.mode===mode);
+  for(const b of buttons('#swatches button')) pressed(b,b.value===choices[mode]);
+  el('palette').hidden=tool!=='material';
   for(const b of buttons('[data-tool]')) {
     const active=b.dataset.tool===tool;
     pressed(b,active);
@@ -68,7 +94,7 @@ function properties() {
   for(const b of buttons('[data-axis]')) pressed(b,b.dataset.axis===axis);
   for(const b of buttons('#levels button')) pressed(b,Number(b.value)===altitude);
   el('help').textContent=help[tool];
-  el('brush').hidden=!['raise','lower','paint'].includes(tool);
+  el('brush').hidden=!['raise','lower','paint','material'].includes(tool);
   el('orientation').hidden=tool!=='ramp';
   el('paint').hidden=tool!=='paint';
   el('selection').hidden=tool!=='select';
@@ -99,6 +125,10 @@ async function replace(read:()=>Promise<CompiledRegion>) {
     }
     await view.load(next);
     editor=new Editor(next);
+    if(!thumbnails.grass) {
+      Object.assign(thumbnails,await view.previews());
+      palette();
+    }
     tool='select';
     selected=undefined;
     info();
@@ -122,6 +152,7 @@ function change(action:()=>void) {
     status();
     notice();
   } catch(e) {
+    view.paint(editor.map.source);
     view.annotate();
     error(e);
   }
@@ -134,9 +165,12 @@ function status(p?:Point) {
   el('alt').textContent=p?`Altitude ${field.height(p.x,p.z).toFixed(2)} m · Cota ${levelAt(p)} m`:'Altitude —';
   el('walk').textContent=p?(walk?'Transitável':'Bloqueado'):'';
   el('walk').style.color=walk?'#83dbc1':'#ff997f';
-  const i=p?Math.floor((p.x+source.size/2)/4):0,j=p?Math.floor((p.z+source.size/2)/4):0;
-  const names:Record<string,string>={grass:'Grama',earth:'Terra',stone:'Pedra'};
-  el('material').textContent=p?(rampAt(source,p)?'Rampa':names[source.ground[j]![i]!]!):'Terreno';
+  const surface= p && rampAt(source,p) ? 'ramp' : p && field.slope(p.x,p.z)>0 ? 'cliff' : 'ground';
+  const id=p && materialAt(source,surface,p,editor.map.walls);
+  const label={ground:'Solo',cliff:'Escarpa',ramp:'Rampa'};
+  el('material').textContent=id ? label[surface]+' · '+names[id] : 'Terreno';
+  const sample=p && materialAt(source,mode,p,editor.map.walls);
+  el('sample').textContent='Sob o cursor · '+(sample ? names[sample] : '—');
 }
 
 function hover(p?:Point) {
@@ -149,6 +183,17 @@ function hover(p?:Point) {
   const c=cell(p);
   const d=el('brush').hidden?4:4*Number(width.value);
   view.highlight({...c,width:d,depth:d});
+  if(tool==='material') {
+    const s=editor.map.source;
+    if(mode==='cliff') {
+      const w=wallAt(editor.map.walls,p);
+      if(w) view.highlight({...w,width:w.axis==='x'?2:d,depth:w.axis==='z'?2:d});
+    } else if(mode==='ramp') {
+      const r=rampAt(s,p);
+      if(r) view.highlight(rampBox(r));
+    }
+    if(stroke?.color(p,mode,choices[mode],Number(width.value))) view.paint(stroke.draft);
+  }
   if(stroke && (tool==='raise'||tool==='lower'||tool==='paint')) {
     const points=stroke.apply(c,tool,Number(width.value),altitude);
     if(points.length) view.preview(points);
@@ -160,7 +205,14 @@ function finish(cancel=false) {
   pan=undefined;
   pointer=undefined;
   if(!drawing) return;
-  if(cancel || !drawing.changed) { view.annotate(); return; }
+  if(cancel || !drawing.changed) {
+    if(tool==='material') {
+      view.paint(editor.map.source);
+      if(!cancel) notice('Nenhuma alteração. Confira o material e a superfície escolhida.');
+    }
+    view.annotate();
+    return;
+  }
   change(()=>editor.commit(drawing.draft));
 }
 function bindView() {
@@ -175,6 +227,12 @@ function bindView() {
     const p=view.pick(e);
     if(e.button===1 || e.button===2) pan={x:e.clientX,z:e.clientY};
     else if(e.button!==0 || !p) return;
+    else if(tool==='material' && e.altKey) {
+      const id=materialAt(editor.map.source,mode,p,editor.map.walls);
+      if(id) { choices[mode]=id;properties();notice('Material selecionado · '+names[id]); }
+      else notice('Nenhuma superfície deste tipo sob o cursor.');
+      return;
+    }
     else if(tool==='select') {
       selected={x:p.x,z:p.z};
       view.select(cell(p));
@@ -244,7 +302,12 @@ function play() {
 function setup() {
   for(const size of sizes) dimension.add(new Option(`${size} × ${size} m`,String(size)));
   dimension.value='128';
-  for(const h of [-3,0,3,6,9]) {
+  for(const b of buttons('[data-mode]')) b.onclick=()=>{
+    mode=b.dataset.mode as Surface;
+    palette();
+    properties();
+  };
+  for(const h of levels) {
     const b=document.createElement('button');
     b.textContent=b.value=String(h);
     b.onclick=()=>{ altitude=h; properties(); };
@@ -317,7 +380,7 @@ function setup() {
       const id= k==='s'?'save':k==='y'||(k==='z'&&e.shiftKey)?'redo':k==='z'?'undo':null;
       if(id){e.preventDefault();button(id).click();}
     } else if(k==='f'||k==='g') button(k==='f'?'fit':'grid').click();
-    else if(/^[1-6]$/.test(k)) buttons('[data-tool]')[Number(k)-1]?.click();
+    else if(/^[1-7]$/.test(k)) buttons('[data-tool]')[Number(k)-1]?.click();
     else if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k)) {
       e.preventDefault();
       view.pan(k==='arrowleft'?28:k==='arrowright'?-28:0,k==='arrowup'?28:k==='arrowdown'?-28:0);

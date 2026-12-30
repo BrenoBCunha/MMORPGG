@@ -1,7 +1,8 @@
+import { surfacePixels } from '../forge/terrain.ts';
 import { randomSequence } from '../world/forest.ts';
 import plan from '../data/regions/village-plan.json' with { type: 'json' };
 import {
-  CanvasTexture, Texture, RepeatWrapping, SRGBColorSpace,
+  CanvasTexture, DataTexture, Texture, RepeatWrapping, SRGBColorSpace,
   MeshStandardMaterial,
   Mesh,
   PlaneGeometry,
@@ -80,13 +81,7 @@ export function groundLayer(lab, scene, textures, data, size, list) {
         ctx.fillRect(-1, -1, 2, 2),
         ctx.restore());
     }
-    if (lab.forge) {
-      const { ground, size } = lab.forge.source;
-      for (const [j,row] of ground.entries()) for (const [i,id] of row.entries()) {
-        ctx.fillStyle = id === 'stone' ? 'red' : id === 'earth' ? 'lime' : 'black';
-        ctx.fillRect(i*4-size/2,j*4-size/2,4,4);
-      }
-    } else (dab(0, 0, 4.2, 3.7, `#ff0000`), dab(-5.35, -4.95, 3.7, 3.6, `#ed0000`));
+    if (!lab.forge) (dab(0, 0, 4.2, 3.7, `#ff0000`), dab(-5.35, -4.95, 3.7, 3.6, `#ed0000`));
     for (let e of lab.forge ? [] : trees)
       e.small ||
         (e.building
@@ -116,7 +111,13 @@ export function groundLayer(lab, scene, textures, data, size, list) {
         extent = e.depth * 0.8 + 0.24;
       shadowCtx.drawImage(brush.canvas, e.x - width, e.z - extent, width * 2, extent * 2);
     }
-    return { blend: blend, shade: shade.texture };
+    if (lab.forge) {
+      const {source}=lab.forge;
+      const surface=new DataTexture(surfacePixels(source),source.size,source.size);
+      surface.needsUpdate=true;
+      return { blend:surface,shade:shade.texture };
+    }
+    return { blend, shade: shade.texture };
   }
   function addTerrain(world, maps, region, extent, trees) {
     let { blend: blend, shade: shade } = paintTerrain(region, extent, trees),
@@ -166,7 +167,11 @@ land=vec2(position.x,-position.y);`,
       float n=noiseLand(p*.52)*.55+noiseLand(p*2.7)*.29+noiseLand(p*10.)*.16;
       float wide=noiseLand(p*.14);
       vec2 mapUV=p/(extent*2.)+.5;
-      vec3 mask=texture2D(mixMap,mapUV+vec2(n-.5,noiseLand(p*1.3)-.5)*.0042).rgb;
+      ${lab.forge ? `
+      vec4 surface=floor(texture2D(mixMap,p/regionSize+.5)*255.+.5);
+      float floorId=surface.b>0. ? surface.b-1. : surface.r;
+      vec3 mask=vec3(float(floorId==2.),float(floorId==1.),0.);` :
+      'vec3 mask=texture2D(mixMap,mapUV+vec2(n-.5,noiseLand(p*1.3)-.5)*.0042).rgb;'}
       vec3 base=texture2D(grassMap,p/8.4,-.65).rgb;
       vec3 dirt=texture2D(dirtMap,p/5.7,-.42).rgb;
       vec3 rocks=texture2D(stoneMap,p/2.15).rgb;

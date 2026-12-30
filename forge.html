@@ -29,9 +29,11 @@
       <h3>Rampas</h3>
       <button data-tool="ramp" data-icon="ramp">Posicionar<kbd>5</kbd></button>
       <button data-tool="remove" data-icon="remove">Remover<kbd>6</kbd></button>
+      <h3>Superfícies</h3>
+      <button data-tool="material" data-icon="layers">Materiais<kbd>7</kbd></button>
     </nav>
     <div class="future"><h3>Em breve</h3>
-      <span data-icon="layers">Materiais</span><span data-icon="tree">Vegetação</span>
+      <span data-icon="tree">Vegetação</span>
       <span data-icon="home">Estruturas</span><span data-icon="cube">Objetos</span>
     </div>
   </aside>
@@ -62,6 +64,11 @@
         <input id="width" type="range" min="1" max="9" step="2" value="1">
         <div id="paint"><h3>Altitude alvo (m)</h3><div class="choices" id="levels"></div></div>
       </div>
+      <div id="palette" hidden>
+        <div class="choices"><button data-mode="ground">Solo</button><button data-mode="cliff">Escarpas</button><button data-mode="ramp">Rampas</button></div>
+        <div id="swatches"></div>
+        <output id="sample"></output>
+      </div>
       <div id="orientation"><h3>Orientação</h3><div class="choices"><button data-axis="x">Eixo X</button><button data-axis="z">Eixo Z</button></div><p>6 × 4 m · Desnível de 3 m</p></div>
       <div id="selection"><p id="cell">Nenhuma célula selecionada</p><button id="spawn" data-icon="pin">Definir início aqui</button></div>
     </section>
@@ -73,7 +80,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.1</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2</b></footer>
   <dialog id="create">
     <form id="form">
       <strong>Novo mapa</strong>

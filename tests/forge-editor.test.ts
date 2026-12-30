@@ -57,7 +57,7 @@ test('Largura, limites, refazer, ramificação e estado salvo',()=>{
   ed.saved=ed.map.source;
   assert.equal(ed.map.source.levels.flat().filter(h=>h===-3).length,4);
   const invalid=new Stroke(ed.map.source);
-  invalid.apply({x:-14,z:-14},'lower',1,0);
+  invalid.apply({x:-14,z:-14},'paint',1,-9);
   assert.throws(()=>ed.commit(invalid.draft),/Altitude/);
   assert.equal(ed.map.source,ed.saved);
   ed.history(false);
@@ -91,8 +91,8 @@ test('Rampa X, cotas incompatíveis e sobreposições mantêm mapa e histórico 
   assert.throws(()=>ed.commit(withRamp(good,ramp,false)),/rampa/i);
   assert.throws(()=>ed.commit({...good,spawns:[{...s.spawns[0]!,x:8}]}),/bloqueado/);
   const jump=new Stroke(good);
-  jump.apply({x:2,z:-2},'paint',1,9);
-  assert.throws(()=>ed.commit(jump.draft),/desnível/);
+  jump.apply({x:2,z:-2},'paint',1,21);
+  assert.throws(()=>ed.commit(jump.draft),/Altitude/);
   assert.equal(ed.map.source,good);
   assert.equal(ed.undoStack.length,2);
 });

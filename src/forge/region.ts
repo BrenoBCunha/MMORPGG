@@ -3,6 +3,7 @@ import { resolveRamps, terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
+import { elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Edge, type Wall } from './terrain.ts';
 import { assets, materials } from './catalog.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
@@ -10,7 +11,8 @@ type Placement = { id: string; asset: string; x: number; z: number; scale: numbe
 export type ForgeSource = {
   version: 1; id: string; name: string; size: number; seed: number;
   levels: number[][]; ground: string[][]; cliff: string;
-  ramps: { x: number; z: number; axis: 'x' | 'z' }[];
+  ramps: (Edge & { material?: string })[];
+  walls?: Wall[];
   objects: Placement[];
   vegetation: (Rect & { asset: string; count: number })[];
   exclusions: Rect[]; blocked: Rect[];
@@ -50,11 +52,8 @@ export function compileRegion(input: unknown) {
   const material = (id: string, category: string) => materials.some(m => m.id === id && m.category === category);
   check(material(source.cliff, 'cliff') && ground.every(row => row.every(id => material(id, 'ground'))),
     'Material desconhecido');
-  for (const [j,row] of levels.entries()) for (const [i,h] of row.entries()) {
-    check([-3,0,3,6,9].includes(h), 'Altitude fora dos níveis permitidos (−3 a 9 m).');
-    check(Math.abs(h-(row[i-1] ?? h)) <= 3 &&
-      Math.abs(h-(levels[j-1]?.[i] ?? h)) <= 3, 'O desnível entre células vizinhas não pode ultrapassar 3 m.');
-  }
+  check(levels.every(row=>row.every(h=>allowedLevels.includes(h))), 'Altitude fora dos níveis permitidos.');
+  check(ramps.every(r=>r && (r.material===undefined || palettes.ramp.includes(r.material))), 'Material de rampa inválido.');
   function inside({ x,z,width,depth }: Rect) {
     return [x,z,width,depth].every(Number.isFinite) && width > 0 && depth > 0 &&
       Math.abs(x)+width/2 <= edge && Math.abs(z)+depth/2 <= edge;
@@ -72,7 +71,14 @@ export function compileRegion(input: unknown) {
     lanes.push(lane);
     return [x,z,axis];
   }), level);
-  check(resolved.every(r => Math.abs(r.from-r.to) === 3), 'A rampa precisa ligar células com 3 m de desnível. Confira ou remova a rampa.');
+  check(resolved.every(r => Math.abs(r.from-r.to) === elevation.step), 'A rampa precisa ligar células com 3 m de desnível. Confira ou remova a rampa.');
+  const walls=wallsOf(source);
+  if(source.walls !== undefined) {
+    const available=new Map(walls);
+    check(Array.isArray(source.walls) && source.walls.every(w=>w && Number.isFinite(w.x) &&
+      Number.isFinite(w.z) && (w.axis==='x' || w.axis==='z') && palettes.cliff.includes(w.material)
+      && available.delete(edgeKey(w))), 'Material, posição ou segmento de escarpa inválido.');
+  }
   const field = terraceField(edge, level, resolved);
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
@@ -121,7 +127,7 @@ export function compileRegion(input: unknown) {
     check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
       end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado');
   }
-  return { source, field, placements, region };
+  return { source, field, placements, region, walls };
 }
 
 export type CompiledRegion = ReturnType<typeof compileRegion>;
@@ -131,7 +137,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(source, [
     'version','id','name','size','seed','levels','ground','cliff','ramps','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','asset','scale',
-    'yaw','width','depth','count','headingDegrees',
+    'yaw','width','depth','count','headingDegrees','walls','material',
   ]);
 }
 export function parseRegion(json: string) {

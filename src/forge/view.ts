@@ -1,19 +1,20 @@
 import {
   CanvasTexture, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial,
   OrthographicCamera, Raycaster, Scene, Vector2, Vector3, Vector4, WebGLRenderer,
-  type Texture,
+  PCFShadowMap, type DataTexture, type Texture,
 } from 'three';
 import settings from '../data/prototype.json' with { type: 'json' };
 import { createTerraceLab } from '../rendering/terrace-lab.js';
 import { terraceGrid } from '../rendering/terrace-grid.js';
 import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
-import type { CompiledRegion } from './region.ts';
+import { levels, surfacePixels } from './terrain.ts';
+import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point, Ramp } from './edit.ts';
 import { assets } from './catalog.ts';
 
 type Area = Point & { width: number; depth: number };
 type Floor = Mesh<ReturnType<typeof terraceGrid>, MeshStandardMaterial>;
-const colors = ['#496c65','#73935c','#a5ae67','#ccae69','#e4ce97'];
+const colors = ['#344d57','#496c65','#73935c','#a5ae67','#ccae69','#e4ce97','#e6bb93','#e5d1c3','#faf1eb'];
 const unit = (v: number) => v.toLocaleString('pt-BR',{ maximumFractionDigits: 1 });
 
 export class View {
@@ -33,6 +34,8 @@ export class View {
   selected = { value:new Vector4() };
   map!: CompiledRegion;
   floor?: Floor;
+  private sun = new DirectionalLight(0xffe6c4,2.22);
+  private surface!: DataTexture;
   private frame = 0;
   private clearFloor = () => {};
   private overlay = document.createElement('canvas');
@@ -46,8 +49,13 @@ export class View {
     this.marks.flipY = false;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     host.append(this.renderer.domElement);
-    const sun = new DirectionalLight(0xffe6c4,2.22);
-    sun.position.set(-24,31,18);
+    const sun=this.sun;
+    this.renderer.shadowMap.enabled=true;
+    this.renderer.shadowMap.type=PCFShadowMap;
+    sun.castShadow=true;
+    sun.shadow.mapSize.set(2048,2048);
+    sun.shadow.normalBias=.021;
+    sun.shadow.bias=-.00008;
     this.scene.add(sun,new HemisphereLight(0xe4eefc,0x877556,1.06));
     new ResizeObserver(() => this.draw()).observe(host);
     mini.onclick = e => {
@@ -57,6 +65,11 @@ export class View {
         ((e.clientY-bounds.top)/bounds.height-.5)*size);
       this.draw();
     };
+  }
+
+  async previews() {
+    const maps=await this.textures as Record<string,Texture<HTMLImageElement>>;
+    return Object.fromEntries(Object.entries(maps).map(([id,texture])=>[id,texture.image.src]));
   }
 
   async load(map: CompiledRegion) {
@@ -94,6 +107,12 @@ export class View {
         diffuseColor.rgb*=ground;`);
     };
     this.clearFloor();
+    this.surface=lab.editor.blend as DataTexture;
+    const radius=edge*Math.SQRT2+24;
+    this.sun.position.set(-24,31,18).normalize().multiplyScalar(radius+2);
+    const shadow=this.sun.shadow.camera;
+    Object.assign(shadow,{left:-radius,right:radius,top:radius,bottom:-radius,far:radius*2+4});
+    shadow.updateProjectionMatrix();
     this.clearFloor = () => {
       this.scene.remove(floor);
       floor.geometry.dispose();
@@ -115,7 +134,14 @@ export class View {
     this.annotate();
   }
 
+  paint(source:ForgeSource) {
+    this.surface.image.data!.set(surfacePixels(source));
+    this.surface.needsUpdate=true;
+    this.draw();
+  }
+
   update(map: CompiledRegion) {
+    this.paint(map.source);
     const floor = this.floor!;
     const next = terraceGrid(map.field,map.source.size/2);
     floor.geometry.dispose();
@@ -140,7 +166,7 @@ export class View {
     ctx.font='bold 1.15px sans-serif';
     for (const [j,row] of source.levels.entries()) for (const [i,h] of row.entries()) {
       const x = i*4-size/2,z = j*4-size/2;
-      mini.fillStyle=colors[h/3+1]!;
+      mini.fillStyle=colors[levels.indexOf(h)]!;
       mini.fillRect(x,z,4.02,4.02);
       if (this.heights) {
         ctx.fillStyle='#10202cbb';
@@ -170,14 +196,14 @@ export class View {
     for (const r of source.ramps) {
       const b = rampBox(r);
       fill(mini,b,'#ffca60');
-      fill(ctx,b,'#ffc65b55');
+      ctx.fillStyle='#ffce77';
       ctx.save();
       ctx.translate(r.x,r.z);
       if (r.axis==='z') ctx.rotate(Math.PI/2);
       ctx.strokeStyle='#ffce77';
       ctx.lineWidth=.13;
       ctx.strokeRect(-2.92,-1.92,5.84,3.84);
-      for (let x=-2;x<=2;x++) ctx.fillRect(x-.05,-1.8,.1,3.6);
+      for (let x=-2;x<=2;x++) ctx.fillRect(x-.05,-1.8,.1,.35);
       ctx.restore();
     }
     for (const c of [ctx,mini]) {
