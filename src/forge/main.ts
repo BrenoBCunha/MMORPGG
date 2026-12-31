@@ -4,7 +4,7 @@ import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, s
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
 import { defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
 import { capacity, compact, textureCanvas, verifyTextures, type Custom } from './custom.ts';
-import { manageLibrary, restoreLibrary, readSnapshot, database } from './library.ts';
+import { manageLibrary, restoreLibrary, readSnapshot, database, includeCatalog, loadCatalog } from './library.ts';
 import { materials } from './catalog.ts';
 import { anchorRamp } from './ramp.ts';
 import { cellKey } from './contours.ts';
@@ -31,24 +31,27 @@ let meters=1;
 let shape:BrushShape='square';
 let library=restoreLibrary();
 let imported:Custom[]=[];
+const catalogIds=new Set<string>();
 const materialName=(id:string)=>names[id]??imported.find(m=>m.id===id)?.name??id;
 function mergeItems(items:Custom[]){
-  const previous=new Set(imported.map(m=>m.id));
-  for(const item of items){
-    if(previous.has(item.id)) continue;
-    imported.push(item);
-    for(const target of item.targets??['ground','cliff','ramp']) library.visible[target].push(item.id);
-  }
+  includeCatalog(library,imported,items);
 }
 async function initialize(){
   document.body.inert=true;
+  let configured:string[]=[];
   try {
     const snapshot=await readSnapshot();
     if(snapshot){
       library=snapshot.config;
       imported=snapshot.items;
+      configured=snapshot.catalogIds??[];
     }
   } catch {notice('Biblioteca local indisponível.');}
+  try {
+    const catalog=await loadCatalog(import.meta.env.BASE_URL+'forge/cc0.json');
+    for(const item of catalog) catalogIds.add(item.id);
+    includeCatalog(library,imported,catalog,configured);
+  } catch {notice('Catálogo CC0 indisponível.');}
   await replace(vale);
 }
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
@@ -402,14 +405,14 @@ function setup() {
     manageLibrary(library,initial,thumbnail,async(next,items)=>{
       const scales=next.scales.filter(m=>active(m.id));
       const changed=JSON.stringify(source.scales??[])!==JSON.stringify(scales);
-      await database({items,config:next});
+      await database({items:items.filter(m=>!catalogIds.has(m.id)),config:next,catalogIds:[...catalogIds]});
       imported=items;
       library=next;
       palette();
       properties();
       if(changed) change(()=>editor.commit({...source,scales:scales.length?scales:undefined}));
       notice('Biblioteca salva.');
-    },imported,used);
+    },imported,used,catalogIds);
   };
   for(const key of blendKeys) {
     const input=el<HTMLInputElement>(key);

@@ -1,6 +1,8 @@
 # Estado do projeto
 
-Atualizado em 30/12/2026 a partir do código e dos ensaios locais.
+Atualizado em 31/12/2026 a partir do código e dos ensaios locais.
+
+- Manutenção preventiva do World Forge. [[M2.7.2-R2.2]] inclui 12 texturas CC0 recuperadas. [[M2.7.2-R3.2a]] segue aguardando homologação.
 
 - **[[M2.5.11]] aprovada artisticamente e integrada à Pinávia padrão**. Iniciar com `npm run dev`. Os quatro pacotes finais em public/pinavia funcionam em clone limpo e no build para GitHub Pages. Ver [[PIPELINE_3D]], [[Catalogo_M2511]] e [[Creditos]].
 - **[[M2.6.4-R3]] homologado definitivamente** em 30/12/2026, incluindo cantos e rampas. [Laboratório preservado](https://brenobcunha.github.io/MMORPGG/?mapa=patamares).

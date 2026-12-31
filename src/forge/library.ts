@@ -33,7 +33,33 @@ export function saveLibrary(storage:Pick<Storage,"setItem">,config:Config) {
   storage.setItem(key,JSON.stringify(config));
 }
 
-type Snapshot={items:Custom[];config:Config};
+type Snapshot={items:Custom[];config:Config;catalogIds?:string[]};
+
+// O ID depende dos pixels. Mapas e perfis antigos podem já conter o mesmo material.
+export function includeCatalog(config:Config, items:Custom[], catalog:Custom[], configured:string[]=[]){
+  const known=new Set(items.map(item=>item.id));
+  for(const item of catalog){
+    if(known.has(item.id)) continue;
+    known.add(item.id);
+    items.push(item);
+    if(configured.includes(item.id)) continue;
+    for(const surface of item.targets??surfaces){
+      const ids=config.visible[surface];
+      if(!ids.includes(item.id)) ids.push(item.id);
+    }
+  }
+}
+
+export async function loadCatalog(url:string):Promise<Custom[]> {
+  const response=await fetch(url);
+  if(!response.ok) throw Error('Catálogo indisponível.');
+  const items:Custom[]=await response.json();
+  if(!Array.isArray(items) || !items.every(item=>validCustom([item]) && item.license==='CC0'))
+    throw Error('Catálogo inválido.');
+  await verifyTextures(items);
+  return items;
+}
+
 export function database(save?:Snapshot):Promise<Snapshot|undefined>{
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open('world-forge-materials',1);
@@ -67,7 +93,7 @@ export function searchLibrary(query:string,group:string,extra:Custom[]=[]) {
 }
 
 export function manageLibrary(config:Config, scales:TileScale[], image:(id:string)=>string,
-  apply:(next:Config,items:Custom[])=>Promise<void>,items:Custom[],protectedIds:Set<string>) {
+  apply:(next:Config,items:Custom[])=>Promise<void>,items:Custom[],protectedIds:Set<string>,catalogIds:Set<string>) {
   let extra=[...items];
   const previews=new Map<string,string>();
   const panel=document.querySelector<HTMLDialogElement>('#library')!;
@@ -93,8 +119,8 @@ export function manageLibrary(config:Config, scales:TileScale[], image:(id:strin
         thumb.src=previews.get(id)!;
         const remove=document.createElement('button');
         remove.type='button';
-        remove.textContent=protectedIds.has(id)?'Em uso':'Remover';
-        remove.disabled=protectedIds.has(id);
+        remove.textContent=catalogIds.has(id)?'Catálogo':protectedIds.has(id)?'Em uso':'Remover';
+        remove.disabled=catalogIds.has(id)||protectedIds.has(id);
         remove.onclick=()=>{
           extra=extra.filter(m=>m.id!==id);
           for(const k of surfaces) draft.visible[k]=draft.visible[k].filter(v=>v!==id);

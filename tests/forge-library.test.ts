@@ -1,11 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defaults, restoreLibrary, saveLibrary, searchLibrary } from '../src/forge/library.ts';
+import { defaults, restoreLibrary, saveLibrary, searchLibrary, includeCatalog } from '../src/forge/library.ts';
+import { capacity, validCustom, verifyTextures, type Custom } from '../src/forge/custom.ts';
 import { materials, paintCodes } from '../src/forge/catalog.ts';
 import { Editor, Stroke } from '../src/forge/edit.ts';
 import { materialAt, surfacePixels } from '../src/forge/terrain.ts';
 import { compileRegion, parseRegion, serializeRegion, createRegion, sizes } from '../src/forge/region.ts';
+
+test('Catálogo CC0 preserva IDs, superfícies, preferências e códigos de mapas',async()=>{
+  const catalog:Custom[]=JSON.parse(readFileSync('public/forge/cc0.json','utf8'));
+  assert.equal(catalog.length,12);
+  assert.ok(validCustom(catalog));
+  await verifyTextures(catalog);
+  assert.equal(capacity,24);
+  const config=defaults();
+  const items:Custom[]=[];
+  includeCatalog(config,items,catalog);
+  includeCatalog(config,items,catalog);
+  assert.equal(items.length,12);
+  for(const item of items){
+    assert.equal(item.license,'CC0');
+    for(const ids of Object.values(config.visible)) assert.equal(ids.filter(id=>id===item.id).length,1);
+  }
+  config.visible.ground.pop();
+  includeCatalog(config,[],catalog,items.map(item=>item.id));
+  assert.ok(!config.visible.ground.includes(items.at(-1)!.id));
+});
 
 test('Catálogo tem imagens originais, categorias e busca por nome',()=>{
   assert.equal(new Set(materials.map(m=>m.file)).size,12);

@@ -1,5 +1,26 @@
 # Pinávia
 
+## World Forge
+
+Texturas de cor CC0 1.0 recuperadas da biblioteca de [[M2.7.2-R2.2]] em 256 × 256. Nomes preservados conforme cadastro. Fontes de 1K identificadas na biblioteca local.
+
+| Material | Fonte |
+|---|---|
+| Caminho de pedra | stone_pathway_02 |
+| Calçamento com grama | grassy_cobblestone |
+| Pavimento de pedregulho | cobblestone_pavement |
+| Trilha rochosa | rocky_trail |
+| Solo florestal | forrest_ground_01 |
+| Trillha de grama | grass_path_3 |
+| Grama murcha | withered_grass |
+| Grama rala | sparse_grass |
+| Grama folhosa | leafy_grass |
+| Grama01, Grama02, Grama03 | Grass001, Grass002, Grass003 |
+
+As nove primeiras são da [Poly Haven](https://polyhaven.com/license). As três Grass são da [ambientCG](https://docs.ambientcg.com/license/).
+
+## Modelos de Pinávia
+
 Planta fornecida pelo autor do projeto. As versões geométricas do cenário foram criadas para o jogo.
 
 Anão, humano e elfo gerados no Meshy AI e fornecidos pelo autor. O autor autorizou a publicação dos três GLBs finais com texturas de 256 × 256 no GitHub e Pages. Os originais permanecem privados. Ver [[PIPELINE_3D#Personagens Meshy]].
