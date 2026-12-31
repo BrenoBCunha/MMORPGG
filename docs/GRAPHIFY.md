@@ -4,12 +4,16 @@ O diretório `docs/` já é um vault Obsidian; abra-o como vault no computador e
 
 ## Configuração reproduzível (PowerShell, raiz do repositório)
 
+Para preservar o Python padrão do sistema (ex.: 3.15+) e manter compatibilidade com o workflow (Python 3.12), use o ambiente virtual isolado `.graphify-venv/` (já listado no `.gitignore`):
+
 ```powershell
-py -m pip install graphifyy==0.9.133
+# Criar venv isolado com Python 3.12 (caso não exista)
+& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m venv .graphify-venv
+.\.graphify-venv\Scripts\python.exe -m pip install graphifyy==0.9.133
 $env:GRAPHIFY_BACKEND = "none"
-graphify extract . --code-only --force
-graphify cluster-only . --no-label --no-viz
-graphify query "GameSession NavigationMap" --budget 900 --depth 2
+.\.graphify-venv\Scripts\graphify.exe extract . --code-only --force
+.\.graphify-venv\Scripts\graphify.exe cluster-only . --no-label --no-viz
+.\.graphify-venv\Scripts\graphify.exe query "GameSession NavigationMap" --budget 900 --depth 2
 ```
 
 Opcional no Codex local: `graphify install --project --platform codex` e reiniciar a sessão; a skill é chamada como `$graphify`. A integração por CLI funciona sem a skill. A atualização da main é automática pelo GitHub Actions. A extração local é útil para branches ainda não integradas. Não indexar dependências, modelos, arquivos privados ou plugins do Obsidian. Não ativar extração semântica de documentos por API sem autorização.

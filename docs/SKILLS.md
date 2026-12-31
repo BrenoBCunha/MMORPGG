@@ -19,6 +19,7 @@ As skills de terceiros mantêm suas licenças junto aos arquivos. Foram selecion
 
 ## Utilização
 
+- Antigravity: descobre nativamente `AGENTS.md` e as 10 skills em `.agents/skills/<nome>/SKILL.md` com carregamento progressivo, preservando compatibilidade com Codex. Regras de delegação (C1–C5), continuidade multiagente, Git e sandbox ficam centralizadas em `AGENTS.md`.
 - Codex com checkout: selecione a skill pelo nome (por exemplo `$mmorpg-isometric`) ou deixe a descoberta contextual selecionar. Consulte o SKILL.md diretamente caso o ambiente não a descubra.
 - ChatGPT Web com GitHub: consulte AGENTS.md e leia a skill pertinente pelo caminho acima. Isso não instala skills pessoais na conta nem garante descoberta automática em qualquer sessão.
 - RTK: ferramenta externa opcional, não instalada neste projeto. Use a skill de economia de contexto com RTK se disponível. No Windows, o projeto oficial indica `winget install rtk-ai.rtk`; verifique disponibilidade e versão, e use `rtk gain`. Não habilite hooks/proxy por padrão.
