@@ -1,3 +1,4 @@
+import { rampPoint, run, spanAt } from '../../forge/ramp.ts';
 import { heightfield } from '../../simulation/heightfield.js';
 
 // Centros das rampas na grade de edição de 4 m.
@@ -51,6 +52,16 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
 
   // Reserva a pista inteira e prolonga a transição nos ombros até o piso plano.
   function rampMask(x,z) {
+    if(contours){
+      const lane=rampAt(x,z);
+      if(!lane) return 0;
+      if(!lane.left && !lane.right) return 1;
+      const r=lane.anchor;
+      const d=(lane.dx?x-r.x:z-r.z)*r.down;
+      const u=lane.dx?z-r.z:x-r.x;
+      const {min,max}=spanAt(lane,d);
+      return u>=min-1e-5 && u<=max+1e-5 ? 1 : 0;
+    }
     const r = rampAt(x,z) ?? rampAt(x,z,1);
     if (!r) return 0;
     const along = Math.abs(r.dx ? x-r.x : z-r.z);
@@ -67,14 +78,40 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
   }
 
   const field = heightfield(edge, edge + 48, amplitude, vertex, contours?.diagonal);
+  const margins=[];
+  for(const r of ramps){
+    if(!r.left && !r.right) continue;
+    const point=(d,u)=>rampPoint(r.anchor,d,u);
+    // Distribui os quatro intervalos entre os dois limites efetivos.
+    for(let d=0;d<run;d++){
+      const {min,max}=spanAt(r,d);
+      for(let u=-2;u<=2;u++){
+        const across=min+(u+2)*(max-min)/4;
+        if(across===u) continue;
+        const {x,z}=point(d,u);
+        const moved=point(d,across);
+        field.moveVertex(x,z,moved.x,moved.z);
+      }
+    }
+    // Cada faixa de 25 cm reserva a borda mais estreita para o navegador.
+    for(let d=0;d<run;d+=.25){
+      const {min,max}=spanAt(r,d);
+      for(const [side,w] of [[-1,2+min],[1,2-max]]){
+        if(!w) continue;
+        const {x,z}=point(d+.125,side*(2-w/2));
+        margins.push({x,z,width:r.dx ? .25 : w,depth:r.dx ? w : .25});
+      }
+    }
+  }
+  field.rebuild();
   // Fora das rampas até o ombro quase plano de uma escarpa fica bloqueado.
-  const blocks = field.barriers(0, (x,z) => !!rampAt(x+.5,z+.5) &&
-    field.maxSlope(x,z) <= 35);
+  const blocks = field.barriers(0, (x,z) => !!rampAt(x+.5,z+.5) && field.maxSlope(x,z)<=35);
+  blocks.push(...margins.sort((a,b)=>a.z-b.z || a.x-b.x));
   function unstable(x,z,radius) {
     const pad = radius+.3;
     if (Math.max(Math.abs(x),Math.abs(z)) > edge && field.slope(x,z) > 0) return true;
     return !!rampAt(x,z,pad+1) || blocks.some(b =>
-      Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+.5);
+      Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+b.depth/2);
   }
   const paths = ramps.map(({ x, z, dx, dz }) => [[x-dx, z-dz], [x+dx, z+dz]]);
   return { ...field, projection:contours?.projection, terrain:field.height, blocks, unstable, paths, rampMask, highWall };

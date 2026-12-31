@@ -4,7 +4,7 @@ import { terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
-import { fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
+import { measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
 import { assets, materials, validScales, type TileScale } from './catalog.ts';
 
@@ -100,6 +100,7 @@ export function compileRegion(input: unknown) {
     'Pintura de solo inválida.');
   check(ramps.every(r=>r.paint===undefined || (typeof r.paint==='string' && r.paint.length<=rampBox(r).width*rampBox(r).depth &&
     !invalidCode.test(r.paint))), 'Pintura de rampa inválida.');
+  const base=ramps.some(r=>r.down)?wallsOf({...source,ramps:[]}):undefined;
   const resolved=ramps.map((r,i)=>{
     const {x,z,axis,down}=r;
     const alongX=axis==='x';
@@ -120,9 +121,12 @@ export function compileRegion(input: unknown) {
       }
     }
     lanes.push(lane);
-    return result;
+    const taper=measureTop(source,r,base);
+    check(4-taper.left-taper.right>=2,
+      'Largura transitável insuficiente no topo da rampa.');
+    return {...result,...taper,anchor:r};
   });
-  const walls=wallsOf(source);
+  const walls=wallsOf(source,base);
   if(source.walls !== undefined) {
     const available=new Map(walls);
     check(Array.isArray(source.walls) && source.walls.every(w=>w && Number.isFinite(w.x) &&
@@ -177,13 +181,15 @@ export function compileRegion(input: unknown) {
   }
   const region = loadRegion({ schemaVersion: 1, halfSize: edge, id: source.id, name: source.name,
     objects: solids, exits: [], spawns, start: source.start }, prototype.player.radius, [...field.blocks,...blocked]);
-  for (const { x,z,dx,dz } of resolved) {
-    const a = { x: x-dx, z: z-dz }, b = { x: x+dx, z: z+dz };
+  for (const { x,z,dx,dz,left,right } of resolved) {
+    const shift=(left-right)/2;
+    const cx=x+(dz?shift:0),cz=z+(dx?shift:0);
+    const a = { x: cx-dx, z: cz-dz }, b = { x: cx+dx, z: cz+dz };
     const end = region.navigation.move(a,b);
     check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
       end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado. Verifique espaço livre nos dois extremos.');
   }
-  return { source, field, placements, region, walls };
+  return { source, field, placements, region, walls, base, tapers:resolved };
 }
 
 export type CompiledRegion = ReturnType<typeof compileRegion>;

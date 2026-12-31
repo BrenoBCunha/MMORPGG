@@ -8,7 +8,7 @@ import { manageLibrary, restoreLibrary, readSnapshot, database, includeCatalog, 
 import { materials } from './catalog.ts';
 import { anchorRamp } from './ramp.ts';
 import { cellKey } from './contours.ts';
-import { View, rampBox } from './view.ts';
+import { View } from './view.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id:string) => el<HTMLButtonElement>(id);
@@ -231,11 +231,11 @@ function status(p?:Point) {
   el('alt').textContent=p?`Altitude ${field.height(p.x,p.z).toFixed(2)} m · Cota ${levelAt(p)} m`:'Altitude —';
   el('walk').textContent=p?(walk?'Transitável':'Bloqueado'):'';
   el('walk').style.color=walk?'#83dbc1':'#ff997f';
-  const surface= p && rampAt(source,p) ? 'ramp' : p && field.slope(p.x,p.z)>0 ? 'cliff' : 'ground';
-  const id=p && materialAt(source,surface,p,editor.map.walls);
+  const surface= p && rampAt(source,p,editor.map.base) ? 'ramp' : p && field.slope(p.x,p.z)>0 ? 'cliff' : 'ground';
+  const id=p && materialAt(source,surface,p,editor.map.walls,editor.map.base);
   const label={ground:'Solo',cliff:'Escarpa',ramp:'Rampa'};
   el('material').textContent=id ? label[surface]+' · '+materialName(id) : 'Terreno';
-  const sample=p && materialAt(source,mode,p,editor.map.walls);
+  const sample=p && materialAt(source,mode,p,editor.map.walls,editor.map.base);
   el('sample').textContent='Sob o cursor · '+(sample ? materialName(sample) : '—');
 }
 
@@ -243,8 +243,8 @@ function hover(p?:Point) {
   status(p);
   if(!p) {view.highlight(); if(stroke) stroke.previous=undefined; return;}
   if(tool==='ramp' || tool==='remove') {
-    const r=tool==='ramp'?anchorRamp(editor.map.source,snapRamp(p,axis)):rampAt(editor.map.source,p);
-    if(r) {view.highlight(rampBox(r)); return;}
+    const r=tool==='ramp'?anchorRamp(editor.map.source,snapRamp(p,axis)):rampAt(editor.map.source,p,editor.map.base);
+    if(r) {view.highlightRamp(r); return;}
   }
   if(tool==='material' && mode!=='cliff') {
     const circle=shape==='circle';
@@ -300,7 +300,7 @@ function bindView() {
     if(e.button===1 || e.button===2) pan={x:e.clientX,z:e.clientY};
     else if(e.button!==0 || !p) return;
     else if(tool==='material' && e.altKey) {
-      const id=materialAt(editor.map.source,mode,p,editor.map.walls);
+      const id=materialAt(editor.map.source,mode,p,editor.map.walls,editor.map.base);
       if(id) {
         if(!library.visible[mode].includes(id)){
           notice(materialName(id)+' · Ative em Gerenciar materiais para pintar.');

@@ -33,7 +33,11 @@ function compactFlats(grid, size) {
 export function terraceGrid(field, extent) {
   const grid = new PlaneGeometry(2*extent, 2*extent, 2*extent, 2*extent);
   const p = grid.attributes.position;
-  for (let i=0; i<p.count; i++) p.setZ(i, field.height(p.getX(i), -p.getY(i)));
+  for (let i=0; i<p.count; i++){
+    const moved=field.position?.(p.getX(i),-p.getY(i));
+    if(moved) p.setXY(i,moved[0],-moved[1]);
+    p.setZ(i,field.height(p.getX(i),-p.getY(i)));
+  }
   // O contato extra de C acompanha a concavidade na base das escarpas.
   // A faixa da rampa tem vértices nas bordas e acompanha a mesma diagonal do piso.
   const toe = new Float32Array(p.count);
@@ -43,7 +47,7 @@ export function terraceGrid(field, extent) {
   const stride = 2*extent+1;
   for (let i=0; i<p.count; i++) {
     wall[i] = field.highWall(p.getX(i), -p.getY(i));
-    if(projection) projection[i]=4*field.projection(p.getX(i),-p.getY(i));
+    if(projection) projection[i]=4*field.projection(i%stride-extent,Math.floor(i/stride)-extent);
     ramp[i] = field.rampMask(p.getX(i), -p.getY(i));
     if (Math.abs(p.getX(i)) === extent || Math.abs(p.getY(i)) === extent) continue;
     const adjacent = p.getZ(i-1)+p.getZ(i+1)+p.getZ(i-stride)+p.getZ(i+stride);

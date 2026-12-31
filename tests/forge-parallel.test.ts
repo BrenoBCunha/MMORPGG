@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRegion,compileRegion,serializeRegion,parseRegion,sizes } from '../src/forge/region.ts';
 import { anchorRamp,rampBox,rampBounds } from '../src/forge/ramp.ts';
 import { Editor,Stroke,withRamp } from '../src/forge/edit.ts';
-import { rampAt,materialAt,surfacePixels } from '../src/forge/terrain.ts';
+import { rampAt,materialAt,surfacePixels,measureTop } from '../src/forge/terrain.ts';
 import { textureId } from '../src/forge/custom.ts';
 import { terraceGrid } from '../src/rendering/terrace-grid.js';
 
@@ -28,12 +28,18 @@ test('Patamar 2 × 2, quatro sentidos, dois contornos e até oito pistas paralel
     const {field,region:{navigation:nav},walls}=compileRegion(s);
     for(const r of s.ramps){
       assert.equal(r.down,down);
+      assert.equal(rampAt(s,r),r);
+      assert.equal(materialAt(s,'ramp',r),'earth');
       const {left,top,width,depth}=rampBounds(r);
       assert.equal(width*depth,20);
       for(let j=top;j<top+depth;j++) for(let i=left;i<left+width;i++){
         assert.ok(Math.abs(field.maxSlope(i,j)-Math.atan(.6)*180/Math.PI)<.001);
-        assert.equal(field.rampMask(i,j),1);
-        assert.ok(nav.isWalkable({x:i+.5,z:j+.5}));
+        const p={x:i+.5,z:j+.5};
+        const across=axis==='x'?p.z:p.x;
+        const available=2*n-1+p[axis]*down/5;
+        assert.equal(!!rampAt(s,p),Math.abs(across)<available || Math.abs(across)===available && across<0);
+        if(Math.abs(across)<=available-.5) assert.ok(nav.isWalkable(p));
+        if(Math.abs(across)>available) assert.ok(!nav.isWalkable(p));
       }
     }
     for(let k=1;k<n;k++){
@@ -92,7 +98,7 @@ test('Remoção intermediária repõe a parede e o histórico recupera pintura m
   assert.equal(materialAt(original,'ramp',{x:4.5,z:5.5}),id);
   assert.equal(materialAt(original,'ramp',{x:.5,z:-5.5}),id);
   const pixels=surfacePixels(original);
-  assert.equal(pixels.filter((v,i)=>i%4===2 && v>0).length,4*20*16);
+  assert.equal(pixels.filter((v,i)=>i%4===2 && v>0).length,(4*20-5)*16);
   const middle=rampAt(original,{x:2,z:-2})!;
   ed.commit(withRamp(original,middle,true));
   assert.equal(ed.map.source.ramps.length,3);
@@ -135,4 +141,74 @@ test('Cotas, paredão, espaço inferior, sobreposição, objetos e direção inv
   pit.levels=pit.levels.map(row=>row.map(v=>-v));
   pit.ramps=pit.ramps.map(r=>anchorRamp(pit,r));
   assert.equal(compileRegion(pit).field.height(2,0),3);
+});
+
+test('Topo plano, trapézio, ombros e acesso em patamares 1x1, 2x2 e 3x3',()=>{
+  for(const contours of ['square','diagonal'] as const) for(const n of [1,2,3]){
+    const s=createRegion(32);
+    s.contours=contours;
+    s.spawns[0]={...s.spawns[0]!,x:10,z:10};
+    for(let j=4-n;j<4;j++) for(let i=3;i<3+n;i++) s.levels[j]![i]=3;
+    const before=compileRegion(s);
+    for(let k=0;k<n;k++) s.ramps.push(anchorRamp(s,{x:4*k-2,z:0,axis:'z'}));
+    const {field,region:{navigation}}=parseRegion(serializeRegion(s));
+    for(const [k,r] of s.ramps.entries()){
+      assert.deepEqual(measureTop(s,r),{left:k===0?1:0,right:k===n-1?1:0});
+      const top={x:r.x,z:-1.5},bottom={x:r.x,z:6};
+      assert.deepEqual(navigation.move(top,bottom),bottom);
+      assert.deepEqual(navigation.move(bottom,top),top);
+      for(let d=0;d<5;d+=.125){
+        const left=-3-d/5,right=4*n-5+d/5;
+        assert.equal(field.rampMask(left-.001,d),0);
+        assert.equal(field.rampMask(left+.001,d),1);
+        assert.ok(rampAt(s,{x:left+.001,z:d}));
+        assert.equal(rampAt(s,{x:left-.001,z:d}),undefined);
+        assert.ok(rampAt(s,{x:right-.001,z:d}));
+        assert.equal(rampAt(s,{x:right+.001,z:d}),undefined);
+        for(const x of [left+.01,r.x,right-.01]){
+          assert.ok(Math.abs(field.height(x,d)-(3-.6*d))<1e-5);
+          if(d>0) assert.ok(field.slope(x,d)<=35);
+        }
+      }
+    }
+    for(let x=-4;x<=4*n-4;x+=.25)
+      assert.equal(field.height(x,-1),before.field.height(x,-1));
+    const mesh=terraceGrid(field,16),pos=mesh.getAttribute('position');
+    const indices=mesh.index!.array;
+    let area=0;
+    for(let i=0;i<indices.length;i+=3){
+      const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
+      const det=(pos.getX(b)-pos.getX(a))*(pos.getY(c)-pos.getY(a))-
+        (pos.getX(c)-pos.getX(a))*(pos.getY(b)-pos.getY(a));
+      assert.ok(det>0);
+      area+=det/2;
+      const x=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3;
+      const z=-(pos.getY(a)+pos.getY(b)+pos.getY(c))/3;
+      const y=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
+      assert.ok(Math.abs(field.height(x,z)-y)<1e-5);
+    }
+    assert.equal(area,1024);
+    mesh.dispose();
+  }
+});
+
+test('Corte diagonal desloca a passagem e recusa um topo com apenas um metro',()=>{
+  const s=createRegion(32);
+  s.spawns[0]={...s.spawns[0]!,x:-12,z:-12};
+  s.levels[2]![3]=3;
+  s.levels[3]![4]=3;
+  const r=anchorRamp(s,{axis:'z',x:2,z:0});
+  assert.deepEqual(measureTop(s,r),{left:2,right:1});
+  assert.throws(()=>compileRegion(withRamp(s,r,false)),/Largura/);
+  s.levels[3]![5]=3;
+  const before=compileRegion(s);
+  assert.deepEqual(measureTop(s,r),{left:2,right:0});
+  const {field,region}=compileRegion(withRamp(s,r,false));
+  for(let x=-2;x<=6;x+=.25) assert.equal(field.height(x,-1),before.field.height(x,-1));
+  const a={x:3,z:-1},b={x:3,z:6};
+  assert.deepEqual(region.navigation.move(a,b),b);
+  assert.deepEqual(region.navigation.move(b,a),a);
+  assert.equal(field.rampMask(1,.5),0);
+  assert.equal(field.rampMask(2.5,.5),1);
+  assert.equal(field.rampMask(1,4),1);
 });

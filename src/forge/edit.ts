@@ -1,7 +1,8 @@
 import { alphabet, compact } from './custom.ts';
 import { compileRegion, type ForgeSource, type CompiledRegion } from './region.ts';
 
-import { packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
+import { onLane, spanAt } from './ramp.ts';
+import { measureTop, packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
 export { rampAt, type Point };
 export type Tool = 'select' | 'raise' | 'lower' | 'paint' | 'ramp' | 'remove' | 'material';
 export type Ramp = ForgeSource['ramps'][number];
@@ -72,7 +73,7 @@ function clearFine(layer:Layer,x:number,z:number) {
 
 // Distância ao segmento entre eventos. O centro do pincel nunca sofre snap.
 function sweep(layer:Layer,box:{left:number;top:number;width:number;depth:number},
-  a:Point,b:Point,radius:number,code:string,base:(i:number,j:number)=>number) {
+  a:Point,b:Point,radius:number,code:string,base:(i:number,j:number)=>number,eligible?:(x:number,z:number)=>boolean) {
   const {left,top,width,depth}=box;
   const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
   const minX=Math.max(0,Math.floor((Math.min(a.x,b.x)-radius-left)*fineScale));
@@ -88,6 +89,7 @@ function sweep(layer:Layer,box:{left:number;top:number;width:number;depth:number
       const x=left+(i+.5)/fineScale-a.x;
       const t=len2 ? Math.max(0,Math.min(1,(x*dx+z*dz)/len2)) : 0;
       if((x-t*dx)**2+(z-t*dz)**2>radius**2) continue;
+      if(eligible && !eligible(x+a.x,z+a.z)) continue;
       const inherited=base(Math.floor(i/fineScale),Math.floor(j/fineScale));
       row=writeCode(row,i,inherited===alphabet.indexOf(code)?'.':code);
     }
@@ -104,9 +106,12 @@ export class Stroke {
   draft: ForgeSource;
   previous?: Point;
   changed = false;
+  private readonly tapers;
   walls: ReturnType<typeof wallsOf>;
   constructor(source: ForgeSource) {
-    this.walls=wallsOf(source);
+    const base=source.ramps.some(r=>r.down)?wallsOf({...source,ramps:[]}):undefined;
+    this.walls=wallsOf(source,base);
+    this.tapers=source.ramps.map(r=>measureTop(source,r,base));
     this.source = source;
     this.draft = { ...source, ramps:source.ramps.map(r=>({...r})) };
     if(source.fine) this.draft.fine=[...source.fine];
@@ -142,9 +147,10 @@ export class Stroke {
         if(mode==='ground'){
           painted=sweep(s,{left:-half,top:-half,width:s.size,depth:s.size},a,p,diameter/2,code,
             (i,j)=>groundCode(s,i,j));
-        } else for(const r of s.ramps){
+        } else for(const [k,r] of s.ramps.entries()){
           const box=rampBounds(r);
-          if(sweep(r,box,a,p,diameter/2,code,(i,j)=>rampCode(s,r,j*box.width+i))) painted=true;
+          if(sweep(r,box,a,p,diameter/2,code,(i,j)=>rampCode(s,r,j*box.width+i),
+            (x,z)=>onLane(r,this.tapers[k]!,x,z))) painted=true;
         }
       } else trace(paintBox(a,diameter),paintBox(p,diameter),(cx,cz)=>{
         const left=cx-diameter/2,top=cz-diameter/2;
@@ -164,12 +170,18 @@ export class Stroke {
             painted=true;
           }
         } else {
-          for(const r of s.ramps) {
+          for(const [k,r] of s.ramps.entries()) {
             const box=rampBounds(r);
             const ink=(r.material??'earth')===material?'.':code;
             let line=r.paint??'';
             for(let z=Math.max(top,box.top);z<Math.min(top+diameter,box.top+box.depth);z++)
               for(let x=Math.max(left,box.left);x<Math.min(left+diameter,box.left+box.width);x++){
+                // O pincel quadrado pinta o metro inteiro quando a pista cruza o texel.
+                const across=r.axis==='x'?z-r.z:x-r.x;
+                const far=r.down===1?1:0;
+                const d=((r.axis==='x'?x-r.x:z-r.z)+far)*(r.down??0);
+                const span=spanAt(this.tapers[k]!,d);
+                if(across+1<=span.min || across>=span.max) continue;
                 if(clearFine(r,x-box.left,z-box.top)) painted=true;
                 line=writeCode(line,(z-box.top)*box.width+x-box.left,ink);
               }

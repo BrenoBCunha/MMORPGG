@@ -8,10 +8,10 @@ import { createTerraceLab } from '../rendering/terrace-lab.js';
 import { terraceGrid } from '../rendering/terrace-grid.js';
 import { groundLayer, terrainTextures } from '../rendering/village-ground.js';
 import type { TileScale } from './catalog.ts';
-import { levels, maskSize, surfacePixels, type Transitions } from './terrain.ts';
+import { measureTop, levels, maskSize, paintPixels, type Transitions } from './terrain.ts';
 import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point } from './edit.ts';
-import { rampBox } from './ramp.ts';
+import { rampBox, rampPoint, run, type RampAnchor } from './ramp.ts';
 import { assets } from './catalog.ts';
 
 type Area = Point & { width: number; depth: number };
@@ -33,6 +33,7 @@ export class View {
   heights = false;
   blocks = false;
   hover = { value:new Vector4() };
+  private taper={value:new Vector4()};
   private brushLayer = { value:0 };
   selected = { value:new Vector4() };
   map!: CompiledRegion;
@@ -90,12 +91,12 @@ export class View {
     const base = floor.material.onBeforeCompile;
     floor.material.onBeforeCompile = (shader,renderer) => {
       base.call(floor.material,shader,renderer);
-      Object.assign(shader.uniforms, { showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
+      Object.assign(shader.uniforms, { hoverTaper:this.taper, showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
         selectedBox:this.selected, marks:{value:this.marks} });
       shader.fragmentShader = `
         uniform bool showGrid;
         uniform float brushLayer;
-        uniform vec4 hoverBox,selectedBox;
+        uniform vec4 hoverTaper,hoverBox,selectedBox;
         uniform sampler2D marks;
         float outline(vec4 box,vec2 p){
           vec2 d=(box.zw*.5-abs(p-box.xy))/max(fwidth(p),vec2(.0001));
@@ -111,6 +112,14 @@ export class View {
         ground=mix(ground,vec3(.3,.9,1.),outline(selectedBox,p));
         bool eligible=brushLayer==0. || (brushLayer==2. ? surface.b>0. : surface.b==0.);
         vec2 cursor=p;
+        if(hoverTaper.z!=0.){
+          bool alongX=hoverTaper.w>0.;
+          vec2 local=alongX?cursor-hoverBox.xy:cursor.yx-hoverBox.yx;
+          float t=clamp(.5-local.x*hoverTaper.z/${run}.,0.,1.);
+          vec2 trim=t*hoverTaper.xy;
+          local.y=(local.y-.5*(trim.x-trim.y))*4./max(.001,4.-trim.x-trim.y);
+          cursor=hoverBox.xy+(alongX?local:local.yx);
+        }
         if(brushLayer>=3.){
           vec2 delta=p-hoverBox.xy;
           float direction=brushLayer==3.?-1.:1.;
@@ -163,10 +172,10 @@ export class View {
     const image=this.surface.image;
     if(image.width!==width){
       this.surface.dispose();
-      this.surface.image={data:surfacePixels(source),width,height:width};
+      this.surface.image={data:paintPixels(source),width,height:width};
     } else {
       const data=image.data as Uint8Array;
-      const pixels=surfacePixels(source,data);
+      const pixels=paintPixels(source,data);
       if(data!==pixels) data.set(pixels);
     }
     this.surface.needsUpdate=true;
@@ -246,19 +255,24 @@ export class View {
     }
     if (this.blocks) for (const b of [...field.blocks,...source.blocked,...region.data.objects])
       fill(ctx,b,'#ef3535bc');
-    for (const r of source.ramps) {
-      const b = rampBox(r);
-      fill(mini,b,'#ffca60');
-      ctx.fillStyle='#ffce77';
-      ctx.save();
-      ctx.translate(b.x,b.z);
-      if (r.axis==='z') ctx.rotate(Math.PI/2);
-      ctx.strokeStyle='#ffce77';
-      ctx.lineWidth=.13;
-      const length=Math.max(b.width,b.depth);
-      ctx.strokeRect(-length/2+.08,-1.92,length-.16,3.84);
-      for (let x=-2;x<=2;x++) ctx.fillRect(x-.05,-1.8,.1,.35);
-      ctx.restore();
+    for (const [index,r] of source.ramps.entries()) {
+      const {left,right}=this.map.tapers[index]!;
+      const length=r.down?run:6;
+      const corners=[rampPoint(r,0,-2+left),rampPoint(r,0,2-right),
+        rampPoint(r,length,2),rampPoint(r,length,-2)];
+      for(const c of [ctx,mini]){
+        c.beginPath();
+        for(const p of corners) c.lineTo(p.x,p.z);
+        c.closePath();
+        if(c===mini){
+          c.fillStyle='#ffca60';
+          c.fill();
+        }else{
+          c.strokeStyle='#ffce77';
+          c.lineWidth=.13;
+          c.stroke();
+        }
+      }
     }
     for (const c of [ctx,mini]) {
       const r = c===mini ? Math.max(.5,size/60) : .68;
@@ -289,8 +303,17 @@ export class View {
     this.draw();
   }
   highlight(b?: Area, layer?: 'ground'|'ramp'|'falling'|'rising',circle=false) {
+    this.taper.value.set(0,0,0,0);
     this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:layer==='falling'?3:layer==='rising'?4:0;
     this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,(circle?-1:1)*(b?.depth??0));
+    this.draw();
+  }
+  highlightRamp(r:RampAnchor) {
+    const box=rampBox(r);
+    this.hover.value.set(box.x,box.z,box.width,box.depth);
+    this.brushLayer.value=0;
+    const {left,right}=measureTop(this.map.source,r,this.map.base);
+    this.taper.value.set(left,right,r.down??0,r.axis==='x'?1:0);
     this.draw();
   }
   fit() {

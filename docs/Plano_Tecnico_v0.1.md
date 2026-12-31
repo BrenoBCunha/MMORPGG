@@ -187,7 +187,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R2.1]] — Catálogo interno de materiais | Homologada | Paletas, seleção por superfície, escalas e persistência |
 | [[M2.7.2-R2.2]] — Importação de texturas personalizadas | Homologada integralmente | Biblioteca local, portabilidade do JSON e 24 códigos adicionais |
 | [[M2.7.2-R3.1]] — Contornos diagonais de relevo | Homologada integralmente | Escolha A/B por mapa e continuidade de materiais nas escarpas. Pincel circular de relevo permanece como proposta experimental |
-| [[M2.7.2-R3.2a]] — Geometria e rampas paralelas | Aguarda homologação | Topo na borda, descida de 5 m, acesso a patamares de 2 × 2 células, adjacência lateral, cobertura dos materiais e diagnósticos |
+| [[M2.7.2-R3.2a]] — Geometria e rampas paralelas | Parcialmente homologada | Aprovadas a ancoragem superior e as pistas paralelas |
+| [[M2.7.2-R3.2a.1]] — Largura adaptativa das rampas | Aguarda homologação | Ajuste externo ao piso plano, ombros, pintura e travessia entre pistas |
 | M2.7.2-R3.2b — Conexões automáticas perpendiculares | Planejada, aguarda autorização | Encontros entre direções diferentes |
 | M2.7.2-R3.3 — Rampas diagonais experimentais | Planejada, aguarda autorização | Avaliar inclinação, conexão e navegação em diagonais |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |

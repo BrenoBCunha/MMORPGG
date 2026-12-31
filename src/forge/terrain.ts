@@ -1,4 +1,4 @@
-import { rampBounds } from './ramp.ts';
+import { rampBounds, rampPoint, onLane, type RampAnchor, type Taper } from './ramp.ts';
 import { WallMap, cellKey, traceContours } from './contours.ts';
 import { alphabet } from './custom.ts';
 import { materials, tiles } from './catalog.ts';
@@ -28,7 +28,7 @@ export const names: Record<string,string> = Object.fromEntries(materials.map(m=>
 export const edgeKey = (e:Edge) => [e.axis,e.x,e.z].join('/');
 
 // O eixo atravessa a divisa. A coordenada transversal identifica o segmento de 4 m.
-export function wallsOf(s:ForgeSource) {
+export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
   const walls = new WallMap();
   const add = (e:Edge) => walls.set(edgeKey(e),e);
   const half=s.size/2;
@@ -50,6 +50,15 @@ export function wallsOf(s:ForgeSource) {
   }
   for(const r of s.ramps) walls.delete(edgeKey(r));
   traceContours(s,walls);
+  // Os cortes originais continuam ativos fora da pista, inclusive no patamar.
+  if(s.contours==='diagonal' && s.ramps.some(r=>r.down)){
+    const original=base??wallsOf({...s,ramps:[]});
+    for(const [key,height] of original.heights) walls.heights.set(key,height);
+    for(const key of original.splits) walls.splits.add(key);
+    for(const [key,face] of original.cells){
+      if(face.projection>=3 && walls.has(edgeKey(face.edge))) walls.cells.set(key,face);
+    }
+  }
   return walls;
 }
 
@@ -60,10 +69,32 @@ export function wallAt(walls:WallMap,p:Point) {
 export { rampBounds } from './ramp.ts';
 
 // A borda final pertence ao próximo metro, como na textura de controle.
-export function rampAt(source:ForgeSource,p:Point) {
+export function measureTop(s:ForgeSource,r:RampAnchor,base?:WallMap):Taper {
+  if(!r.down) return {left:0,right:0};
+  const walls=s.contours==='diagonal' ? base??wallsOf({...s,ramps:[]}) : undefined;
+  const index=(v:number)=>Math.max(0,Math.min(s.levels.length-1,Math.floor((v+s.size/2)/4)));
+  const level=(x:number,z:number)=>s.levels[index(z)]![index(x)]!;
+  const center=rampPoint(r,-1,0);
+  const high=level(center.x,center.z);
+  // Primeira fileira plana acima da escarpa, com os cortes diagonais originais.
+  function flat(u:number){
+    const {x,z}=rampPoint(r,-1,u);
+    const adjusted=walls?.height(x,z);
+    if(adjusted!==undefined) return adjusted===high;
+    return [-.5,.5].every(i=>[-.5,.5].every(j=>level(x+i,z+j)===high));
+  }
+  function inset(sign:number){
+    if(!flat(0)) return 2;
+    for(let i=1;i<=2;i++) if(!flat(i*sign)) return 3-i;
+    return 0;
+  }
+  return {left:inset(-1),right:inset(1)};
+}
+
+export function rampAt(source:ForgeSource,p:Point,base?:WallMap) {
   return source.ramps.find(r=>{
     const {left,top,width,depth}=rampBounds(r);
-    return p.x>=left && p.x<left+width && p.z>=top && p.z<top+depth;
+    return p.x>=left && p.x<=left+width && p.z>=top && p.z<=top+depth && onLane(r,measureTop(source,r,base),p.x,p.z);
   });
 }
 
@@ -106,17 +137,18 @@ function fineCode(rows:string[]|undefined,x:number,z:number,base:number) {
   return row ? codeAt(unpackRow(row),Math.floor(x*fineScale),base) : base;
 }
 
-export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:WallMap) {
+export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:WallMap,base?:WallMap) {
   const half=s.size/2;
   if(p.x < -half || p.z < -half || p.x >= half || p.z >= half) return;
   const x=Math.floor(p.x),z=Math.floor(p.z);
   const ids=floors.concat(s.custom?.map(m=>m.id)??[]);
   if(mode==='ground') return ids[fineCode(s.fine,p.x+half,p.z+half,groundCode(s,x+half,z+half))];
   if(mode==='ramp') {
-    const ramp=rampAt(s,p);
+    const ramp=rampAt(s,p,base);
     if(!ramp) return;
-    const {left,top,width}=rampBounds(ramp);
-    return ids[fineCode(ramp.fine,p.x-left,p.z-top,rampCode(s,ramp,(z-top)*width+x-left))];
+    const {left,top,width,depth}=rampBounds(ramp);
+    const u=Math.min(width-1e-6,p.x-left),v=Math.min(depth-1e-6,p.z-top);
+    return ids[fineCode(ramp.fine,u,v,rampCode(s,ramp,Math.floor(v)*width+Math.floor(u)))];
   }
   const wall=wallAt(walls??wallsOf(s),p);
   return wall && (s.walls?.find(w=>edgeKey(w)===edgeKey(wall))?.material ?? s.cliff);
@@ -154,7 +186,7 @@ export function maskSize(s:ForgeSource) {
 }
 
 // Replica o RGBA métrico e substitui só o canal pintado. G/A continuam por segmento.
-export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
+export function paintPixels(s:ForgeSource,buffer?:Uint8Array) {
   const base=meterPixels(s), width=maskSize(s);
   if(width===s.size) return base;
   const out=buffer?.length===width*width*4 ? buffer : new Uint8Array(width*width*4);
@@ -184,4 +216,23 @@ export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
     overlay(r.fine,box.left+s.size/2,box.top+s.size/2,2);
   }
   return out;
+}
+
+// Na GPU o corte ocorre por fragmento sobre a tinta original. Na CPU,
+// classifique cada centro de texel sem perder os dados de pintura do mapa.
+export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
+  const pixels=paintPixels(s,buffer);
+  const width=maskSize(s),scale=width/s.size;
+  const base=s.ramps.some(r=>r.down)?wallsOf({...s,ramps:[]}):undefined;
+  for(const r of s.ramps){
+    const taper=measureTop(s,r,base);
+    if(!taper.left && !taper.right) continue;
+    const b=rampBounds(r);
+    for(let j=0;j<b.depth*scale;j++) for(let i=0;i<b.width*scale;i++){
+      if(onLane(r,taper,b.left+(i+.5)/scale,b.top+(j+.5)/scale)) continue;
+      const row=(b.top+s.size/2)*scale+j,col=(b.left+s.size/2)*scale+i;
+      pixels[4*(row*width+col)+2]=0;
+    }
+  }
+  return pixels;
 }

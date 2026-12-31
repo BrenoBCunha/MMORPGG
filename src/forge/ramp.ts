@@ -44,3 +44,27 @@ export function rampProfile(r:RampAnchor,level:(x:number,z:number)=>number,step:
   }
   return {x,z,dx,dz,from,to};
 }
+
+export type Taper={left:number;right:number};
+export function spanAt(t:Taper,distance:number) {
+  const remaining=1-distance/run;
+  return {min:-2+t.left*remaining,max:2-t.right*remaining};
+}
+
+export function onLane(r:RampAnchor,t:Taper,x:number,z:number) {
+  if(!r.down){
+    const b=rampBounds(r);
+    return x>=b.left && x<b.left+b.width && z>=b.top && z<b.top+b.depth;
+  }
+  const across=r.axis==='x'?z-r.z:x-r.x;
+  const along=r.axis==='x'?x-r.x:z-r.z;
+  const d=along*r.down;
+  if(d<0 || d>=run) return false;
+  const {min,max}=spanAt(t,d);
+  return across>=min && across<max;
+}
+
+export function rampPoint(r:RampAnchor,d:number,u:number) {
+  const along=r.down?d*r.down:d-3;
+  return r.axis==='x'?{x:r.x+along,z:r.z+u}:{x:r.x+u,z:r.z+along};
+}
