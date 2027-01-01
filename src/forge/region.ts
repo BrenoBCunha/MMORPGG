@@ -275,7 +275,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(compact(source), [
     'version','id','name','size','seed','contours','levels','ground','cliff','ramps','joins','objects','vegetation','cleared',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','downZ','asset','scale',
-    'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
+    'yaw','decorative','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);
 }
 export function parseRegion(json: string) {

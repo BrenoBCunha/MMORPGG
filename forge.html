@@ -93,6 +93,7 @@
         <select id="filterSubgroup" aria-label="Subcategoria" hidden></select>
         <div id="choicesAsset"></div>
         <p id="assetInfo"></p>
+        <label id="detailOption" hidden><input id="decoration" type="checkbox"> Detalhe sem colisão</label>
         <div class="choices"><button id="placeAsset">Posicionar</button><button id="pickAsset">Selecionar</button></div>
         <p id="assetPoint" role="status"></p>
         <label for="assetScale">Escala (10% a 500%)</label>
@@ -138,7 +139,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3d</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -193,6 +194,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="decor" data-icon="cube">Objetos · M2.7.3e</button>
     <button id="grove" data-icon="tree">Bosque · M2.7.3d</button>
     <button id="vegetation" data-icon="tree">Vegetação · M2.7.3c</button>
     <button id="structures" data-icon="cube">Estruturas · M2.7.3b</button>

@@ -85,7 +85,22 @@ for (const [id, spec] of Object.entries(treeSpecs)) {
   });
 }
 
-// A lista de publicação do editor é menor que o índice de leitura dos mapas v1.
+// Trecho de 2 m da primeira cerca em village-plan, com a mesma seção física.
+assets.set('Fence',{id:'Fence',category:'prop',file:'pinavia/terrain.json#wood',
+  xyz:[2,1.05,.16],pivot:[0,0,0],boxes:[[0,0,2,.16]],rotation:'free'});
+
+const props=[
+  ['Bench','Banco de madeira','Mobiliário'],['Stall','Banca de mercado','Mobiliário'],
+  ['Anvil','Bigorna','Ofícios'],['Well','Poço','Ofícios'],
+  ['Cart','Carroça','Transporte'],['Wheelbarrow','Carrinho de mão','Transporte'],
+  ['BarrelTap','Barril com torneira','Provisões'],['Bucket','Balde','Provisões'],
+  ['AppleBasket','Cesta de maçãs','Provisões'],['Sack','Saco','Provisões'],
+  ['Bale','Fardo de feno','Provisões'],['Wood','Lenha','Provisões'],
+  ['Stone','Pedra texturizada','Pedras'],['Moss','Pedra com musgo','Pedras'],
+  ['Log','Tronco caído','Madeira natural'],['Stump','Toco','Madeira natural'],
+] as const;
+export const allowsDetail=(id:string)=>id==='Stone' || id==='Moss';
+
 export type Section = 'tree' | 'building' | 'prop';
 type Presentation = {
   name: string; section: Section; subgroup: string; species: string;
@@ -93,7 +108,7 @@ type Presentation = {
   author: string; origin: string; license: string; preview: string;
   depth?: string; shadow: string; ao: string;
   entrances?: number[][]; sink: number;
-  dimensionsKey?: string;
+  dimensionsKey?: string; ppm?:number;
 };
 
 function publish(id: string, info: Presentation) {
@@ -102,7 +117,7 @@ function publish(id: string, info: Presentation) {
     ...asset, ...info, orientation: 0, scale: 1, minScale: .1, maxScale: 5,
     blocking: asset.boxes.length > 0,
     coreRatio: asset.category === 'plant' ? .35 : 1,
-    densityPpm: asset.category === 'building' ? 96 : asset.category === 'prop' ? 0 : 80,
+    densityPpm: info.ppm??(asset.category==='building'?96:info.render==='3D'?0:80),
     footprint: [asset.xyz[0]!, asset.xyz[2]!] as const,
   };
 }
@@ -131,12 +146,21 @@ export const catalog = [
     author: 'Autor do projeto · Gemini e Meshy AI', origin: 'Pinávia ' + ('variants' in m ? 'M2.5.10' : 'M2.5.11'),
     license: 'Derivados autorizados em M2.5.11',
   })),
-  publish('Bench', {
-    section: 'prop', name: 'Banco de madeira', subgroup: 'Mobiliário', species: 'banco-madeira',
-    render: '3D', sink: .012,
-    preview: '3D', shadow: 'Malha', ao: 'Contato no terreno',
-    author: 'Agent On Air', origin: '50 Medieval Props', license: 'CC0 1.0',
+  ...props.map(([id,name,subgroup])=>{
+    const m=village.outdoors[id];
+    const credits=id==='Cart'
+      ? {author:'Dominik Biały',origin:'Modular Wooden Carts',license:'CC BY 4.0'}
+      : allowsDetail(id) || id==='Log' || id==='Stump'
+        ? {author:'Poly Haven',origin:'source' in m?m.source:id,license:'CC0 1.0'}
+        : {author:'Agent On Air',origin:'50 Medieval Props',license:'CC0 1.0'};
+    return publish(id,{...credits,section:'prop',name,subgroup,species:id,ao:'Contato no terreno',
+      ...('live' in m
+        ? {render:'3D' as const,sink:.012,preview:'3D',shadow:'Malha'}
+        : {render:'Depth Impostor' as const,sink:m.sink,preview:id,ppm:m.ppm,depth:id+'_depth',shadow:id+'_sun'})});
   }),
+  publish('Fence',{section:'prop',name:'Cerca de madeira',subgroup:'Cercas',species:'cerca',
+    render:'3D',sink:0,preview:'3D',shadow:'Malha',ao:'Contato no terreno',
+    author:'Projeto e Poly Haven',origin:'Cerca de Pinávia e texturas do terreno',license:'Geometria do projeto · texturas CC0'}),
 ];
 export type CatalogItem = typeof catalog[number];
 export const published = new Map(catalog.map(item => [item.id, item]));

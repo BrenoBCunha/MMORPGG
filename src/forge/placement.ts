@@ -1,9 +1,9 @@
 import prototype from '../data/prototype.json' with {type:'json'};
-import {assets,published} from './catalog.ts';
+import {allowsDetail,assets,published} from './catalog.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {ObstacleFootprint as Rect} from '../simulation/navigation.ts';
 
-export type Placement={id:string;asset:string;x:number;z:number;scale:number;yaw:number};
+export type Placement={id:string;asset:string;x:number;z:number;scale:number;yaw:number;decorative?:true};
 export function overlaps(a:Rect,b:Rect){
   return Math.abs(a.x-b.x)*2<a.width+b.width && Math.abs(a.z-b.z)*2<a.depth+b.depth;
 }
@@ -15,7 +15,7 @@ export function footprint(p:Placement){
     return {x:p.x+(c*u+s*v)*p.scale,z:p.z+(c*v-s*u)*p.scale,
       width:(Math.abs(c)*w+Math.abs(s)*d)*p.scale,depth:(Math.abs(s)*w+Math.abs(c)*d)*p.scale};
   }
-  const boxes=asset.boxes.map(([u,v,w,d])=>box(u!,v!,w!,d!));
+  const boxes=p.decorative && allowsDetail(p.asset)?[]:asset.boxes.map(([u,v,w,d])=>box(u!,v!,w!,d!));
   const area=box(0,0,asset.xyz[0]!,asset.xyz[2]!);
   // A fundação inclui saliências físicas além da dimensão nominal (capela).
   if(asset.category==='building') for(const b of boxes){
@@ -76,6 +76,7 @@ function pad(r:Rect,extra:number){
 }
 export function obstruction(p:Placement,site:Site,others:Placement[],rules?:PlacementRules){
   const item=published.get(p.asset);
+  if(p.decorative!==undefined && (p.decorative!==true || !allowsDetail(p.asset))) return 'Uso decorativo inválido.';
   if(![p.x,p.z,p.yaw,p.scale].every(Number.isFinite)) return 'Posição ou transformação inválida.';
   const minScale=rules?.minScale??item?.minScale;
   const maxScale=rules?.maxScale??item?.maxScale;

@@ -1,5 +1,5 @@
 import {BrushPanel} from './brush-panel.ts';
-import {catalog,published,subgroupsOf,type Section} from './catalog.ts';
+import {allowsDetail,catalog,published,subgroupsOf,type Section} from './catalog.ts';
 import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {Point} from './terrain.ts';
@@ -54,6 +54,16 @@ export class CatalogPanel {
     el('pickAsset').onclick=()=>this.select();
     el('moveAsset').onclick=()=>this.start(this.object);
     el('copyAsset').onclick=()=>this.start(this.object,true);
+    input('decoration').onchange=()=>{
+      const p=this.draft??this.object;
+      if(!p || !allowsDetail(p.asset)) return;
+      const next={...p};
+      if(input('decoration').checked) next.decorative=true;
+      else delete next.decorative;
+      if(this.draft) this.draft=next;
+      else this.commit(placeObject(this.map.source,next));
+      this.refresh();
+    };
     el('deleteAsset').onclick=()=>{
       if(this.object && this.commit(removeObject(this.map.source,this.object.id))) this.select();
     };
@@ -231,6 +241,10 @@ export class CatalogPanel {
         ? m.subgroup+' · '+dims+' · Sem colisão'
         : dims;
     el('assetInfo').textContent=m.render+' · '+detail+(m.rotation==='fixed'?' · Orientação fixa':'');
+    el('detailOption').hidden=!allowsDetail(m.id);
+    input('decoration').checked=!!p?.decorative;
+    input('decoration').disabled=!p;
+    if(m.section==='prop') el('assetInfo').textContent+=p?.decorative?' · Decorativo, sem colisão':' · Sólido, com colisão';
     el('assetInfo').title=m.author+' · '+m.origin+' · '+m.license;
     const scale=input('assetScale'),yaw=input('assetYaw');
     scale.min=String(100*m.minScale);

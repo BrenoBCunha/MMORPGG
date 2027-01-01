@@ -27,7 +27,7 @@ import {
   inPlot,
 } from '../data/regions/village.js';
 import { landscape } from './landscape.ts';
-import { groundLayer, terrainTextures } from './village-ground.js';
+import { fenceParts, groundLayer, terrainTextures } from './village-ground.js';
 import './pinavia.css';
 /** @param {import('../forge/region.ts').CompiledRegion} [forge] */
 export async function createPinavia(forge) {
@@ -81,14 +81,14 @@ export async function createPinavia(forge) {
   const entries = forge ? [] : files.access;
   const items = forge ? [] : files.items;
   const forgeTrees = [];
-  for (const { asset, x, z, scale, yaw } of forge?.placements ?? []) {
+  for (const { asset, x, z, scale, yaw, decorative } of forge?.placements ?? []) {
     const house = placements.arch.find(m => m.id === asset);
     if (house) buildings.push({ ...house, x, z, s: scale });
     else if (base.sun[asset]) {
       const def = assets.get(asset);
       const height = def.xyz[1]*scale;
       forgeTrees.push({ x, z, height, asset, width: def.xyz[0]*scale, depth: def.xyz[2]*scale });
-    } else items.push({ id: asset, x, z, s: scale, yaw });
+    } else items.push({ id: asset, x, z, s: scale, yaw, decorative });
   }
   const foundation = { value: null },
     strength = { value: 0 },
@@ -246,7 +246,7 @@ export async function createPinavia(forge) {
     ctx.setTransform(k, 0, 0, k, k * extent, k * extent);
     ctx.globalCompositeOperation = 'lighten';
     for (const t of points) {
-      const m = files.outdoors[t.id],
+      const m = files.outdoors[t.id]??assets.get(t.id),
         w = t.width || m.xyz[0] * t.s,
         d = t.depth || m.xyz[2] * t.s;
       ctx.save();
@@ -255,7 +255,7 @@ export async function createPinavia(forge) {
       const pad=0.08*(forge?t.s:1);
       ctx.scale(0.67 * w + pad, 0.67 * d + pad);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, t.radius || assets.get(t.id)?.category === 'plant' ? '#005600' : '#009a00');
+      g.addColorStop(0, t.radius || t.decorative || assets.get(t.id)?.category === 'plant' ? '#005600' : '#009a00');
       g.addColorStop(1, '#000');
       ctx.fillStyle = g;
       ctx.fillRect(-1, -1, 2, 2);
@@ -273,6 +273,23 @@ export async function createPinavia(forge) {
       houses.get(m.id).points.push({x:m.x,z:m.z,s:m.s??1});
     }
     await Promise.all([...houses.values()].map(({m,points})=>makeCard(m,points,true)));
+    function batch(id,geometry,material,group,sink){
+      const mesh = new Instances(geometry,material,group.length);
+      mesh.name=id;
+      mesh.castShadow=mesh.receiveShadow=true;
+      group.forEach((t,i)=>{
+        scratch.rotation.y=t.yaw||0;
+        scratch.scale.setScalar(t.s);
+        scratch.position.set(t.x,ground(t.x,t.z)-sink*(forge?t.s:1),t.z);
+        scratch.updateMatrix();
+        mesh.setMatrixAt(i,scratch.matrix);
+      });
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+    }
+    const fences=details.filter(t=>t.id==='Fence');
+    if(fences.length) for(const part of fenceParts(textures,assets.get('Fence')))
+      batch('Fence',part.geometry,part.material,fences,0);
     for (const [id, m] of Object.entries(files.outdoors)) {
       const group = details.filter((t) => t.id === id);
       if (!group.length) continue;
@@ -284,19 +301,7 @@ export async function createPinavia(forge) {
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((obj) => {
         if (!obj.isMesh) return;
-        const geometry = liveGeometry(obj,m);
-        const mesh = new Instances(geometry, obj.material, group.length);
-        mesh.name = id;
-        mesh.castShadow = mesh.receiveShadow = true;
-        group.forEach((t, i) => {
-          scratch.rotation.y = t.yaw || 0;
-          scratch.scale.setScalar(t.s);
-          scratch.position.set(t.x, ground(t.x, t.z) - 0.012*(forge?t.s:1), t.z);
-          scratch.updateMatrix();
-          mesh.setMatrixAt(i, scratch.matrix);
-        });
-        mesh.computeBoundingSphere();
-        scene.add(mesh);
+        batch(id,liveGeometry(obj,m),obj.material,group,.012);
       });
     }
     scratch.rotation.set(0, 0, 0);

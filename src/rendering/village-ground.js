@@ -230,7 +230,21 @@ land=vec2(position.x,-position.y);`,
     if (lab.relief) lab.relief.mount(floor, extent);
     ((floor.rotation.x = -Math.PI / 2), (floor.receiveShadow = true), world.add(floor));
   }
-  function addBridgeAndFences(world, maps, region, extent) {
+  addTerrain(scene, textures, data, size, list);
+  if (lab.forge) return;
+  return addBridgeAndFences(scene, textures, data, size,lab);
+}
+
+// A mesma cerca de Pinávia, centrada na origem para uso instanciado.
+export function fenceParts(maps,asset){
+  const parts=[];
+  const [width,,depth]=asset.xyz;
+  addBridgeAndFences({add:mesh=>parts.push(mesh)},maps,
+    {objects:[{kind:'fence',x:0,z:0,width,depth}],exits:[]},0,{});
+  return parts;
+}
+
+function addBridgeAndFences(world, maps, region, extent,lab) {
     let crossing = false;
     let random = randomSequence(242),
       batches = new Map();
@@ -296,6 +310,7 @@ land=vec2(position.x,-position.y);`,
       const { x, z, width, depth, kind } = e;
       if (kind === 'fence' || !kind) fence(x, z, width, depth);
     }
+    if(!region.bridge){flush();return;}
     let bridge = region.bridge;
     crossing = true;
     for (let plank = 0; plank < 22; plank++)
@@ -349,8 +364,4 @@ land=vec2(position.x,-position.y);`,
         time.value += e;
       }
     );
-  }
-  addTerrain(scene, textures, data, size, list);
-  if (lab.forge) return;
-  return addBridgeAndFences(scene, textures, data, size);
 }

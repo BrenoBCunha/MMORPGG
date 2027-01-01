@@ -556,6 +556,7 @@ function setup() {
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('decor').onclick=()=>{dialog('load').close();void replace(()=>example('objetos-273e'));};
   button('grove').onclick=()=>{dialog('load').close();void replace(()=>example('bosque-273d'));};
   button('vegetation').onclick=()=>{dialog('load').close();void replace(()=>example('vegetacao-273c'));};
   button('structures').onclick=()=>{dialog('load').close();void replace(()=>example('estruturas-273b'));};

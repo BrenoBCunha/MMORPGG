@@ -57,7 +57,7 @@ export class View {
   marquee?:{x:number;y:number;w:number;h:number};
   private overlay = document.createElement('canvas');
   private marks = new CanvasTexture(this.overlay);
-  private textures = fetch(import.meta.env.BASE_URL+'pinavia/terrain.json')
+  readonly textures = fetch(import.meta.env.BASE_URL+'pinavia/terrain.json')
     .then(r => r.json()).then(terrainTextures);
 
   constructor(host: HTMLElement, mini: HTMLCanvasElement) {
@@ -272,6 +272,11 @@ export class View {
     }
     for (const p of placements) {
       const a = assets.get(p.asset)!;
+      if(p.decorative){
+        const box={x:p.x,z:p.z,width:a.xyz[0]!*p.scale,depth:a.xyz[2]!*p.scale};
+        if(this.top) fill(ctx,box,'#949994b0');
+        fill(mini,box,'#949994');
+      }
       if (a.category !== 'tree' && a.category !== 'plant') continue;
       if (a.category === 'tree') {
         mini.beginPath();

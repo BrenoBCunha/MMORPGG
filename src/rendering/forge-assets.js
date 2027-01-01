@@ -2,6 +2,7 @@ import {CanvasTexture, Color, Group, HemisphereLight, InstancedMesh, Matrix4, Me
   MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, DirectionalLight} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {pack,treeCard,raster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
+import {fenceParts} from './village-ground.js';
 import {published} from '../forge/catalog.ts';
 import village from '../data/regions/village.json' with {type:'json'};
 import {footprint} from '../forge/placement.ts';
@@ -21,7 +22,7 @@ async function load(item,renderer,data){
     const card=await treeCard(data,key.split('/')[1],{value:.38});
     parts.push(card,alphaCaster(data,item.id,await raster(data.sun[item.id].image,false)));
     image=card.material.uniforms.rgb.value.image;
-  }else if(item.category==='plant'){
+  }else if(item.render==='Depth Impostor' && item.category!=='building'){
     const model=village.outdoors[item.id];
     const {geo,mat,plane,shadowMat}=await structure(model,data,false,{
       saturation:{value:0},density:{value:80},debugZ:{value:false},real:{value:true}});
@@ -36,6 +37,8 @@ async function load(item,renderer,data){
     contact=new Image();
     contact.src=data[item.ao];
     await contact.decode();
+  }else if(item.id==='Fence'){
+    parts.push(...fenceParts(data,item));
   }else{
     const {scene}=await new GLTFLoader().loadAsync(data[key]);
     scene.updateMatrixWorld(true);
@@ -55,6 +58,8 @@ async function load(item,renderer,data){
     ctx.drawImage(image,(128-w)/2,(128-h)/2,w,h);
   }else{
     const scene=new Scene(),cam=new OrthographicCamera(-1,1,1,-1,.1,30);
+    cam.zoom=1.75/Math.hypot(...item.xyz);
+    cam.updateProjectionMatrix();
     cam.position.set(3,2.7,4);
     cam.lookAt(0,item.xyz[1]/2,0);
     const light=new DirectionalLight(0xffe6c4,2.22);
@@ -86,7 +91,7 @@ async function load(item,renderer,data){
         mat.dispose();
       }
     }
-    for(const t of textures) t.dispose();
+    if(item.id!=='Fence') for(const t of textures) t.dispose();
   }
   return {parts,alpha,contact,thumbnail,dispose};
 }
@@ -112,6 +117,7 @@ export class ForgeAssets {
   packages=new Map();
   thumbnails=new Map();
   data(item){
+    if(item.id==='Fence') return this.view.textures;
     const name=packageName(item);
     if(!this.packages.has(name)){
       const controller=new AbortController();
@@ -124,10 +130,16 @@ export class ForgeAssets {
     return this.packages.get(name).ready;
   }
   thumbnail(item){
-    if(this.cache.has(item.id) || item.render!=='Depth Impostor') return this.acquire(item.id);
+    if(this.cache.has(item.id)) return this.acquire(item.id);
     // Miniaturas inativas só decodificam a cor, sem criar recursos WebGL.
     if(!this.thumbnails.has(item.id)){
       const ready=this.data(item).then(async data=>{
+        if(item.render==='3D'){
+          const temp=await load(item,this.view.renderer,data);
+          temp.dispose();
+          this.view.draw();
+          return temp.thumbnail;
+        }
         const image=new Image();
         const key=item.file.split('#')[1];
         image.src=item.category==='tree'
@@ -251,14 +263,14 @@ export class ForgeAssets {
         sctx.fillStyle=g;
         sctx.fillRect(-1,-1,2.2,2.2);
         sctx.restore();
-      }else if(item.category==='plant' || item.category==='prop'){
+      }else if(item.section==='prop' || item.category==='plant'){
         sctx.save();
         sctx.translate(o.x,o.z);
         if(o.yaw) sctx.rotate(-o.yaw);
         const pad=.08*o.scale;
         sctx.scale(.67*item.xyz[0]*o.scale+pad,.67*item.xyz[2]*o.scale+pad);
         const g=sctx.createRadialGradient(0,0,0,0,0,1);
-        g.addColorStop(0,item.category==='plant'?'#005600':'#009a00');
+        g.addColorStop(0,o.decorative || item.category==='plant'?'#005600':'#009a00');
         g.addColorStop(1,'#000');
         sctx.fillStyle=g;
         sctx.fillRect(-1,-1,2,2);

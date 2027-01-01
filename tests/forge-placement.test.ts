@@ -13,6 +13,8 @@ test('M2.7.3a | lista pública, capturas, sombras e créditos',()=>{
   assert.deepEqual(catalog.map(m=>m.id),[
     'lol0','lol1','lol2','lol3','ph0','ph1','ph2','ph3','Bush','Herb','Grass','Fern',
     'Casa_01','Casa_02','Casa_04','Torre_de_Vigia','Capela','Casa_03','Ferraria','Taverna','Bench',
+    'Stall','Anvil','Well','Cart','Wheelbarrow','BarrelTap','Bucket','AppleBasket','Sack',
+    'Bale','Wood','Stone','Moss','Log','Stump','Fence',
   ]);
   for(const item of catalog){
     assert.equal(item.xyz,assets.get(item.id)!.xyz);
@@ -22,7 +24,7 @@ test('M2.7.3a | lista pública, capturas, sombras e créditos',()=>{
     const data=key!.split('/').reduce((value,k)=>value[k],pack);
     if(item.category==='tree'){
       assert.ok(data.color && data.z && pack.sun[item.id].image && data.height);
-    }else if(item.category==='plant'){
+    }else if(item.render==='Depth Impostor' && item.category!=='building'){
       assert.ok(data && pack[item.depth!] && pack[item.shadow]);
     }else if(item.category==='building'){
       assert.ok(data && pack[item.depth!] && pack[item.shadow] && pack[item.ao]);
@@ -164,7 +166,7 @@ test('M2.7.3c | subcategorias de vegetação, espécies, densidade 80 px/m e exc
     'Árvores LOLIPOP','Árvores Poly Haven','Arbustos','Gramíneas','Samambaias',
   ]);
   assert.equal(vegetationCatalog.length,12);
-  for(const excluded of ['Log','Stump','Stone','Moss']) assert.ok(!catalog.some(m=>m.id===excluded));
+  for(const excluded of ['Log','Stump','Stone','Moss']) assert.ok(!vegetationCatalog.some(m=>m.id===excluded));
   for(const item of vegetationCatalog){
     assert.equal(item.render,'Depth Impostor');
     assert.equal(item.rotation,'fixed');
