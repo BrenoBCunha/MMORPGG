@@ -1,4 +1,4 @@
-# Graph Report - MMORPGG  (2026-12-31)
+# Graph Report - MMORPGG  (2027-01-01)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
@@ -7,6 +7,11 @@
 - 1026 nodes · 2481 edges · 61 communities (53 shown, 8 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 72 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `55436753`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Community 0
