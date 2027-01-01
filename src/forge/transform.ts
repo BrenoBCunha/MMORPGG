@@ -35,19 +35,23 @@ export function degreesToYaw(degrees:number){
   return normalized/DEGREES;
 }
 
-export function validateTransform(map:CompiledRegion,target:Placement,next:{scale?:number;yaw?:number}){
+export type Transform=Partial<Pick<Placement,'scale'|'yaw'|'pitch'|'roll'|'offset'>>;
+export const unchanged=(a:Placement,b:Placement)=>a.scale===b.scale && a.yaw===b.yaw &&
+  (a.pitch??0)===(b.pitch??0) && (a.roll??0)===(b.roll??0) && (a.offset??0)===(b.offset??0);
+
+export function validateTransform(map:CompiledRegion,target:Placement,next:Transform){
   const item=published.get(target.asset);
   const scale=next.scale??target.scale;
   const yaw=next.yaw??target.yaw;
-  const placement:Placement={...target,scale,yaw};
+  const placement:Placement={...target,...next,scale,yaw};
   if(item?.rotation==='fixed' && yaw!==0) return {placement,error:'Orientação fixa para esta captura.'};
   return {placement,error:placementError(map,placement)};
 }
 
-export function commitTransform(editor:Editor,target:Placement,next:{scale?:number;yaw?:number}){
+export function commitTransform(editor:Editor,target:Placement,next:Transform){
   const {placement,error}=validateTransform(editor.map,target,next);
   if(error) return {committed:false,error};
-  if(placement.scale===target.scale && placement.yaw===target.yaw) return {committed:false,error:''};
+  if(unchanged(placement,target)) return {committed:false,error:''};
   try{
     editor.commit(placeObject(editor.map.source,placement));
     return {committed:true,error:''};

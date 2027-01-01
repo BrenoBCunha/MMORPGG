@@ -274,9 +274,9 @@ export class View {
     }
     for (const p of placements) {
       const a = assets.get(p.asset)!;
-      if(p.decorative){
-        const box={x:p.x,z:p.z,width:a.xyz[0]!*p.scale,depth:a.xyz[2]!*p.scale};
-        if(this.top) fill(ctx,box,'#949994b0');
+      if(a.category==='rock'){
+        const box=footprint(p).area;
+        if(this.top) fill(ctx,box,p.decorative?'#949994b0':'#726554a0');
         fill(mini,box,'#949994');
       }
       if (a.category !== 'tree' && a.category !== 'plant') continue;

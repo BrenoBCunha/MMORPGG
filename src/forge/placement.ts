@@ -1,14 +1,15 @@
+import {rockPose,rockBoxes,type Surface,maxOffset} from './rock.ts';
 import prototype from '../data/prototype.json' with {type:'json'};
 import {allowsDetail,assets,published} from './catalog.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {ObstacleFootprint as Rect} from '../simulation/navigation.ts';
 
-export type Placement={id:string;asset:string;x:number;z:number;scale:number;yaw:number;decorative?:true};
+export type Placement={id:string;asset:string;x:number;z:number;scale:number;yaw:number;pitch?:number;roll?:number;offset?:number;decorative?:true};
 export function overlaps(a:Rect,b:Rect){
   return Math.abs(a.x-b.x)*2<a.width+b.width && Math.abs(a.z-b.z)*2<a.depth+b.depth;
 }
 
-export function footprint(p:Placement){
+export function footprint(p:Placement,surface?:Surface){
   const asset=assets.get(p.asset)!;
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
   function box(u:number,v:number,w:number,d:number){
@@ -16,7 +17,8 @@ export function footprint(p:Placement){
       width:(Math.abs(c)*w+Math.abs(s)*d)*p.scale,depth:(Math.abs(s)*w+Math.abs(c)*d)*p.scale};
   }
   const boxes=p.decorative && allowsDetail(p.asset)?[]:asset.boxes.map(([u,v,w,d])=>box(u!,v!,w!,d!));
-  const area=box(0,0,asset.xyz[0]!,asset.xyz[2]!);
+  const rock=asset.category==='rock';
+  const area=rock?rockPose(p).area:box(0,0,asset.xyz[0]!,asset.xyz[2]!);
   // A fundação inclui saliências físicas além da dimensão nominal (capela).
   if(asset.category==='building') for(const b of boxes){
     area.width=Math.max(area.width,2*Math.abs(b.x-p.x)+b.width);
@@ -39,7 +41,7 @@ export function footprint(p:Placement){
   const solid=boxes.length>0;
   const coreRatio=published.get(p.asset)?.coreRatio??(asset.category==='plant'?.35:1);
   const core=coreRatio===1?area:{x:area.x,z:area.z,width:area.width*coreRatio,depth:area.depth*coreRatio};
-  return {area,core,solid,access:accesses[0],accesses,approaches,boxes};
+  return {area,core,solid,access:accesses[0],accesses,approaches,get boxes(){return rock?rockBoxes(p,surface):boxes;}};
 }
 
 // Índice local ao lote. Inclui fundações e corredores, inclusive nas bordas de setor.
@@ -76,6 +78,9 @@ function pad(r:Rect,extra:number){
 }
 export function obstruction(p:Placement,site:Site,others:Placement[],rules?:PlacementRules){
   const item=published.get(p.asset);
+  const rock=item?.section==='rock';
+  if([p.pitch,p.roll,p.offset].some(n=>n!==undefined && (!rock || !Number.isFinite(n))) ||
+    Math.abs(p.offset??0)>maxOffset) return 'Transformação exclusiva de rocha ou valor inválido.';
   if(p.decorative!==undefined && (p.decorative!==true || !allowsDetail(p.asset))) return 'Uso decorativo inválido.';
   if(![p.x,p.z,p.yaw,p.scale].every(Number.isFinite)) return 'Posição ou transformação inválida.';
   const minScale=rules?.minScale??item?.minScale;
@@ -87,17 +92,18 @@ export function obstruction(p:Placement,site:Site,others:Placement[],rules?:Plac
   const zones=[area,...approaches];
   for(const zone of zones){
     const label=zone===area?(item?.name??p.asset):'Acesso à porta';
-    if(Math.abs(zone.x)+zone.width/2>site.size/2 || Math.abs(zone.z)+zone.depth/2>site.size/2)
+    if(rock ? Math.max(Math.abs(p.x),Math.abs(p.z))>=site.size/2 :
+      Math.abs(zone.x)+zone.width/2>site.size/2 || Math.abs(zone.z)+zone.depth/2>site.size/2)
       return label+' fora dos limites do mapa.';
     if(site.lanes.some(b=>overlaps(zone,b))) return 'Conflito da rampa com o objeto '+p.id+'.';
-    if(site.blocks.some(b=>overlaps(zone,b))) return label+' sobre escarpa ou terreno irregular.';
+    if(!rock && site.blocks.some(b=>overlaps(zone,b))) return label+' sobre escarpa ou terreno irregular.';
     if(!item) continue;
     if(site.blocked.some(b=>overlaps(zone,b))) return label+' em área bloqueada.';
     if(zone===area && site.spawns.some(t=>overlaps(zone,{...t,width:2*prototype.player.radius,depth:2*prototype.player.radius})))
       return 'A implantação bloquearia o ponto de nascimento.';
     for(const other of others){
       if(!other || !assets.has(other.asset)) return 'Recurso inválido no mapa.';
-      if(other.id===p.id) continue;
+      if(other.id===p.id || (rock && allowsDetail(other.asset))) continue;
       if(rules?.centerDistance && (other.x-p.x)**2+(other.z-p.z)**2<rules.centerDistance**2)
         return 'Espaçamento mínimo insuficiente.';
       const b=footprint(other);

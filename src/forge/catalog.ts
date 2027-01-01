@@ -36,7 +36,7 @@ export type Asset = {
   rotation: 'fixed' | 'free';
 };
 
-export const forgeLiveProps = new Set(['Well', 'Stall', 'Wood', 'Bale', 'Cart', 'Log']);
+export const forgeLiveProps = new Set(['Well', 'Stall', 'Wood', 'Bale', 'Cart', 'Log', 'Stone', 'Moss']);
 
 export const assets = new Map<string, Asset>();
 for (const m of village.arch) {
@@ -105,7 +105,7 @@ const props=[
 ] as const;
 export const allowsDetail=(id:string)=>id==='Stone' || id==='Moss';
 
-export type Section = 'tree' | 'building' | 'prop';
+export type Section = 'tree' | 'building' | 'prop' | 'rock';
 type Presentation = {
   name: string; section: Section; subgroup: string; species: string;
   render: '3D' | 'Depth Impostor' | 'Sprite';
@@ -157,7 +157,7 @@ export const catalog = [
       : allowsDetail(id) || id==='Log' || id==='Stump'
         ? {author:'Poly Haven',origin:'source' in m?m.source:id,license:'CC0 1.0'}
         : {author:'Agent On Air',origin:'50 Medieval Props',license:'CC0 1.0'};
-    return publish(id,{...credits,section:'prop',name,subgroup,species:id,ao:'Contato no terreno',
+    return publish(id,{...credits,section:allowsDetail(id)?'rock':'prop',name,subgroup,species:id,ao:'Contato no terreno',
       ...('live' in m
         ? {render:'3D' as const,sink:.012,preview:'3D',shadow:'Malha'}
         : forgeLiveProps.has(id)

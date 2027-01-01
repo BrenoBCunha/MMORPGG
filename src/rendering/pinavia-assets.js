@@ -1,3 +1,21 @@
+import {rockPose} from '../forge/rock.ts';
+
+// Só imprime contato onde o volume cruza a superfície local.
+export function rockContact(ctx,p,height){
+  ctx.save();
+  for(const b of rockPose(p,height(p.x,p.z)).balls()){
+    const dy=b.y-height(b.x,b.z);
+    if(Math.abs(dy)>=b.r) continue;
+    const radius=1.45*Math.sqrt(b.r*b.r-dy*dy);
+    const gradient=ctx.createRadialGradient(b.x,b.z,0,b.x,b.z,radius);
+    gradient.addColorStop(0,p.decorative?'#005600':'#009a00');
+    gradient.addColorStop(1,'#000');
+    ctx.fillStyle=gradient;
+    ctx.fillRect(b.x-radius,b.z-radius,2*radius,2*radius);
+  }
+  ctx.restore();
+}
+
 import {Vector2,Vector3 as Vec,PlaneGeometry as Plane,MeshBasicMaterial as Basic,
   ShaderMaterial as Shader,Texture,NearestFilter} from 'three';
 

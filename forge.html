@@ -37,6 +37,7 @@
     <nav class="future"><h3>Catálogo</h3>
       <button data-category="tree" data-icon="tree">Vegetação</button>
       <button data-category="building" data-icon="home">Estruturas</button>
+      <button data-category="rock" data-icon="cube">Rochas</button>
       <button data-category="prop" data-icon="cube">Objetos</button>
     </nav>
   </aside>
@@ -108,6 +109,24 @@
           <input id="assetYawRange" type="range" min="0" max="360" step="1" aria-label="Controle deslizante de orientação">
           <input id="assetYaw" type="number" min="0" max="360" step="1">
         </div>
+        <div id="rockControls" hidden>
+          <label for="pitch">Rotação X (°)</label>
+          <div class="slider-field">
+            <input id="pitchRange" type="range" min="-180" max="180" step="1" aria-label="Rotação X">
+            <input id="pitch" type="number" min="-180" max="180" step="1">
+          </div>
+          <label for="roll">Rotação Z (°)</label>
+          <div class="slider-field">
+            <input id="rollRange" type="range" min="-180" max="180" step="1" aria-label="Rotação Z">
+            <input id="roll" type="number" min="-180" max="180" step="1">
+          </div>
+          <label for="offset">Altura relativa ao terreno (m)</label>
+          <div class="slider-field">
+            <input id="offsetRange" type="range" min="-5" max="5" step="0.01" aria-label="Deslocamento vertical">
+            <input id="offset" type="number" min="-64" max="64" step="0.01">
+          </div>
+          <p class="field-hint">Valores negativos enterram a rocha. Digite até ±64 m.</p>
+        </div>
         <p id="assetYawHint" class="field-hint" hidden>Orientação fixa para este recurso.</p>
         <div id="actionsAsset" hidden>
           <div class="choices"><button id="moveAsset">Mover</button><button id="copyAsset" title="Ctrl + C">Duplicar</button></div>
@@ -148,7 +167,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R2</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R3</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -203,6 +222,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="rocks" data-icon="cube">Rochas · M2.7.3e-R3</button>
     <button id="decor" data-icon="cube">Objetos · M2.7.3e</button>
     <button id="grove" data-icon="tree">Bosque · M2.7.3d</button>
     <button id="vegetation" data-icon="tree">Vegetação · M2.7.3c</button>

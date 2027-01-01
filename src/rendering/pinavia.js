@@ -1,4 +1,5 @@
-import {pack,raster,treeCard,caster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
+import {rockPose} from '../forge/rock.ts';
+import {rockContact,pack,raster,treeCard,caster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
 import {
   Mesh,
   PlaneGeometry as Plane,
@@ -85,14 +86,15 @@ export async function createPinavia(forge) {
   const entries = forge ? [] : files.access;
   const items = forge ? [] : files.items;
   const forgeTrees = [];
-  for (const { asset, x, z, scale, yaw, decorative } of forge?.placements ?? []) {
+  for (const placement of forge?.placements ?? []) {
+    const {asset,x,z,scale,yaw,decorative}=placement;
     const house = placements.arch.find(m => m.id === asset);
     if (house) buildings.push({ ...house, x, z, s: scale });
     else if (base.sun[asset]) {
       const def = assets.get(asset);
       const height = def.xyz[1]*scale;
       forgeTrees.push({ x, z, height, asset, width: def.xyz[0]*scale, depth: def.xyz[2]*scale });
-    } else items.push({ id: asset, x, z, s: scale, yaw, decorative });
+    } else items.push({ id: asset, x, z, s: scale, yaw, decorative,rock:assets.get(asset)?.category==='rock'?placement:undefined });
   }
   const foundation = { value: null },
     strength = { value: 0 },
@@ -250,6 +252,10 @@ export async function createPinavia(forge) {
     ctx.setTransform(k, 0, 0, k, k * extent, k * extent);
     ctx.globalCompositeOperation = 'lighten';
     for (const t of points) {
+      if(t.rock){
+        rockContact(ctx,t.rock,ground);
+        continue;
+      }
       const m = files.outdoors[t.id]??assets.get(t.id),
         w = t.width || m.xyz[0] * t.s,
         d = t.depth || m.xyz[2] * t.s;
@@ -282,6 +288,10 @@ export async function createPinavia(forge) {
       mesh.name=id;
       mesh.castShadow=mesh.receiveShadow=true;
       group.forEach((t,i)=>{
+        if(t.rock){
+          mesh.setMatrixAt(i,rockPose(t.rock,ground(t.x,t.z)).matrix(scratch.matrix));
+          return;
+        }
         scratch.rotation.y=t.yaw||0;
         scratch.scale.setScalar(t.s);
         scratch.position.set(t.x,ground(t.x,t.z)-sink*(forge?t.s:1),t.z);

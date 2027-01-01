@@ -51,7 +51,7 @@ export class PlacementGroup {
         const name=published.get(p.asset)!.name;
         return {rows,reason:reason.startsWith(name)?reason:name+' · '+reason.replace('objeto '+p.id,'grupo')};
       }
-      if(this.map.passages.length && footprint(p).boxes.some(box=>
+      if(this.map.passages.length && footprint(p,{size:this.map.source.size,height:this.map.field.height}).boxes.some(box=>
         this.map.passages.some(({a,b})=>blocksSegment(box,prototype.player.radius,a,b))))
         return {rows,reason:'Acesso à rampa bloqueado.'};
       batch.add(p);

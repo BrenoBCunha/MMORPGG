@@ -7,7 +7,7 @@ import {footprint,placeObject,placementError} from '../src/forge/placement.ts';
 import {Editor} from '../src/forge/edit.ts';
 
 const demo=()=>parseRegion(readFileSync('public/regions/objetos-273e.json','utf8'));
-const props=catalog.filter(m=>m.section==='prop');
+const props=catalog.filter(m=>m.section==='prop' || m.section==='rock');
 
 test('M2.7.3e.1 | todas as peças em três cotas, escala, orientação e colisão',()=>{
   const map=demo();
@@ -26,7 +26,8 @@ test('M2.7.3e.1 | todas as peças em três cotas, escala, orientação e colisã
       }
       const next=compileRegion(placeObject(empty.source,candidate));
       assert.equal(next.field.height(candidate.x,candidate.z),h);
-      assert.equal(next.region.data.objects[0]!.width,footprint(candidate).area.width);
+      if(item.section==='rock') assert.ok(next.region.data.objects.length>1);
+      else assert.equal(next.region.data.objects[0]!.width,footprint(candidate).area.width);
       assert.ok(!next.region.navigation.isWalkable(candidate));
     }
   }

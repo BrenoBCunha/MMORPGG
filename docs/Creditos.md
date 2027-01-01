@@ -22,6 +22,7 @@ As nove primeiras são da [Poly Haven](https://polyhaven.com/license). As três 
 Modelos 3D otimizados do World Forge em `public/forge/props/` ([[M2.7.3e-R2]], texturas 256 × 256):
 - `Well.glb`, `Stall.glb`, `Wood.glb` e `Bale.glb` — derivados de Agent On Air, 50 Medieval Props (CC0 1.0).
 - `Cart.glb` — derivado simplificado (3.600 triângulos, variante `Wooden_Cart_Medium_Old_Blue_0`) de [Modular Wooden Carts](https://sketchfab.com/3d-models/modular-wooden-carts-af74acbb85754446a5637fe323810876) de [Dominik Biały](https://sketchfab.com/crazyyuan), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- `Stone.glb` e `Moss.glb` — derivados simplificados de [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) da Poly Haven (CC0 1.0), com 2.400 e 3.200 triângulos respectivamente, para [[M2.7.3e-R3]].
 - `Log.glb` — derivado simplificado (1.600 triângulos) de `dead_tree_trunk` da [Poly Haven](https://polyhaven.com/license) (CC0 1.0).
 
 ## Modelos de Pinávia

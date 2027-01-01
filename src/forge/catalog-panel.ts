@@ -1,12 +1,14 @@
 import {PlacementGroup} from './group.ts';
 import {BrushPanel} from './brush-panel.ts';
 import {allowsDetail,catalog,published,subgroupsOf,type Section} from './catalog.ts';
-import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
+import {footprint,placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {Point} from './terrain.ts';
-import {degreesToYaw,percentToScale,scaleToPercent,validateTransform,yawToDegrees,YAW_MAX,YAW_MIN,YAW_STEP} from './transform.ts';
+import {unchanged,degreesToYaw,percentToScale,scaleToPercent,validateTransform,yawToDegrees,YAW_MAX,YAW_MIN,YAW_STEP} from './transform.ts';
 import type {View} from './view.ts';
 
+const rockFields=['pitch','roll','offset'] as const;
+type Axis='scale'|'yaw'|typeof rockFields[number];
 const el=(id:string)=>document.getElementById(id)!;
 const input=(id:string)=>el(id) as HTMLInputElement;
 const select=(id:string)=>el(id) as HTMLSelectElement;
@@ -107,6 +109,12 @@ export class CatalogPanel {
       this.previewTransform('yaw',deg);
     };
     yawNumber.onchange=()=>this.commitTransform('yaw',yawNumber.valueAsNumber);
+    for(const key of rockFields){
+      const range=input(key+'Range'),number=input(key);
+      range.oninput=()=>{number.value=range.value;this.previewTransform(key,number.valueAsNumber);};
+      number.oninput=()=>{range.value=number.value;this.previewTransform(key,number.valueAsNumber);};
+      range.onchange=number.onchange=()=>this.commitTransform(key,number.valueAsNumber);
+    }
   }
   private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
   get selecting(){return !this.group && !this.draft && !this.brush.mode;}
@@ -161,6 +169,13 @@ export class CatalogPanel {
     else this.refresh();
     if(ids.size && !this.active) this.activate();
   }
+  private location(p:Placement){
+    const ground=this.map.field.height(p.x,p.z);
+    const xyz='X '+p.x.toFixed(2)+' · Z '+p.z.toFixed(2)+' · '+ground.toFixed(2)+' m';
+    if(!allowsDetail(p.asset)) return xyz;
+    const boxes=footprint(p,{size:this.map.source.size,height:this.map.field.height}).boxes;
+    return xyz+' · ΔY '+(p.offset??0).toFixed(2)+' m'+(!p.decorative && !boxes.length?' · Sem contato navegável':'');
+  }
   private updateAssetInfo(scale:number,decorative?:boolean){
     const m=this.current;
     const dims=m.xyz.map(x=>(x*scale).toFixed(2)).join(' × ')+' m';
@@ -170,18 +185,22 @@ export class CatalogPanel {
         ? m.subgroup+' · '+dims+' · Sem colisão'
         : dims;
     el('assetInfo').textContent=m.render+' · '+detail+(m.rotation==='fixed'?' · Orientação fixa':'');
-    if(m.section==='prop') el('assetInfo').textContent+=decorative?' · Decorativo, sem colisão':' · Sólido, com colisão';
+    if(m.section==='prop' || m.section==='rock') el('assetInfo').textContent+=decorative?' · Decorativo, sem colisão':' · Sólido, com colisão';
   }
-  private parseTransform(kind:'scale'|'yaw',raw:number){
+  private parseTransform(kind:Axis,raw:number){
     if(kind==='scale'){
       const scale=percentToScale(raw,100*this.current.minScale,100*this.current.maxScale);
       return scale===undefined?undefined:{scale};
+    }
+    if(kind!=='yaw'){
+      if(this.current.section!=='rock' || !Number.isFinite(raw) || !input(kind).checkValidity()) return undefined;
+      return {[kind]:kind==='offset'?raw:raw*Math.PI/180};
     }
     if(this.current.rotation==='fixed') return undefined;
     const yaw=degreesToYaw(raw);
     return yaw===undefined?undefined:{yaw};
   }
-  private previewTransform(kind:'scale'|'yaw',raw:number){
+  private previewTransform(kind:Axis,raw:number){
     const p=this.draft??this.object;
     if(!p) return;
     const delta=this.parseTransform(kind,raw);
@@ -194,19 +213,19 @@ export class CatalogPanel {
       return;
     }
     const status=el('assetPoint');
-    if(next.scale===p.scale && next.yaw===p.yaw){
+    if(unchanged(next,p)){
       this.view.models.show();
       this.view.models.mark(p,0x60ccff);
       status.classList.remove('invalid');
-      status.textContent='X '+p.x.toFixed(2)+' · Z '+p.z.toFixed(2)+' · '+this.map.field.height(p.x,p.z).toFixed(2)+' m';
+      status.textContent=this.location(p);
       return;
     }
     const {error}=validateTransform(this.map,p,delta);
     this.view.models.show(next,error);
     status.classList.toggle('invalid',!!error);
-    status.textContent=error || ('X '+next.x.toFixed(2)+' · Z '+next.z.toFixed(2)+' · '+this.map.field.height(next.x,next.z).toFixed(2)+' m');
+    status.textContent=error || this.location(next);
   }
-  private commitTransform(kind:'scale'|'yaw',raw:number){
+  private commitTransform(kind:Axis,raw:number){
     const p=this.draft??this.object;
     if(!p) return;
     const status=el('assetPoint');
@@ -229,7 +248,7 @@ export class CatalogPanel {
       this.refresh();
       return;
     }
-    if(next.scale===p.scale && next.yaw===p.yaw){
+    if(unchanged(next,p)){
       this.refresh();
       return;
     }
@@ -398,6 +417,14 @@ export class CatalogPanel {
     el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique ou arraste para selecionar. Shift adiciona. Ctrl+C duplica.';
     this.updateAssetInfo(s,p?.decorative);
     el('detailOption').hidden=!allowsDetail(m.id);
+    el('rockControls').hidden=m.section!=='rock';
+    document.querySelector('label[for="assetYaw"]')!.textContent=m.section==='rock'?'Rotação Y (0° a 360°)':'Orientação (0° a 360°)';
+    for(const key of rockFields){
+      const raw=(p?.[key]??0)*(key==='offset'?1:180/Math.PI);
+      const number=input(key),range=input(key+'Range');
+      number.value=range.value=String(Number(raw.toFixed(4)));
+      number.disabled=range.disabled=!p;
+    }
     input('decoration').checked=!!p?.decorative;
     input('decoration').disabled=!p;
     el('assetInfo').title=m.author+' · '+m.origin+' · '+m.license;
@@ -440,7 +467,7 @@ export class CatalogPanel {
     if(!p) this.view.models.mark(this.object,0x60ccff);
     status.classList.toggle('invalid',!!reason);
     const at=p??this.object;
-    status.textContent=reason || (at?'X '+at.x.toFixed(2)+' · Z '+at.z.toFixed(2)+' · '+this.map.field.height(at.x,at.z).toFixed(2)+' m':'');
+    status.textContent=reason || (at?this.location(at):'');
   }
   click(point:Point){
     if(this.group){

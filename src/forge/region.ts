@@ -190,9 +190,12 @@ export function compileRegion(input: unknown) {
     const asset = assets.get(p.asset);
     check(!!asset && Number.isFinite(p.scale) && p.scale > 0 && Number.isFinite(p.yaw) &&
       (asset.rotation === 'free' || p.yaw === 0), 'Asset ou transformação inválida');
-    const {area,boxes,approaches:doors}=footprint(p);
+    const rock=asset.category==='rock';
+    if(rock) check(Math.max(Math.abs(p.x),Math.abs(p.z))<edge && p.scale<=5,'Pivô ou escala de rocha inválida.');
+    const shape=footprint(p,{size,height:field.height});
+    const {area,approaches:doors}=shape;
     if(!generated){
-      check(inside(area),'Objeto fora dos limites do mapa.');
+      check(rock || inside(area),'Objeto fora dos limites do mapa.');
       const nearby=indexObjects.near(p);
       const reason=obstruction(p,site,nearby);
       check(!reason,reason);
@@ -204,9 +207,9 @@ export function compileRegion(input: unknown) {
     if (generated && (approaches.some(b=>overlaps(area,b)) || exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
       spawns.some(t => overlaps(area,{ ...t,width: 2,depth: 2 })))) return false;
     placements.push(p);
-    boxes.forEach((box,i) => solids.push({
+    shape.boxes.forEach((box,i) => solids.push({
       ...box, id: 'box:'+p.id+':'+i,
-      height: asset.xyz[1]!*p.scale, kind: asset.category === 'building' ? 'house' : 'prop',
+      height: 'height' in box && typeof box.height==='number'?box.height:asset.xyz[1]!*p.scale, kind: asset.category === 'building' ? 'house' : 'prop',
     }));
     return true;
   }
@@ -279,7 +282,7 @@ export function serializeRegion(source: ForgeSource) {
   return JSON.stringify(compact(source), [
     'version','id','name','size','seed','contours','levels','ground','cliff','ramps','joins','objects','vegetation','cleared',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','downZ','asset','scale',
-    'yaw','decorative','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
+    'yaw','pitch','roll','offset','decorative','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);
 }
 export function parseRegion(json: string) {

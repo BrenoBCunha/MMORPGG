@@ -7,7 +7,8 @@ import {compileRegion,createRegion,parseRegion,serializeRegion} from '../src/for
 import {footprint,placeObject,placementError} from '../src/forge/placement.ts';
 
 const CONVERTED=['Well','Stall','Wood','Bale','Cart','Log'] as const;
-const FIXED_IMPOSTORS=['Stone','Moss','Stump'] as const;
+const ROCKS=['Stone','Moss'] as const;
+const FIXED_IMPOSTORS=['Stump'] as const;
 
 function parseGlb(buf:Buffer){
   assert.equal(buf.subarray(0,4).toString('ascii'),'glTF');
@@ -48,7 +49,7 @@ function parseGlb(buf:Buffer){
 }
 
 test('M2.7.3e-R2 | seis objetos convertidos para 3D instanciado com texturas <= 256x256 e rotação livre',()=>{
-  assert.deepEqual([...forgeLiveProps].sort(),[...CONVERTED].sort());
+  assert.deepEqual([...forgeLiveProps].sort(),[...CONVERTED,...ROCKS].sort());
   for(const id of CONVERTED){
     const item=published.get(id)!;
     const meta=village.outdoors[id];
@@ -82,7 +83,7 @@ test('M2.7.3e-R2 | seis objetos convertidos para 3D instanciado com texturas <= 
   }
 });
 
-test('M2.7.3e-R2 | três objetos naturais permanecem Depth Impostor com orientação fixa',()=>{
+test('M2.7.3e-R2 | toco permanece Depth Impostor com orientação fixa',()=>{
   for(const id of FIXED_IMPOSTORS){
     const item=published.get(id)!;
     assert.equal(item.render,'Depth Impostor');
@@ -94,12 +95,12 @@ test('M2.7.3e-R2 | três objetos naturais permanecem Depth Impostor com orienta�
   }
   const propItems=catalog.filter(m=>m.section==='prop');
   assert.equal(propItems.filter(m=>m.render==='3D').length,14); // 7 originais + Fence + 6 R2
-  assert.equal(propItems.filter(m=>m.render==='Depth Impostor').length,3); // Stone, Moss, Stump
+  assert.equal(propItems.filter(m=>m.render==='Depth Impostor').length,1); // Stump
 });
 
 test('M2.7.3e-R2 | Pinávia padrão e alternativas Depth Impostor permanecem intactas',()=>{
   const pack=JSON.parse(readFileSync('public/pinavia/village.json','utf8'));
-  for(const id of [...CONVERTED,...FIXED_IMPOSTORS]){
+  for(const id of [...CONVERTED,...ROCKS,...FIXED_IMPOSTORS]){
     assert.equal('live' in village.outdoors[id],false,`${id} não deve alterar Pinávia padrão`);
     assert.ok(pack[id] && pack[id+'_depth'] && pack[id+'_sun'],`${id} impostor preservado`);
   }

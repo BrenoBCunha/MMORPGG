@@ -45,7 +45,7 @@ test('M2.7.3e.2 | impedimentos parciais não alteram mapa, navegação ou histó
   const pair=map.source.objects.filter(p=>['Stone','Moss'].includes(p.asset) && p.decorative);
   const group=new PlacementGroup(map,ids(pair),false);
   const door=footprint(map.source.objects[0]!).access!;
-  for(const [x,z] of [[30,20],[-1,-12],[14,12],[0,4],[door.x,door.z],[4,-3]] as const){
+  for(const [x,z] of [[30,20],[-1,-12],[2,12],[0,4],[door.x,door.z],[4,-3]] as const){
     const center={x:x+1.5,z};
     assert.ok(group.preview(center).reason,JSON.stringify(center));
     assert.throws(()=>e.commit(group.apply(center)));

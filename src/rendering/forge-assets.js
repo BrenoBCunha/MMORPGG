@@ -1,7 +1,8 @@
 import {CanvasTexture, Color, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, NearestFilter, NearestMipmapNearestFilter, OrthographicCamera, PlaneGeometry, Scene, Vector3, DirectionalLight} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {pack,treeCard,raster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
+import {rockPose} from '../forge/rock.ts';
+import {rockContact,pack,treeCard,raster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
 import {fenceParts} from './village-ground.js';
 import {published} from '../forge/catalog.ts';
 import village from '../data/regions/village.json' with {type:'json'};
@@ -286,6 +287,8 @@ export class ForgeAssets {
         sctx.fillStyle=g;
         sctx.fillRect(-1,-1,2.2,2.2);
         sctx.restore();
+      }else if(item.category==='rock'){
+        rockContact(sctx,o,this.map.field.height);
       }else if(item.section==='prop' || item.category==='plant'){
         sctx.save();
         sctx.translate(o.x,o.z);
@@ -369,7 +372,7 @@ export class ForgeAssets {
         for(const o of extra) list.push(o);
         if(list.length>mesh.instanceMatrix.count) mesh=this.reserve(part,id,rows,list.length);
       }
-      if(this.preview?.asset===id && !list.some(o=>o.x===this.preview.x && o.z===this.preview.z))
+      if(this.preview?.asset===id && (item.category==='rock' || !list.some(o=>o.x===this.preview.x && o.z===this.preview.z)))
         list.push(this.preview);
       mesh.count=list.length;
       // Sem instâncias não há atributo instanceColor para o shader da copa.
@@ -377,7 +380,8 @@ export class ForgeAssets {
       list.forEach((p,i)=>{
         const scale=p.scale*(item.category==='tree'?item.xyz[1]:1);
         const y=this.map.field.height(p.x,p.z)-item.sink*p.scale;
-        matrix.makeRotationY(p.yaw).scale(new Vector3(scale,scale,scale)).setPosition(p.x,y,p.z);
+        if(item.category==='rock') rockPose(p,this.map.field.height(p.x,p.z)).matrix(matrix);
+        else matrix.makeRotationY(p.yaw).scale(new Vector3(scale,scale,scale)).setPosition(p.x,y,p.z);
         mesh.setMatrixAt(i,matrix);
         if(part.card && item.category==='tree') mesh.setColorAt(i,item.id.startsWith('lol')?LOL_TINT:PH_TINT);
       });

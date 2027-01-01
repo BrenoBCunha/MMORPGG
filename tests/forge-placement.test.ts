@@ -124,7 +124,7 @@ test('M2.7.3a | a aproximação da porta mantém espaço para o jogador nos limi
 test('M2.7.3b | fundações, colisores compostos, portas e escada em cinco escalas',()=>{
   const source=createRegion(128);
   source.spawns[0]={...source.spawns[0]!,x:-58};
-  for(const item of catalog){
+  for(const item of catalog.filter(m=>m.section!=='rock')){
     for(const scale of [.1,.37,1,2.13,5]){
       const p={...bench,asset:item.id,x:0,z:0,scale};
       const map=compileRegion(placeObject(source,p));

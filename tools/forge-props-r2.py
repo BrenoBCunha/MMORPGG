@@ -38,6 +38,40 @@ TARGETS = [
     ('Log',   'dead_tree_trunk_2k',   0, 1600, 256),
 ]
 
+# R3 reuses the same pipeline. Export only the two approved rock variants.
+if '--rocks' in args:
+    TARGETS = [
+        ('Stone', 'rock_moss_set_01_2k', 2, 2400, 256),
+        ('Moss', 'rock_moss_set_01_2k', 0, 3200, 256),
+    ]
+
+rock_balls = {}
+
+def rock_proxy(obj):
+    # Fit overlapping interior spheres offline. Runtime uses only centers/radii.
+    lo, hi = Vector(obj.bound_box[0]), Vector(obj.bound_box[6])
+    center = (lo + hi) * .5
+    samples = []
+    for i in range(1, 16):
+        for j in range(1, 16):
+            for k in range(1, 16):
+                p = lo + Vector(((hi.x-lo.x)*i, (hi.y-lo.y)*j, (hi.z-lo.z)*k))/16
+                ok, hit, normal, _ = obj.closest_point_on_mesh(p)
+                if ok and (p-hit).dot(normal)<0 and (p-hit).length > .04:
+                    rays = [Vector(axis)*sign for axis in ((1,0,0),(0,1,0),(0,0,1)) for sign in (-1,1)]
+                    if all(obj.ray_cast(p, ray)[2].dot(ray)>0 for ray in rays):
+                        samples.append((p-center, (p-hit).length*.995))
+    balls = []
+    for _ in range(12):
+        def gain(v):
+            p, radius = v
+            return min([radius]+[(p-q).length+radius-r for q,r in balls])
+        best = max(samples, key=gain)
+        if gain(best) < .04:
+            break
+        balls.append(best)
+    return [[round(c,5) for c in (p.x,p.z,-p.y,r)] for p,r in balls]
+
 def load_source(data, tmp):
     p = src / data['path']
     if 'license' in data:
@@ -264,6 +298,8 @@ for key, src_key, idx, target_tris, tex_size in TARGETS:
             # Re-normalize after decimation to guarantee exact target height and ground pivot
             normalize_mesh(orig, height)
 
+        if '--rocks' in args:
+            rock_balls[key] = rock_proxy(orig)
         if data['path'].endswith('.zip'):
             build_polyhaven_pbr(orig, key, tex_size, tmp)
         else:
@@ -312,4 +348,6 @@ for key, src_key, idx, target_tris, tex_size in TARGETS:
 
 if preview_dir:
     (preview_dir / 'final_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+if rock_balls:
+    (repo/'src/data/regions/rock-bounds.json').write_text(json.dumps(rock_balls)+'\n',encoding='utf8')
 print('ALL DONE')
