@@ -15,3 +15,8 @@ Anão, humano e elfo: Meshy AI, fornecidos pelo autor do projeto. Distribuição
 - [Poly Haven](https://polyhaven.com/license), CC0, inclusive para redistribuição avulsa. Arquivos 2K de rock_moss_set_01, dead_tree_trunk, tree_stump_01, fern_02, shrub_01, shrub_02 e grass_medium_02.
 
 LOLIPOP — projeções de cor, profundidade e sombra.
+
+World Forge M2.7.3e-R2 (public/forge/props/):
+- Well.glb, Stall.glb, Wood.glb e Bale.glb: derivados 3D com texturas 256 × 256 de Agent On Air, 50 Medieval Props (CC0 1.0).
+- Cart.glb: derivado 3D (variante Wooden_Cart_Medium_Old_Blue_0, malha simplificada para 3.600 triângulos e texturas 256 × 256) de Modular Wooden Carts por Dominik Biały (https://sketchfab.com/3d-models/modular-wooden-carts-af74acbb85754446a5637fe323810876), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Log.glb: derivado 3D (malha simplificada para 1.600 triângulos e texturas 256 × 256) de dead_tree_trunk por Poly Haven (https://polyhaven.com/license), CC0 1.0.

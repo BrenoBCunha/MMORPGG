@@ -36,6 +36,8 @@ export type Asset = {
   rotation: 'fixed' | 'free';
 };
 
+export const forgeLiveProps = new Set(['Well', 'Stall', 'Wood', 'Bale', 'Cart', 'Log']);
+
 export const assets = new Map<string, Asset>();
 for (const m of village.arch) {
   assets.set(m.id, { id: m.id, category: 'building', file: 'variants' in m ? 'pinavia/sprites.json#' + m.id + '_B' : 'pinavia/village.json#' + m.id,
@@ -43,9 +45,11 @@ for (const m of village.arch) {
 }
 for (const m of Object.values(village.outdoors)) {
   const plant = ['Bush','Grass','Herb','Fern'].includes(m.id);
+  const live = 'live' in m || forgeLiveProps.has(m.id);
   assets.set(m.id, { id: m.id, category: plant ? 'plant' : ['Stone','Moss'].includes(m.id) ? 'rock' : 'prop',
-    file: 'pinavia/village.json#' + m.id, xyz: m.xyz, pivot: 'pivot' in m ? m.pivot : [0,0,0],
-    boxes: plant ? [] : [[0, 0, m.xyz[0]!, m.xyz[2]!]], rotation: 'live' in m ? 'free' : 'fixed' });
+    file: forgeLiveProps.has(m.id) ? 'forge/props/' + m.id + '.glb' : 'pinavia/village.json#' + m.id,
+    xyz: m.xyz, pivot: 'pivot' in m ? m.pivot : [0,0,0],
+    boxes: plant ? [] : [[0, 0, m.xyz[0]!, m.xyz[2]!]], rotation: live ? 'free' : 'fixed' });
 }
 type TreeMeta = {
   height: number;
@@ -156,7 +160,9 @@ export const catalog = [
     return publish(id,{...credits,section:'prop',name,subgroup,species:id,ao:'Contato no terreno',
       ...('live' in m
         ? {render:'3D' as const,sink:.012,preview:'3D',shadow:'Malha'}
-        : {render:'Depth Impostor' as const,sink:m.sink,preview:id,ppm:m.ppm,depth:id+'_depth',shadow:id+'_sun'})});
+        : forgeLiveProps.has(id)
+          ? {render:'3D' as const,sink:m.sink,preview:'3D',shadow:'Malha'}
+          : {render:'Depth Impostor' as const,sink:m.sink,preview:id,ppm:m.ppm,depth:id+'_depth',shadow:id+'_sun'})});
   }),
   publish('Fence',{section:'prop',name:'Cerca de madeira',subgroup:'Cercas',species:'cerca',
     render:'3D',sink:0,preview:'3D',shadow:'Malha',ao:'Contato no terreno',

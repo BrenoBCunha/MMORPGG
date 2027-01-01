@@ -20,6 +20,11 @@ test('M2.7.3a | lista pública, capturas, sombras e créditos',()=>{
     assert.equal(item.xyz,assets.get(item.id)!.xyz);
     assert.ok(item.author && item.origin && item.license && item.shadow && item.ao && item.subgroup && item.species);
     const [file,key]=item.file.split('#');
+    if(file!.endsWith('.glb')){
+      assert.equal(readFileSync('public/'+file).subarray(0,4).toString('ascii'),'glTF',item.file);
+      assert.equal(item.render,'3D');
+      continue;
+    }
     const pack=JSON.parse(readFileSync('public/'+file,'utf8'));
     const data=key!.split('/').reduce((value,k)=>value[k],pack);
     if(item.category==='tree'){

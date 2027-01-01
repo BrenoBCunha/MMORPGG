@@ -1,5 +1,5 @@
 import {CanvasTexture, Color, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, DirectionalLight} from 'three';
+  MeshBasicMaterial, NearestFilter, NearestMipmapNearestFilter, OrthographicCamera, PlaneGeometry, Scene, Vector3, DirectionalLight} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {pack,treeCard,raster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
 import {fenceParts} from './village-ground.js';
@@ -8,7 +8,15 @@ import village from '../data/regions/village.json' with {type:'json'};
 import {footprint} from '../forge/placement.ts';
 
 // Mantém apenas as peças decodificadas em uso. Os pacotes JSON são indivisíveis.
-const packageName=item=>item.file.split('/')[1].split('.')[0];
+const isStandaloneGlb=item=>item.file.endsWith('.glb');
+const packageName=item=>isStandaloneGlb(item)?null:item.file.split('/')[1].split('.')[0];
+function applyRetroFilter(material){
+  for(const mat of [material].flat()) if(mat?.map){
+    mat.map.generateMipmaps=true;
+    mat.map.magFilter=NearestFilter;
+    mat.map.minFilter=NearestMipmapNearestFilter;
+  }
+}
 const LOL_TINT=new Color(0.86*1.11,0.92*1.11,1.11*1.11);
 const PH_TINT=new Color(0.86*0.96,0.92*1.035,1.11*1.065);
 const SECTOR=16;
@@ -39,6 +47,16 @@ async function load(item,renderer,data){
     await contact.decode();
   }else if(item.id==='Fence'){
     parts.push(...fenceParts(data,item));
+  }else if(isStandaloneGlb(item)){
+    const {scene}=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+item.file);
+    scene.updateMatrixWorld(true);
+    scene.traverse(o=>{
+      if(o.isMesh){
+        applyRetroFilter(o.material);
+        parts.push({geometry:liveGeometry(o,village.outdoors[item.id]),material:o.material});
+        o.geometry.dispose();
+      }
+    });
   }else{
     const {scene}=await new GLTFLoader().loadAsync(data[key]);
     scene.updateMatrixWorld(true);
@@ -118,6 +136,7 @@ export class ForgeAssets {
   thumbnails=new Map();
   data(item){
     if(item.id==='Fence') return this.view.textures;
+    if(isStandaloneGlb(item)) return Promise.resolve(null);
     const name=packageName(item);
     if(!this.packages.has(name)){
       const controller=new AbortController();
@@ -200,10 +219,13 @@ export class ForgeAssets {
       }
       entry.resource?.dispose();
     }
-    const files=new Set([...needed].map(id=>packageName(published.get(id))));
+    const files=new Set([...needed].map(id=>packageName(published.get(id))).filter(Boolean));
     const section=published.get(active)?.section;
     if(section){
-      for(const m of published.values()) if(m.section===section) files.add(packageName(m));
+      for(const m of published.values()) if(m.section===section){
+        const pkg=packageName(m);
+        if(pkg) files.add(pkg);
+      }
     }
     for(const [name,entry] of this.packages) if(!files.has(name)){
       entry.controller.abort();

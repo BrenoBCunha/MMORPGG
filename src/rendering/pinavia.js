@@ -12,6 +12,7 @@ import {
   Group,
   OrthographicCamera,
   NearestFilter,
+  NearestMipmapNearestFilter,
   Color,
   Float32BufferAttribute,
 } from 'three';
@@ -40,7 +41,10 @@ export async function createPinavia(forge) {
       : undefined;
   const ground = relief?.height ?? (() => 0);
   const used=new Set(forge?.placements.map(p=>p.asset));
-  const required=new Set([...used].map(id=>assets.get(id).file.split('/')[1].split('.')[0]));
+  const required=new Set([...used].map(id=>{
+    const f=assets.get(id).file;
+    return f.startsWith('pinavia/')?f.split('/')[1].split('.')[0]:null;
+  }).filter(Boolean));
   const [base, architecturePNG, ambientPNG, urls] = await Promise.all(
     ['bosque', 'sprites', 'village', 'terrain'].map(id=>!forge || id==='terrain' || required.has(id)
       ?pack(id):{sun:{},dimensions:[]}),
@@ -293,15 +297,24 @@ export async function createPinavia(forge) {
     for (const [id, m] of Object.entries(files.outdoors)) {
       const group = details.filter((t) => t.id === id);
       if (!group.length) continue;
-      if (!m.live) {
+      const asset = assets.get(id);
+      const forgeGlb = Boolean(forge && asset?.file.endsWith('.glb'));
+      if (!m.live && !forgeGlb) {
         await makeCard(m, group, false);
         continue;
       }
-      const gltf = await load(ambientPNG[id]);
+      const gltf = await load(forgeGlb ? import.meta.env.BASE_URL + asset.file : ambientPNG[id]);
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((obj) => {
         if (!obj.isMesh) return;
-        batch(id,liveGeometry(obj,m),obj.material,group,.012);
+        if (forgeGlb) {
+          for (const mat of [obj.material].flat()) if (mat?.map) {
+            mat.map.generateMipmaps = true;
+            mat.map.magFilter = NearestFilter;
+            mat.map.minFilter = NearestMipmapNearestFilter;
+          }
+        }
+        batch(id,liveGeometry(obj,m),obj.material,group,forgeGlb?m.sink:.012);
       });
     }
     scratch.rotation.set(0, 0, 0);
