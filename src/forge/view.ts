@@ -13,6 +13,7 @@ import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point } from './edit.ts';
 import { junctions, rampBox, rampPoint, run, type RampAnchor } from './ramp.ts';
 import { ForgeAssets } from '../rendering/forge-assets.js';
+import { footprint,type Placement } from './placement.ts';
 import { assets, published } from './catalog.ts';
 
 type Area = Point & { width: number; depth: number };
@@ -53,6 +54,7 @@ export class View {
   private clearFloor = () => {};
   readonly guides=document.createElement('canvas');
   brush?:{p:Point;radius:number;erase:boolean};
+  groupPreview?:{rows:Placement[];reason:string};
   selection=new Set<string>();
   marquee?:{x:number;y:number;w:number;h:number};
   private overlay = document.createElement('canvas');
@@ -482,7 +484,7 @@ export class View {
     if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;}
     const ctx=canvas.getContext('2d')!;
     ctx.clearRect(0,0,w,h);
-    if(this.selection.size){
+    if(this.selection.size && !this.groupPreview){
       ctx.fillStyle='#75efff';
       ctx.strokeStyle='#092c40';
       ctx.lineWidth=2;
@@ -491,6 +493,29 @@ export class View {
         const p=this.projectPoint(o.x,o.z);
         ctx.moveTo(p.x+5,p.y);
         ctx.arc(p.x,p.y,5,0,Math.PI*2);
+      }
+      ctx.fill();ctx.stroke();
+    }
+    if(this.groupPreview){
+      const {rows,reason}=this.groupPreview;
+      const half=this.map.source.size/2;
+      const limit=(v:number)=>Math.max(-half,Math.min(half,v));
+      ctx.lineWidth=2;
+      ctx.strokeStyle=reason?'#ff6666':'#60ffae';
+      ctx.fillStyle=reason?'#ff303047':'#40ff9833';
+      ctx.beginPath();
+      for(const p of rows){
+        const {area}=footprint(p);
+        const hw=area.width/2,hd=area.depth/2;
+        if(Math.abs(p.x)>half+hw || Math.abs(p.z)>half+hd) continue;
+        for(const [i,[x,z]] of [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].entries()){
+          const q=this.projectPoint(limit(p.x+x!),limit(p.z+z!));
+          if(i) ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);
+        }
+        ctx.closePath();
+        const c=this.projectPoint(limit(p.x),limit(p.z));
+        ctx.moveTo(c.x+3,c.y);
+        ctx.arc(c.x,c.y,3,0,Math.PI*2);
       }
       ctx.fill();ctx.stroke();
     }

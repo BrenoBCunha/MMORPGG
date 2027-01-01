@@ -24,7 +24,8 @@ Atualizado em 01/01/2027 a partir do código, dos ensaios e da homologação do 
 - **[[M2.7.3a]] homologada pelo autor.**
 - **[[M2.7.3b]] homologada definitivamente pelo autor.**
 - **[[M2.7.3c]] homologada integralmente pelo autor.**
-- **[[M2.7.3d]] aguarda homologação** no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=273d). Escolha **Abrir → Bosque · M2.7.3d**. M2.7.3e não iniciada.
+- **[[M2.7.3d]] homologada integralmente pelo autor**, incluindo seleção múltipla e pincel de vegetação.
+- **[[M2.7.3e]] aguarda homologação** no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=273e). Escolha **Abrir → Objetos · M2.7.3e**. M2.7.3f não iniciada.
 - O autor concedeu autorização explícita permanente para push das entregas validadas à main e publicação no GitHub Pages, até orientação em contrário. A homologação de cada etapa continua separada.
 - Planejado para depois da conclusão do protótipo do World Forge (sem alterar a numeração das etapas futuras): (1) pipeline externo de Depth Impostors com oito orientações e (2) laboratório de visibilidade comparando oclusão natural, X-Ray, Dither/Fade e sistema híbrido.
 - **[[M2.6.1-R]] aguarda homologação visual** após reprovação de [[M2.6.1]] no [laboratório de relevo](https://brenobcunha.github.io/MMORPGG/?mapa=relevo). Perfil B de 12 m, 35° e rio experimental. M2.6.2 aguarda aprovação. Biblioteca preservada conforme [[Armazenamento_M2511]]. Combate, progressão e multiplayer não foram antecipados.

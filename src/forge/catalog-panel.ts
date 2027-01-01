@@ -1,3 +1,4 @@
+import {PlacementGroup} from './group.ts';
 import {BrushPanel} from './brush-panel.ts';
 import {allowsDetail,catalog,published,subgroupsOf,type Section} from './catalog.ts';
 import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
@@ -18,6 +19,7 @@ export class CatalogPanel {
   private selected?:string;
   private repeat=false;
   private draft?:Placement;
+  private group?:PlacementGroup;
   private current=catalog[0]!;
   private active=false;
   private map!:CompiledRegion;
@@ -32,6 +34,11 @@ export class CatalogPanel {
     for(const mode of ['plant','erase'] as const) el(mode).onclick=()=>{
       this.select();
       this.brush.mode=mode;
+      this.refresh();
+    };
+    for(const id of ['moveMany','copyMany']) el(id).onclick=()=>{
+      this.stopGroup();
+      this.group=new PlacementGroup(this.map,view.selection,id==='copyMany');
       this.refresh();
     };
     el('deleteMany').onclick=()=>this.deleteSelection();
@@ -84,13 +91,34 @@ export class CatalogPanel {
     };
   }
   private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
-  get selecting(){return !this.draft && !this.brush.mode;}
+  get selecting(){return !this.group && !this.draft && !this.brush.mode;}
   finishBrush(cancel:boolean){this.brush.finish(this.map,this.commit,cancel);}
+  private stopGroup(){
+    if(!this.group) return;
+    this.group=undefined;
+    this.view.groupPreview=undefined;
+    this.view.models.showGroup();
+    this.view.draw();
+  }
+  private previewGroup(point?:Point){
+    const group=this.group!;
+    const preview=point?group.preview(point):undefined;
+    this.view.groupPreview=preview;
+    // Em posições recusadas mostramos as fundações, sem sobrepor malhas aos originais.
+    this.view.models.showGroup(preview?.reason?undefined:preview?.rows,group.ids);
+    const status=el('groupStatus');
+    status.classList.toggle('invalid',!!preview?.reason);
+    status.textContent=preview?.reason || (point?'Destino válido · Clique para confirmar.':'Aponte o centro do grupo no terreno.');
+    this.view.draw();
+    return preview;
+  }
   private stopBrush(){
+    this.stopGroup();
     this.brush.mode=undefined;
     this.view.brush=undefined;
   }
   deleteSelection(){
+    if(this.group) return;
     const ids=this.view.selection;
     if(!ids.size) return;
     const s=this.map.source;
@@ -148,6 +176,7 @@ export class CatalogPanel {
   }
   sync(map:CompiledRegion,active:boolean){
     const changed=this.map!==map;
+    if(changed) this.stopGroup();
     if(!active) this.reset();
     if(changed && this.map && !this.repeat) this.draft=undefined;
     if(changed && this.view.selection.size){
@@ -208,6 +237,11 @@ export class CatalogPanel {
     const v=this.view.models;
     const count=this.view.selection.size;
     el('multi').hidden=!count;
+    el('groupActions').hidden=count<2;
+    el('deleteMany').hidden=!!this.group;
+    el('groupStatus').hidden=!this.group;
+    el('moveMany').setAttribute('aria-pressed',String(this.group?.copy===false));
+    el('copyMany').setAttribute('aria-pressed',String(this.group?.copy===true));
     el('countSelected').textContent=count===1?'1 selecionado':count+' selecionados';
     el('catalog').hidden=!this.active || count>1;
     for(const b of buttons()) b.setAttribute('aria-pressed',String(this.active && b.dataset.category===this.section));
@@ -216,6 +250,11 @@ export class CatalogPanel {
       if(count>1){
         el('tool').textContent='Seleção múltipla';
         el('help').textContent='Shift adiciona · Esc limpa · Del exclui';
+        if(this.group){
+          el('tool').textContent=this.group.copy?'Duplicar seleção':'Mover seleção';
+          el('help').textContent='Verde permite confirmar. Vermelho indica impedimento. Esc cancela.';
+          this.previewGroup();
+        }
       }
       el('choicesAsset').replaceChildren();
       return;
@@ -258,8 +297,12 @@ export class CatalogPanel {
     el('pickAsset').setAttribute('aria-pressed',String(!this.draft));
     this.hover();
   }
-  cancel(){this.select();}
+  cancel(){
+    if(this.group){this.stopGroup();this.refresh();}
+    else this.select();
+  }
   hover(point?:Point){
+    if(this.group){this.previewGroup(point);return;}
     if(this.brush.mode) return this.brush.hover(point);
     const status=el('assetPoint');
     const p=this.draft && point?{...this.draft,x:point.x,z:point.z}:undefined;
@@ -271,6 +314,15 @@ export class CatalogPanel {
     status.textContent=reason || (at?'X '+at.x.toFixed(2)+' · Z '+at.z.toFixed(2)+' · '+this.map.field.height(at.x,at.z).toFixed(2)+' m':'');
   }
   click(point:Point){
+    if(this.group){
+      const group=this.group;
+      if(this.previewGroup(point)?.reason) return true;
+      if(this.commit(group.apply(point))){
+        this.view.selection=new Set(group.ids);
+        this.refresh();
+      }
+      return true;
+    }
     if(this.active && this.draft){
       if(!this.view.models.cache.get(this.current.id)?.resource){
         el('assetPoint').textContent='Aguarde o carregamento do recurso.';

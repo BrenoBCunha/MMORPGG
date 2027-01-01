@@ -74,6 +74,14 @@ function passage(from: Cell, to: Cell, z: number): PositionXZ {
   };
 }
 
+// Teste de passagem local para prévias, sem construir a partição navegável.
+export function blocksSegment(box:ObstacleFootprint,radius:number,a:PositionXZ,b:PositionXZ){
+  const w=box.width/2+radius,d=box.depth/2+radius;
+  const x=insideInterval(a.x,b.x-a.x,box.x-w,box.x+w);
+  const z=insideInterval(a.z,b.z-a.z,box.z-d,box.z+d);
+  return !!x && !!z && Math.max(0,x.enter,z.enter)<Math.min(1,x.leave,z.leave);
+}
+
 export class NavigationMap {
   readonly #limit: number;
   readonly #blocks: Block[];

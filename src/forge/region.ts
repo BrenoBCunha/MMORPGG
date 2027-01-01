@@ -3,7 +3,7 @@ import { junctions, rampPoint, run, maxSlope, rampProfile, rampBox, type RampAnc
 import { terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
-import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
+import type { PositionXZ, ObstacleFootprint as Rect } from '../simulation/navigation.ts';
 import { diagonalLip, flatLevel, lip, measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
 import { published, assets, materials, validScales, type TileScale } from './catalog.ts';
@@ -237,9 +237,11 @@ export function compileRegion(input: unknown) {
   }
   const region = loadRegion({ schemaVersion: 1, halfSize: edge, id: source.id, name: source.name,
     objects: solids, exits: [], spawns, start: source.start }, prototype.player.radius, [...field.blocks,...blocked]);
+  const passages:{a:PositionXZ;b:PositionXZ}[]=[];
   for (const { x,z,dx,dz,left,right,anchor } of resolved) {
     if(anchor.downZ){
       const a=rampPoint(anchor,-.5,(left-right)/2),b=rampPoint(anchor,run+.5,0);
+      passages.push({a,b});
       const nav=region.navigation;
       const end=nav.move(a,b);
       check(nav.isWalkable(a) && nav.isWalkable(b) && Math.hypot(end.x-b.x,end.z-b.z)<1e-6,
@@ -250,6 +252,7 @@ export function compileRegion(input: unknown) {
     if(turn){
       const a={x:(anchor.x+turn.x)/2,z:(anchor.z+turn.z)/2};
       const b={x:turn.x+run*turn.sx,z:turn.z+run*turn.sz};
+      passages.push({a,b});
       const end=region.navigation.move(a,b);
       check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
         end.x===b.x && end.z===b.z,'Acesso à junção bloqueado.');
@@ -258,6 +261,7 @@ export function compileRegion(input: unknown) {
     const shift=(left-right)/2;
     const cx=x+(dz?shift:0),cz=z+(dx?shift:0);
     const a = { x: cx-dx, z: cz-dz }, b = { x: cx+dx, z: cz+dz };
+    passages.push({a,b});
     const end = region.navigation.move(a,b);
     check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
       end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado. Verifique espaço livre nos dois extremos.');
@@ -265,7 +269,7 @@ export function compileRegion(input: unknown) {
   for(const p of objects){
     check(footprint(p).accesses.every(a=>region.navigation.isWalkable(a)),'Acesso à porta bloqueado em '+p.id+'.');
   }
-  return { source, field, placements, region, walls, base, site, tapers:resolved };
+  return { source, field, placements, region, walls, base, site, passages, tapers:resolved };
 }
 
 export type CompiledRegion = ReturnType<typeof compileRegion>;

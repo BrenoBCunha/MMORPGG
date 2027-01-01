@@ -182,11 +182,12 @@ export class ForgeAssets {
     const same=this.map===map && active===this.active;
     this.active=active;
     this.map=map;
-    if(same && !this.preview){
+    if(same && !this.preview && !this.batch){
       this.marker.visible=false;
       this.view.draw();
       return;
     }
+    this.batch=undefined;
     this.preview=undefined;
     this.marker.visible=false;
     const needed=new Set(map.source.objects.map(p=>p.asset).filter(id=>published.has(id)));
@@ -296,32 +297,56 @@ export class ForgeAssets {
       for(const p of rows) if(resource.contact)
         contactImage(ctx,resource.contact,size,p.x,p.z,p.scale);
       for(const part of resource.parts){
-        if(!part.mesh || part.mesh.instanceMatrix.count<=rows.length){
-          if(part.mesh){
-            this.group.remove(part.mesh);
-            part.mesh.dispose();
-          }
-          const capacity=2**Math.ceil(Math.log2(rows.length+1));
-          const mesh=new InstancedMesh(part.geometry,part.material,capacity);
-          mesh.frustumCulled=false;
-          mesh.castShadow=!part.card;
-          mesh.receiveShadow=!part.proxy;
-          this.group.add(mesh);
-          part.mesh=mesh;
-        }
-        part.mesh.userData={id,rows,part};
+        this.reserve(part,id,rows,rows.length+1);
       }
     }
     this.ao.needsUpdate=true;
     this.instances(loaded?new Set([loaded]):undefined);
   }
+  reserve(part,id,rows,count){
+    if(!part.mesh || part.mesh.instanceMatrix.count<count){
+      if(part.mesh){
+        this.group.remove(part.mesh);
+        part.mesh.dispose();
+      }
+      const capacity=2**Math.ceil(Math.log2(count));
+      const mesh=new InstancedMesh(part.geometry,part.material,capacity);
+      mesh.frustumCulled=false;
+      mesh.castShadow=!part.card;
+      mesh.receiveShadow=!part.proxy;
+      this.group.add(mesh);
+      part.mesh=mesh;
+    }
+    part.mesh.userData={id,rows,part};
+    return part.mesh;
+  }
+  showGroup(rows,ids){
+    const changed=new Set(this.batch?.byAsset.keys());
+    this.batch=undefined;
+    if(rows){
+      const byAsset=new Map();
+      for(const o of rows){
+        const list=byAsset.get(o.asset)??[];
+        list.push(o);
+        changed.add(o.asset);
+        byAsset.set(o.asset,list);
+      }
+      this.batch={byAsset,ids};
+    }
+    if(changed.size) this.instances(changed);
+  }
   instances(changed){
     const matrix=new Matrix4();
-    for(const mesh of this.group.children){
+    for(let mesh of [...this.group.children]){
       const {id,rows,part}=mesh.userData;
       if(changed && !changed.has(id)) continue;
       const item=published.get(id);
-      const list=rows.filter(o=>o.id!==this.preview?.id);
+      const extra=this.batch?.byAsset.get(id);
+      const list=extra?rows.filter(o=>!this.batch.ids.has(o.id)):rows.filter(o=>o.id!==this.preview?.id);
+      if(extra){
+        for(const o of extra) list.push(o);
+        if(list.length>mesh.instanceMatrix.count) mesh=this.reserve(part,id,rows,list.length);
+      }
       if(this.preview?.asset===id && !list.some(o=>o.x===this.preview.x && o.z===this.preview.z))
         list.push(this.preview);
       mesh.count=list.length;

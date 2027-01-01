@@ -195,8 +195,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.3a]] — Catálogo e sistema de implantação | Homologada | Catálogo compartilhado, edição contínua, navegação e três peças de Pinávia |
 | [[M2.7.3b]] — Construções e estruturas | Homologada definitivamente | Oito estruturas, posicionamento contínuo e escala de 10% a 500% nas três categorias |
 | [[M2.7.3c]] — Vegetação individual | Homologada | Doze espécies em cinco subcategorias, colisões por tronco, vegetação baixa livre, agrupamento por setores e demonstração de 64 m |
-| [[M2.7.3d]] — Seleção múltipla e pincel de vegetação | Aguarda homologação | d.1 seleção por retângulo e exclusão coletiva · d.2 plantio e borracha por gesto |
-| M2.7.3e — Objetos e decoração | Planejada | Após M2.7.3d |
+| [[M2.7.3d]] — Seleção múltipla e pincel de vegetação | Homologada | d.1 seleção por retângulo e exclusão coletiva · d.2 plantio e borracha por gesto |
+| [[M2.7.3e]] — Objetos, decoração e manipulação coletiva | Aguarda homologação | e.1 catálogo ambiental de Pinávia · e.2 movimentação e duplicação atômicas |
 | M2.7.3f — Integração e validação geral | Planejada | Após M2.7.3e |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
