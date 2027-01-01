@@ -64,6 +64,7 @@
       <p id="help"></p>
       <div id="catalog" hidden>
         <input type="search" id="findAsset" placeholder="Pesquisar nesta categoria" aria-label="Pesquisar recursos">
+        <select id="filterSubgroup" aria-label="Subcategoria" hidden></select>
         <div id="choicesAsset"></div>
         <p id="assetInfo"></p>
         <div class="choices"><button id="placeAsset">Posicionar</button><button id="pickAsset">Selecionar</button></div>
@@ -110,7 +111,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3b</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3c</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -165,6 +166,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="vegetation" data-icon="tree">Vegetação · M2.7.3c</button>
     <button id="structures" data-icon="cube">Estruturas · M2.7.3b</button>
     <button id="implantation" data-icon="cube">Implantação · M2.7.3a</button>
     <div class="actions"><button data-close>Cancelar</button></div>

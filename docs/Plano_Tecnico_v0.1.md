@@ -193,8 +193,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R3.2b]] — Conexões automáticas perpendiculares | Homologada integralmente | Cantos internos e externos, acesso ao patamar de 8 × 8 m por quatro lados e pintura contínua |
 | [[M2.7.2-R3.3]] — Rampas diagonais experimentais | Homologada integralmente | Relevo encerrado. Quatro sentidos no contorno B, prévia, largura adaptativa e navegação. Conexões mistas indisponíveis |
 | [[M2.7.3a]] — Catálogo e sistema de implantação | Homologada | Catálogo compartilhado, edição contínua, navegação e três peças de Pinávia |
-| [[M2.7.3b]] — Construções e estruturas | Aguarda homologação | Oito estruturas, posicionamento contínuo e escala de 10% a 500% nas três categorias |
-| M2.7.3c — Vegetação individual | Planejada | Após M2.7.3b |
+| [[M2.7.3b]] — Construções e estruturas | Homologada definitivamente | Oito estruturas, posicionamento contínuo e escala de 10% a 500% nas três categorias |
+| [[M2.7.3c]] — Vegetação individual | Aguarda homologação | Doze espécies em cinco subcategorias, colisões por tronco, vegetação baixa livre, agrupamento por setores e demonstração de 64 m |
 | M2.7.3d — Pincel de vegetação | Planejada | Após M2.7.3c |
 | M2.7.3e — Objetos e decoração | Planejada | Após M2.7.3d |
 | M2.7.3f — Integração e validação geral | Planejada | Após M2.7.3e |
@@ -202,6 +202,10 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |
 | M6 — Publicação v0.1 | M5 | Build estático, teste do subcaminho, melhorias de performance e publicação GitHub Pages autorizada |
+
+**Registrado para depois da conclusão do protótipo do World Forge** (sem alterar a numeração das etapas acima):
+1. Pipeline externo de Depth Impostors com oito orientações.
+2. Laboratório de visibilidade comparando oclusão natural, X-Ray, Dither/Fade e sistema híbrido.
 
 ### Primeiro sprint (M0–M1)
 

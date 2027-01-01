@@ -8,15 +8,26 @@ import {footprint} from '../forge/placement.ts';
 
 // Mantém apenas as peças decodificadas em uso. Os pacotes JSON são indivisíveis.
 const packageName=item=>item.file.split('/')[1].split('.')[0];
+const LOL_TINT=new Color(0.86*1.11,0.92*1.11,1.11*1.11);
+const PH_TINT=new Color(0.86*0.96,0.92*1.035,1.11*1.065);
+const SECTOR=16;
+const sectorKey=(gx,gz)=>gx+','+gz;
+
 async function load(item,renderer,data){
   const key=item.file.split('#')[1];
   const parts=[];
   let image,contact;
-  if(item.section==='tree'){
+  if(item.category==='tree'){
     const card=await treeCard(data,key.split('/')[1],{value:.38});
     parts.push(card,alphaCaster(data,item.id,await raster(data.sun[item.id].image,false)));
     image=card.material.uniforms.rgb.value.image;
-  }else if(item.section==='building'){
+  }else if(item.category==='plant'){
+    const model=village.outdoors[item.id];
+    const {geo,mat,plane,shadowMat}=await structure(model,data,false,{
+      saturation:{value:0},density:{value:80},debugZ:{value:false},real:{value:true}});
+    parts.push({geometry:geo,material:mat,card:true},{geometry:plane,material:shadowMat,proxy:true});
+    image=mat.uniforms.rgb.value.image;
+  }else if(item.category==='building'){
     const model=village.arch.find(m=>m.id===item.id);
     const {geo,mat,plane,shadowMat}=await structure(model,data,true,{
       saturation:{value:.22},density:{value:96},debugZ:{value:false},real:{value:true}});
@@ -85,6 +96,8 @@ export class ForgeAssets {
   group=new Group();
   marker=new Mesh(new PlaneGeometry(),new MeshBasicMaterial({transparent:true,opacity:.55,depthTest:false}));
   ao=new CanvasTexture(document.createElement('canvas'));
+  shade=new CanvasTexture(document.createElement('canvas'));
+  sectors=new Map();
   constructor(view){
     this.view=view;
     this.marker.visible=false;
@@ -93,6 +106,8 @@ export class ForgeAssets {
     view.scene.add(this.group,this.marker);
     this.ao.flipY=false;
     this.ao.image.width=this.ao.image.height=1024;
+    this.shade.flipY=false;
+    this.shade.image.width=this.shade.image.height=1024;
   }
   packages=new Map();
   thumbnails=new Map();
@@ -109,12 +124,15 @@ export class ForgeAssets {
     return this.packages.get(name).ready;
   }
   thumbnail(item){
-    if(this.cache.has(item.id) || item.section!=='building') return this.acquire(item.id);
+    if(this.cache.has(item.id) || item.render!=='Depth Impostor') return this.acquire(item.id);
     // Miniaturas inativas só decodificam a cor, sem criar recursos WebGL.
     if(!this.thumbnails.has(item.id)){
       const ready=this.data(item).then(async data=>{
         const image=new Image();
-        image.src=data[item.preview];
+        const key=item.file.split('#')[1];
+        image.src=item.category==='tree'
+          ? key.split('/').reduce((node,k)=>node[k],data).color
+          : data[item.preview];
         await image.decode();
         const canvas=document.createElement('canvas');
         const k=124/Math.max(image.width,image.height);
@@ -170,8 +188,9 @@ export class ForgeAssets {
       entry.resource?.dispose();
     }
     const files=new Set([...needed].map(id=>packageName(published.get(id))));
-    if(published.get(active)?.section==='building'){
-      for(const m of published.values()) if(m.section==='building') files.add(packageName(m));
+    const section=published.get(active)?.section;
+    if(section){
+      for(const m of published.values()) if(m.section===section) files.add(packageName(m));
     }
     for(const [name,entry] of this.packages) if(!files.has(name)){
       entry.controller.abort();
@@ -181,17 +200,67 @@ export class ForgeAssets {
     this.rebuild();
   }
   rebuild(){
-
+    const size=this.map.source.size;
     const ctx=this.ao.image.getContext('2d');
     ctx.globalCompositeOperation='source-over';
     ctx.fillStyle='white';
     ctx.fillRect(0,0,1024,1024);
     ctx.globalCompositeOperation='darken';
+
+    const sctx=this.shade.image.getContext('2d');
+    sctx.setTransform(1,0,0,1,0,0);
+    sctx.globalCompositeOperation='source-over';
+    sctx.fillStyle='black';
+    sctx.fillRect(0,0,1024,1024);
+    const k=1024/size;
+    sctx.setTransform(k,0,0,k,512,512);
+    sctx.globalCompositeOperation='lighten';
+
+    this.sectors.clear();
+    for(const o of this.map.source.objects){
+      const item=published.get(o.asset);
+      if(!item) continue;
+      const {area}=footprint(o);
+      const hx=Math.max(.3,area.width/2),hz=Math.max(.3,area.depth/2);
+      for(let gx=Math.floor((o.x-hx)/SECTOR);gx<=Math.floor((o.x+hx)/SECTOR);gx++){
+        for(let gz=Math.floor((o.z-hz)/SECTOR);gz<=Math.floor((o.z+hz)/SECTOR);gz++){
+          const key=sectorKey(gx,gz);
+          let list=this.sectors.get(key);
+          if(!list){list=[];this.sectors.set(key,list);}
+          list.push(o);
+        }
+      }
+      if(item.category==='tree'){
+        sctx.save();
+        sctx.translate(o.x,o.z);
+        sctx.scale(item.xyz[0]*o.scale*1.12+.13,item.xyz[2]*o.scale*.96+.12);
+        const g=sctx.createRadialGradient(0,0,0,.08,-.06,1);
+        g.addColorStop(0,'#009000');
+        g.addColorStop(.35,'#005000');
+        g.addColorStop(1,'#000');
+        sctx.fillStyle=g;
+        sctx.fillRect(-1,-1,2.2,2.2);
+        sctx.restore();
+      }else if(item.category==='plant' || item.category==='prop'){
+        sctx.save();
+        sctx.translate(o.x,o.z);
+        if(o.yaw) sctx.rotate(-o.yaw);
+        const pad=.08*o.scale;
+        sctx.scale(.67*item.xyz[0]*o.scale+pad,.67*item.xyz[2]*o.scale+pad);
+        const g=sctx.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,item.category==='plant'?'#005600':'#009a00');
+        g.addColorStop(1,'#000');
+        sctx.fillStyle=g;
+        sctx.fillRect(-1,-1,2,2);
+        sctx.restore();
+      }
+    }
+
     for(const [id,{resource}] of this.cache){
       if(!resource) continue;
       const rows=this.map.source.objects.filter(o=>o.asset===id);
       for(const p of rows) if(resource.contact)
-        contactImage(ctx,resource.contact,this.map.source.size,p.x,p.z,p.scale);
+        contactImage(ctx,resource.contact,size,p.x,p.z,p.scale);
       for(const part of resource.parts){
         if(!part.mesh || part.mesh.instanceMatrix.count<=rows.length){
           if(part.mesh){
@@ -210,6 +279,7 @@ export class ForgeAssets {
       }
     }
     this.ao.needsUpdate=true;
+    this.shade.needsUpdate=true;
     this.instances();
   }
   instances(changed){
@@ -225,11 +295,11 @@ export class ForgeAssets {
       // Sem instâncias não há atributo instanceColor para o shader da copa.
       mesh.visible=list.length>0;
       list.forEach((p,i)=>{
-        const scale=p.scale*(item.section==='tree'?item.xyz[1]:1);
+        const scale=p.scale*(item.category==='tree'?item.xyz[1]:1);
         const y=this.map.field.height(p.x,p.z)-item.sink*p.scale;
         matrix.makeRotationY(p.yaw).scale(new Vector3(scale,scale,scale)).setPosition(p.x,y,p.z);
         mesh.setMatrixAt(i,matrix);
-        if(part.card && item.section==='tree') mesh.setColorAt(i,new Color(.955,1.02,1.23));
+        if(part.card && item.category==='tree') mesh.setColorAt(i,item.id.startsWith('lol')?LOL_TINT:PH_TINT);
       });
       mesh.instanceMatrix.needsUpdate=true;
       if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
@@ -286,10 +356,16 @@ export class ForgeAssets {
         }
       });
     }
-    return found??this.map.source.objects.find(o=>{
-      if(!published.has(o.asset)) return false;
+    if(found) return found;
+    const candidates=this.sectors.get(sectorKey(Math.floor(p.x/SECTOR),Math.floor(p.z/SECTOR)))??[];
+    let best,bestDistance=Infinity;
+    for(const o of candidates){
       const {area}=footprint(o);
-      return Math.abs(o.x-p.x)<=Math.max(.3,area.width/2) && Math.abs(o.z-p.z)<=Math.max(.3,area.depth/2);
-    });
+      if(Math.abs(o.x-p.x)<=Math.max(.3,area.width/2) && Math.abs(o.z-p.z)<=Math.max(.3,area.depth/2)){
+        const dist=Math.hypot(o.x-p.x,o.z-p.z);
+        if(dist<bestDistance){best=o;bestDistance=dist;}
+      }
+    }
+    return best;
   }
 }

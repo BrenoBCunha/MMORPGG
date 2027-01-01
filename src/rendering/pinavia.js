@@ -85,8 +85,9 @@ export async function createPinavia(forge) {
     const house = placements.arch.find(m => m.id === asset);
     if (house) buildings.push({ ...house, x, z, s: scale });
     else if (base.sun[asset]) {
-      const height = assets.get(asset).xyz[1]*scale;
-      forgeTrees.push({ x, z, height, asset, width: .6*scale, depth: .6*scale });
+      const def = assets.get(asset);
+      const height = def.xyz[1]*scale;
+      forgeTrees.push({ x, z, height, asset, width: def.xyz[0]*scale, depth: def.xyz[2]*scale });
     } else items.push({ id: asset, x, z, s: scale, yaw });
   }
   const foundation = { value: null },
@@ -254,7 +255,7 @@ export async function createPinavia(forge) {
       const pad=0.08*(forge?t.s:1);
       ctx.scale(0.67 * w + pad, 0.67 * d + pad);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, t.radius ? '#005600' : '#009a00');
+      g.addColorStop(0, t.radius || assets.get(t.id)?.category === 'plant' ? '#005600' : '#009a00');
       g.addColorStop(1, '#000');
       ctx.fillStyle = g;
       ctx.fillRect(-1, -1, 2, 2);
@@ -310,18 +311,29 @@ export async function createPinavia(forge) {
     card.frustumCulled = shadow.frustumCulled = false;
     shadow.castShadow = true;
     scene.add(card, shadow);
-    const batch = {
-      m,
-      card,
-      shadow,
-      points: points.map((t) => {
-        const matrix = scratch.matrix
-          .clone()
-          .makeScale(t.s, t.s, t.s)
-          .setPosition(t.x, ground(t.x, t.z) - m.sink * t.s, t.z);
-        return { matrix, x: t.x, z: t.z, r: t.s * Math.hypot(m.width, m.span) };
-      }),
-    };
+    const items = points.map((t) => {
+      const y = ground(t.x, t.z) - m.sink * t.s;
+      const matrix = scratch.matrix
+        .clone()
+        .makeScale(t.s, t.s, t.s)
+        .setPosition(t.x, y, t.z);
+      return { matrix, x: t.x, y, z: t.z, r: t.s * Math.hypot(m.width, m.span) };
+    });
+    const sectorMap = new Map();
+    for (const pt of items) {
+      const gx = Math.floor(pt.x / 16), gz = Math.floor(pt.z / 16);
+      const key = gx + ',' + gz;
+      let sec = sectorMap.get(key);
+      if (!sec) {
+        sec = { cx: gx * 16 + 8, cz: gz * 16 + 8, minY: pt.y, maxY: pt.y, maxR: pt.r, items: [] };
+        sectorMap.set(key, sec);
+      }
+      sec.minY = Math.min(sec.minY, pt.y);
+      sec.maxY = Math.max(sec.maxY, pt.y);
+      sec.maxR = Math.max(sec.maxR, pt.r);
+      sec.items.push(pt);
+    }
+    const batch = { m, card, shadow, points: items, sectors: [...sectorMap.values()] };
     batches.push(batch);
     if (house) facades.push(batch);
   }
@@ -329,21 +341,31 @@ export async function createPinavia(forge) {
     const p = cam.matrixWorldInverse.elements,
       w = cam.right / cam.zoom + 0.6,
       h = cam.top / cam.zoom + 0.6;
-    for (const { card, shadow, points } of batches) {
+    for (const { card, shadow, sectors } of batches) {
       if (relief?.bare && ['Bush','Grass','Herb','Fern'].includes(card.name)) {
         card.count = shadow.count = 0;
         continue;
       }
       let n = 0;
-      for (const t of points) {
+      for (const sec of sectors) {
+        const span = Math.SQRT2 * 8 + sec.maxR;
+        const midY = relief ? (sec.minY + sec.maxY) / 2 : 0;
+        const halfY = relief ? (sec.maxY - sec.minY) / 2 : 0;
         if (
-          Math.abs(p[0] * t.x + p[8] * t.z + p[12]) > w + t.r ||
-          Math.abs(p[1] * t.x + (relief ? p[5] * t.matrix.elements[13] : 0) + p[9] * t.z + p[13]) > h + t.r
+          Math.abs(p[0] * sec.cx + p[8] * sec.cz + p[12]) > w + span ||
+          Math.abs(p[1] * sec.cx + (relief ? p[5] * midY : 0) + p[9] * sec.cz + p[13]) > h + span + Math.abs(p[5]) * halfY
         )
           continue;
-        card.setMatrixAt(n, t.matrix);
-        shadow.setMatrixAt(n, t.matrix);
-        n++;
+        for (const t of sec.items) {
+          if (
+            Math.abs(p[0] * t.x + p[8] * t.z + p[12]) > w + t.r ||
+            Math.abs(p[1] * t.x + (relief ? p[5] * t.matrix.elements[13] : 0) + p[9] * t.z + p[13]) > h + t.r
+          )
+            continue;
+          card.setMatrixAt(n, t.matrix);
+          shadow.setMatrixAt(n, t.matrix);
+          n++;
+        }
       }
       card.count = shadow.count = n;
       card.visible = n > 0;
@@ -683,16 +705,33 @@ export async function createPinavia(forge) {
       painted = ratio;
     }
   }
+  let treeSectors = [];
   function prepareTrees() {
     const template = new Box();
     template.computeBoundingBox();
     template.boundingBox.min.set(-0.7, -0.05, -0.7);
     template.boundingBox.max.set(0.7, 1.1, 0.7);
+    const bySector = new Map();
     for (const [i, t] of all.entries()) {
       t.box = template.boundingBox;
       t.random = fract(Math.sin(t.x * 87.11 + t.z * 13.37 + i * 1.31) * 9348);
       t.solarMatrix = t.transform.clone().makeScale(t.meters, t.meters, t.meters).setPosition(t.x, t.y, t.z);
+      const key = Math.floor(t.x / 16) + ',' + Math.floor(t.z / 16);
+      let sec = bySector.get(key);
+      if (!sec) {
+        sec = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity, items: [] };
+        bySector.set(key, sec);
+      }
+      const r = 0.7 * t.meters;
+      sec.minX = Math.min(sec.minX, t.x - r);
+      sec.maxX = Math.max(sec.maxX, t.x + r);
+      sec.minY = Math.min(sec.minY, t.y - 0.05 * t.meters);
+      sec.maxY = Math.max(sec.maxY, t.y + 1.1 * t.meters);
+      sec.minZ = Math.min(sec.minZ, t.z - r);
+      sec.maxZ = Math.max(sec.maxZ, t.z + r);
+      sec.items.push(t);
     }
+    treeSectors = [...bySector.values()];
     [...all].sort((a, b) => a.random - b.random).forEach((t, i) => (t.rank = i));
     template.dispose();
   }
@@ -730,8 +769,8 @@ export async function createPinavia(forge) {
       if (forge) t.meters = t.height;
       t.angle = forge ? 0 : seed * 6.283;
       t.last = -1;
-      const x = m.rx * t.meters,
-        z = m.rz * t.meters;
+      const x = forge ? t.width * 0.32 : m.rx * t.meters,
+        z = forge ? t.depth * 0.32 : m.rz * t.meters;
       if (!forge) t.width = t.depth = Math.max(0.18, 2 * Math.max(x, z));
       if (!place(t)) continue;
       t.y = ground(t.x, t.z);
@@ -809,6 +848,29 @@ export async function createPinavia(forge) {
       : 0;
   }
 
+  function sectorIntersects(sec, cam) {
+    let l = Infinity, b = l, n = l, r = -l, u = -l, f = -l;
+    for (let i = 0; i < 8; i++) {
+      boxPoint.set(i & 1 ? sec.maxX : sec.minX, i & 2 ? sec.maxY : sec.minY, i & 4 ? sec.maxZ : sec.minZ).applyMatrix4(cam.matrixWorldInverse);
+      l = Math.min(l, boxPoint.x);
+      r = Math.max(r, boxPoint.x);
+      b = Math.min(b, boxPoint.y);
+      u = Math.max(u, boxPoint.y);
+      n = Math.min(n, -boxPoint.z);
+      f = Math.max(f, -boxPoint.z);
+    }
+    const pad = 0.32;
+    const x0 = cam.left / cam.zoom - pad, x1 = cam.right / cam.zoom + pad;
+    const y0 = cam.bottom / cam.zoom - pad, y1 = cam.top / cam.zoom + pad;
+    if (n <= cam.far && f >= cam.near && r >= x0 && l <= x1 && u >= y0 && b <= y1) return true;
+    if (!light.castShadow) return false;
+    const h = Math.max(0, sec.maxY - (relief ? relief.min : 0));
+    return r + Math.max(0, sunEnd.x * h) >= x0 &&
+      l + Math.min(0, sunEnd.x * h) <= x1 &&
+      u + Math.max(0, sunEnd.y * h) >= y0 &&
+      b + Math.min(0, sunEnd.y * h) <= y1;
+  }
+
   let dirty = true,
     priorZoom = 0;
   function update(cam) {
@@ -822,14 +884,17 @@ export async function createPinavia(forge) {
     const groups = new Map(),
       counts = [0, 0, 0],
       visible = [];
-    for (const t of relief?.bare ? [] : active) {
-      const hit = intersects(t, cam);
-      if (!hit) continue;
-      if (hit === 1) visible.push(t);
-      const key = t.key;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(t);
-      counts[key.startsWith('lol') ? 0 : 1]++;
+    for (const sec of relief?.bare ? [] : treeSectors) {
+      if (!sectorIntersects(sec, cam)) continue;
+      for (const t of sec.items) {
+        const hit = intersects(t, cam);
+        if (!hit) continue;
+        if (hit === 1) visible.push(t);
+        const key = t.key;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(t);
+        counts[key.startsWith('lol') ? 0 : 1]++;
+      }
     }
     for (const mesh of buckets.values()) mesh.visible = false;
     for (const [key, trees] of groups)

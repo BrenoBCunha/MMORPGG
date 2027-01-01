@@ -530,6 +530,7 @@ function setup() {
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('vegetation').onclick=()=>{dialog('load').close();void replace(()=>example('vegetacao-273c'));};
   button('structures').onclick=()=>{dialog('load').close();void replace(()=>example('estruturas-273b'));};
   button('implantation').onclick=()=>{dialog('load').close();void replace(()=>example('implantacao-273a'));};
   button('save').onclick=save;

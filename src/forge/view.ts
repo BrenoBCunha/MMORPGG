@@ -43,6 +43,7 @@ export class View {
   floor?: Floor;
   models=new ForgeAssets(this);
   private sun = new DirectionalLight(0xffe6c4,2.22);
+  private contact = { value:1 };
   private surface!: DataTexture;
   private setCustom!: (items:ForgeSource['custom'])=>void;
   private setScales!: (values?:TileScale[])=>void;
@@ -89,9 +90,11 @@ export class View {
     const edge = map.source.size/2;
     const zero = {value:0}, none = {value:null};
     const lab = { forge:map, relief, editor:{} as { blend?:Texture }, shade:{value:null as Texture|null},
-      foundation:{value:this.models.ao}, strength:{value:.65}, reach:{value:1}, contact:zero, cast:zero, canopy:none, weight:zero };
+      foundation:{value:this.models.ao}, strength:{value:.65}, reach:{value:1}, contact:this.contact, cast:zero, canopy:none, weight:zero };
     const layer = new Scene();
     groundLayer(lab,layer,maps,map.region.data,edge,[]);
+    lab.shade.value?.dispose();
+    lab.shade.value = this.models.shade;
     const floor = layer.children[0] as Floor;
     const base = floor.material.onBeforeCompile;
     floor.material.onBeforeCompile = (shader,renderer) => {
@@ -166,7 +169,6 @@ export class View {
       floor.geometry.dispose();
       floor.material.dispose();
       lab.editor.blend?.dispose();
-      lab.shade.value?.dispose();
       relief.dispose();
     };
     this.floor = floor;
@@ -264,12 +266,32 @@ export class View {
       fill(mini,b,'#263238');
     }
     for (const p of placements) {
-      if(!this.top && detailed.has(p.id)) continue;
       const a = assets.get(p.asset)!;
       if (a.category !== 'tree' && a.category !== 'plant') continue;
+      if (a.category === 'tree') {
+        mini.beginPath();
+        mini.fillStyle = '#184b36';
+        mini.arc(p.x, p.z, Math.max(.45, .55 * p.scale), 0, Math.PI * 2);
+        mini.fill();
+      } else {
+        mini.beginPath();
+        mini.fillStyle = '#38683299';
+        mini.arc(p.x, p.z, Math.max(.25, .28 * p.scale), 0, Math.PI * 2);
+        mini.fill();
+      }
+      if(!this.top && detailed.has(p.id)) continue;
       ctx.beginPath();
-      ctx.fillStyle=a.category==='tree'?'#103628':'#28432290';
-      ctx.arc(p.x,p.z,(a.category==='tree'?.67:.19)*p.scale,0,Math.PI*2);
+      ctx.fillStyle = a.category === 'tree'
+        ? '#14422f'
+        : p.asset === 'Bush' || p.asset === 'Herb'
+          ? '#2d5e2ecc'
+          : p.asset === 'Fern'
+            ? '#3b7834cc'
+            : '#578a3ac4';
+      const radius = a.category === 'tree'
+        ? Math.max(.32, .67 * p.scale)
+        : Math.max(.18, Math.min(a.xyz[0]!, a.xyz[2]!) * .45) * p.scale;
+      ctx.arc(p.x,p.z,radius,0,Math.PI*2);
       ctx.fill();
     }
     if (this.blocks) for (const b of [...field.blocks,...source.blocked,...region.data.objects])
@@ -446,6 +468,7 @@ export class View {
       const canvas=this.renderer.domElement;
       if(canvas.clientWidth!==w || canvas.clientHeight!==h) this.renderer.setSize(w,h);
       this.models.group.visible=!this.top;
+      this.contact.value=this.top?0:1;
       this.renderer.render(this.scene,this.camera);
       document.getElementById('zoom')!.textContent=unit(100*settings.camera.viewHeight/this.span)+'%';
     });

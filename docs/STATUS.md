@@ -22,7 +22,9 @@ Atualizado em 01/01/2027 a partir do código, dos ensaios e da homologação do 
 - [[M2.7.2-R3.2b]] homologada integralmente. O autor reproduziu os encontros, inclusive o caso de `after3.webp`. O impedimento anterior era o ponto de nascimento.
 - **[[M2.7.2-R3.3]] homologada integralmente.** Etapa de relevo encerrada.
 - **[[M2.7.3a]] homologada pelo autor.**
-- **[[M2.7.3b]] aguarda homologação** no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=273b). Escolha **Abrir → Estruturas · M2.7.3b**. M2.7.3c não iniciada.
+- **[[M2.7.3b]] homologada definitivamente pelo autor.**
+- **[[M2.7.3c]] aguarda homologação** no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=273c). Escolha **Abrir → Vegetação · M2.7.3c**. M2.7.3d não iniciada (aguarda homologação da M2.7.3c).
+- Planejado para depois da conclusão do protótipo do World Forge (sem alterar a numeração das etapas futuras): (1) pipeline externo de Depth Impostors com oito orientações e (2) laboratório de visibilidade comparando oclusão natural, X-Ray, Dither/Fade e sistema híbrido.
 - **[[M2.6.1-R]] aguarda homologação visual** após reprovação de [[M2.6.1]] no [laboratório de relevo](https://brenobcunha.github.io/MMORPGG/?mapa=relevo). Perfil B de 12 m, 35° e rio experimental. M2.6.2 aguarda aprovação. Biblioteca preservada conforme [[Armazenamento_M2511]]. Combate, progressão e multiplayer não foram antecipados.
 - [[PIPELINE_3D#Personagens Meshy|Anão, humano e elfo]] homologados e autorizados para GitHub e Pages. Anão selecionado por padrão. Troca de raça junto ao zoom. Movimento por clique e WASD. M abre o mapa, H oculta a interface. Diagnósticos L e P somente em desenvolvimento.
 - [[M2.5.1c.1]] permanece disponível localmente com `?mapa=hybrid` em desenvolvimento. O editor e o campo de teste continuam separados do mapa padrão.

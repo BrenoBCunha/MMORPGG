@@ -36,16 +36,26 @@ export function footprint(p:Placement){
     const end=Math.max(a.z,p.z+area.depth/2);
     return {...a,z:(a.z+end)/2,depth:a.depth+end-a.z};
   });
-  return {area,access:accesses[0],accesses,approaches,boxes};
+  const solid=boxes.length>0;
+  const coreRatio=published.get(p.asset)?.coreRatio??(asset.category==='plant'?.35:1);
+  const core=coreRatio===1?area:{x:area.x,z:area.z,width:area.width*coreRatio,depth:area.depth*coreRatio};
+  return {area,core,solid,access:accesses[0],accesses,approaches,boxes};
 }
 
+export type PlacementRules={minScale?:number;maxScale?:number;minSpacing?:number};
 type Site={size:number;lanes:Rect[];blocks:Rect[];spawns:ForgeSource['spawns'];blocked:Rect[]};
-export function obstruction(p:Placement,site:Site,others:Placement[]){
+function pad(r:Rect,extra:number){
+  return extra>0?{...r,width:r.width+extra,depth:r.depth+extra}:r;
+}
+export function obstruction(p:Placement,site:Site,others:Placement[],rules?:PlacementRules){
   const item=published.get(p.asset);
   if(![p.x,p.z,p.yaw,p.scale].every(Number.isFinite)) return 'Posição ou transformação inválida.';
-  if(item && (p.scale<item.minScale || p.scale>item.maxScale)) return 'Escala fora dos limites.';
+  const minScale=rules?.minScale??item?.minScale;
+  const maxScale=rules?.maxScale??item?.maxScale;
+  if(minScale!==undefined && maxScale!==undefined && (p.scale<minScale || p.scale>maxScale)) return 'Escala fora dos limites.';
   if(item?.rotation==='fixed' && p.yaw!==0) return 'Orientação fixa para esta captura.';
-  const {area,approaches}=footprint(p);
+  const {area,core,solid,approaches}=footprint(p);
+  const spacing=rules?.minSpacing??0;
   const zones=[area,...approaches];
   for(const zone of zones){
     const label=zone===area?(item?.name??p.asset):'Acesso à porta';
@@ -61,15 +71,18 @@ export function obstruction(p:Placement,site:Site,others:Placement[]){
       if(!other || !assets.has(other.asset)) return 'Recurso inválido no mapa.';
       if(other.id===p.id) continue;
       const b=footprint(other);
-      if(overlaps(zone,b.area) || b.approaches.some(a=>overlaps(zone,a)))
+      const conflict=zone===area && !solid && !b.solid
+        ? overlaps(pad(core,spacing),b.core)
+        : overlaps(pad(zone,zone===area?spacing:0),b.area);
+      if(conflict || b.approaches.some(a=>overlaps(zone,a)))
         return 'Conflito com '+(published.get(other.asset)?.name??other.asset)+' ou seu acesso.';
     }
   }
   return '';
 }
 
-export function placementError(map:CompiledRegion,p:Placement){
-  return obstruction(p,map.site,map.source.objects);
+export function placementError(map:CompiledRegion,p:Placement,rules?:PlacementRules){
+  return obstruction(p,map.site,map.source.objects,rules);
 }
 
 export function placeObject(s:ForgeSource,p:Placement){

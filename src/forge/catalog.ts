@@ -47,41 +47,100 @@ for (const m of Object.values(village.outdoors)) {
     file: 'pinavia/village.json#' + m.id, xyz: m.xyz, pivot: 'pivot' in m ? m.pivot : [0,0,0],
     boxes: plant ? [] : [[0, 0, m.xyz[0]!, m.xyz[2]!]], rotation: 'live' in m ? 'free' : 'fixed' });
 }
+type TreeMeta = {
+  height: number;
+  trunk: number;
+  name: string;
+  subgroup: string;
+  species: string;
+  author: string;
+  origin: string;
+  license: string;
+};
+
+const treeSpecs: Record<string, TreeMeta> = {
+  lol0: { height: 7, trunk: 0.6, name: 'Abeto alto A', subgroup: 'Árvores LOLIPOP', species: 'abeto-lolipop', author: 'LOLIPOP', origin: 'Realistic fir trees pack', license: 'CC BY 4.0' },
+  lol1: { height: 7, trunk: 0.6, name: 'Abeto alto B', subgroup: 'Árvores LOLIPOP', species: 'abeto-lolipop', author: 'LOLIPOP', origin: 'Realistic fir trees pack', license: 'CC BY 4.0' },
+  lol2: { height: 5, trunk: 0.45, name: 'Abeto médio', subgroup: 'Árvores LOLIPOP', species: 'abeto-lolipop', author: 'LOLIPOP', origin: 'Realistic fir trees pack', license: 'CC BY 4.0' },
+  lol3: { height: 2.5, trunk: 0.35, name: 'Abeto jovem', subgroup: 'Árvores LOLIPOP', species: 'abeto-lolipop', author: 'LOLIPOP', origin: 'Realistic fir trees pack', license: 'CC BY 4.0' },
+  ph0: { height: 9, trunk: 0.6, name: 'Abeto nórdico A', subgroup: 'Árvores Poly Haven', species: 'abeto-poly-haven', author: 'Poly Haven', origin: 'Fir Tree 01', license: 'CC0 1.0' },
+  ph1: { height: 7, trunk: 0.6, name: 'Abeto nórdico B', subgroup: 'Árvores Poly Haven', species: 'abeto-poly-haven', author: 'Poly Haven', origin: 'Fir Tree 01', license: 'CC0 1.0' },
+  ph2: { height: 9.5, trunk: 0.6, name: 'Pinheiro alto A', subgroup: 'Árvores Poly Haven', species: 'pinheiro-poly-haven', author: 'Poly Haven', origin: 'Pine Tree 01', license: 'CC0 1.0' },
+  ph3: { height: 7.5, trunk: 0.6, name: 'Pinheiro alto B', subgroup: 'Árvores Poly Haven', species: 'pinheiro-poly-haven', author: 'Poly Haven', origin: 'Pine Tree 01', license: 'CC0 1.0' },
+};
+
+const plantSpecs = [
+  { id: 'Bush', name: 'Arbusto cheio', subgroup: 'Arbustos', species: 'arbusto-cheio', origin: 'shrub_02 (Pinávia M2.5.11)' },
+  { id: 'Herb', name: 'Arbusto baixo', subgroup: 'Arbustos', species: 'arbusto-baixo', origin: 'shrub_01 (Pinávia M2.5.11)' },
+  { id: 'Grass', name: 'Touceira de grama', subgroup: 'Gramíneas', species: 'graminea', origin: 'grass_medium_02 (Pinávia M2.5.11)' },
+  { id: 'Fern', name: 'Samambaia', subgroup: 'Samambaias', species: 'samambaia', origin: 'fern_02 (Pinávia M2.5.11)' },
+] as const;
+
 // Cada família usa o pacote de profundidade e recorte solar de Pinávia.
-for (const id of ['lol0','lol1','lol2','lol3','ph0','ph1','ph2','ph3']) {
-  const height = id === 'lol3' ? 2.5 : id === 'lol2' ? 5 : 7;
-  assets.set(id, { id, category: 'tree', file: 'pinavia/bosque.json#sprites/' + id + '_80',
-    xyz: [0.6, height, 0.6], pivot: [0,0,0], boxes: [[0,0,0.6,0.6]], rotation: 'fixed' });
+for (const [id, spec] of Object.entries(treeSpecs)) {
+  assets.set(id, {
+    id, category: 'tree', file: 'pinavia/bosque.json#sprites/' + id + '_80',
+    xyz: [spec.trunk, spec.height, spec.trunk], pivot: [0, 0, 0],
+    boxes: [[0, 0, spec.trunk, spec.trunk]], rotation: 'fixed',
+  });
 }
 
 // A lista de publicação do editor é menor que o índice de leitura dos mapas v1.
-export type Section='tree'|'building'|'prop';
-type Presentation={
-  name:string; section:Section; render:'3D'|'Depth Impostor'|'Sprite';
-  author:string; origin:string; license:string; preview:string;
-  depth?:string; shadow:string; ao:string;
-  entrances?:number[][]; sink:number;
-  dimensionsKey?:string;
+export type Section = 'tree' | 'building' | 'prop';
+type Presentation = {
+  name: string; section: Section; subgroup: string; species: string;
+  render: '3D' | 'Depth Impostor' | 'Sprite';
+  author: string; origin: string; license: string; preview: string;
+  depth?: string; shadow: string; ao: string;
+  entrances?: number[][]; sink: number;
+  dimensionsKey?: string;
 };
 
-function publish(id:string,info:Presentation){
-  const asset=assets.get(id)!;
-  return {...asset,...info,orientation:0,scale:1,minScale:.1,maxScale:5,
-    footprint:[asset.xyz[0]!,asset.xyz[2]!] as const};
+function publish(id: string, info: Presentation) {
+  const asset = assets.get(id)!;
+  return {
+    ...asset, ...info, orientation: 0, scale: 1, minScale: .1, maxScale: 5,
+    blocking: asset.boxes.length > 0,
+    coreRatio: asset.category === 'plant' ? .35 : 1,
+    densityPpm: asset.category === 'building' ? 96 : asset.category === 'prop' ? 0 : 80,
+    footprint: [asset.xyz[0]!, asset.xyz[2]!] as const,
+  };
 }
-export const catalog=[
-  publish('lol0',{section:'tree',name:'Abeto',render:'Depth Impostor',sink:0,
-    dimensionsKey:'height',preview:'color',depth:'z',shadow:'sun/lol0',ao:'Captura e contato do tronco',
-    author:'LOLIPOP',origin:'Realistic fir trees pack',license:'CC BY 4.0'}),
-  ...village.arch.map(m=>publish(m.id,{
-    section:'building',name:m.id.replaceAll('_',' '),render:'Depth Impostor',sink:m.sink,
-    entrances:[m.door,...village.access.filter(a=>a.id===m.id+'_side').map(a=>[a.x-m.x,a.z-m.z])],
-    preview:m.id+('variants' in m?'_B':''),depth:m.id+('variants' in m?'_96_depth':'_depth'),
-    shadow:m.id+'_sun',ao:m.id+'_contact',
-    author:'Autor do projeto · Gemini e Meshy AI',origin:'Pinávia '+('variants' in m?'M2.5.10':'M2.5.11'),
-    license:'Derivados autorizados em M2.5.11'})),
-  publish('Bench',{section:'prop',name:'Banco de madeira',render:'3D',sink:.012,
-    preview:'3D',shadow:'Malha',ao:'Contato no terreno',author:'Agent On Air',origin:'50 Medieval Props',license:'CC0 1.0'}),
+export const catalog = [
+  ...Object.entries(treeSpecs).map(([id, spec]) => publish(id, {
+    section: 'tree', name: spec.name, subgroup: spec.subgroup, species: spec.species,
+    render: 'Depth Impostor', sink: 0, dimensionsKey: 'height',
+    preview: 'color', depth: 'z', shadow: 'sun/' + id, ao: 'Captura e contato do tronco',
+    author: spec.author, origin: spec.origin, license: spec.license,
+  })),
+  ...plantSpecs.map(spec => {
+    const model = village.outdoors[spec.id];
+    return publish(spec.id, {
+      section: 'tree', name: spec.name, subgroup: spec.subgroup, species: spec.species,
+      render: 'Depth Impostor', sink: model.sink,
+      preview: spec.id, depth: spec.id + '_depth', shadow: spec.id + '_sun', ao: 'Contato da vegetação',
+      author: 'Poly Haven', origin: spec.origin, license: 'CC0 1.0',
+    });
+  }),
+  ...village.arch.map(m => publish(m.id, {
+    section: 'building', name: m.id.replaceAll('_', ' '), subgroup: 'Estruturas', species: m.id.toLowerCase(),
+    render: 'Depth Impostor', sink: m.sink,
+    entrances: [m.door, ...village.access.filter(a => a.id === m.id + '_side').map(a => [a.x - m.x, a.z - m.z])],
+    preview: m.id + ('variants' in m ? '_B' : ''), depth: m.id + ('variants' in m ? '_96_depth' : '_depth'),
+    shadow: m.id + '_sun', ao: m.id + '_contact',
+    author: 'Autor do projeto · Gemini e Meshy AI', origin: 'Pinávia ' + ('variants' in m ? 'M2.5.10' : 'M2.5.11'),
+    license: 'Derivados autorizados em M2.5.11',
+  })),
+  publish('Bench', {
+    section: 'prop', name: 'Banco de madeira', subgroup: 'Mobiliário', species: 'banco-madeira',
+    render: '3D', sink: .012,
+    preview: '3D', shadow: 'Malha', ao: 'Contato no terreno',
+    author: 'Agent On Air', origin: '50 Medieval Props', license: 'CC0 1.0',
+  }),
 ];
-export type CatalogItem=typeof catalog[number];
-export const published=new Map(catalog.map(item=>[item.id,item]));
+export type CatalogItem = typeof catalog[number];
+export const published = new Map(catalog.map(item => [item.id, item]));
+export const vegetationCatalog = catalog.filter(item => item.section === 'tree');
+export function subgroupsOf(section: Section) {
+  return [...new Set(catalog.filter(item => item.section === section).map(item => item.subgroup))];
+}

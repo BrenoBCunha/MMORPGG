@@ -1,4 +1,4 @@
-import {catalog,published,type Section} from './catalog.ts';
+import {catalog,published,subgroupsOf,type Section} from './catalog.ts';
 import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {Point} from './terrain.ts';
@@ -6,11 +6,13 @@ import type {View} from './view.ts';
 
 const el=(id:string)=>document.getElementById(id)!;
 const input=(id:string)=>el(id) as HTMLInputElement;
+const select=(id:string)=>el(id) as HTMLSelectElement;
 const buttons=()=>document.querySelectorAll<HTMLButtonElement>('[data-category]');
 const degrees=180/Math.PI;
 
 export class CatalogPanel {
   private section:Section='tree';
+  private subgroup='';
   private selected?:string;
   private repeat=false;
   private draft?:Placement;
@@ -27,12 +29,17 @@ export class CatalogPanel {
     this.commit=commit;
     for(const b of buttons()) b.onclick=()=>{
       this.section=b.dataset.category as Section;
+      this.subgroup='';
       input('findAsset').value='';
       this.current=catalog.find(m=>m.section===this.section)!;
       this.start();
       activate();
     };
     input('findAsset').oninput=()=>this.list();
+    select('filterSubgroup').onchange=()=>{
+      this.subgroup=select('filterSubgroup').value;
+      this.list();
+    };
     el('placeAsset').onclick=()=>this.start();
     el('pickAsset').onclick=()=>this.select();
     el('moveAsset').onclick=()=>this.start(this.object);
@@ -71,6 +78,7 @@ export class CatalogPanel {
     if(p){
       this.current=published.get(p.asset)!;
       this.section=this.current.section;
+      this.subgroup='';
       input('findAsset').value='';
     }
     this.refresh();
@@ -89,17 +97,43 @@ export class CatalogPanel {
     this.active=active;
     this.refresh();
   }
+  private syncSubgroups(){
+    const filter=select('filterSubgroup');
+    const groups=subgroupsOf(this.section);
+    filter.hidden=groups.length<=1;
+    if(filter.dataset.section!==this.section){
+      filter.dataset.section=this.section;
+      filter.replaceChildren(new Option('Todas as subcategorias',''));
+      for(const group of groups) filter.add(new Option(group,group));
+    }
+    if(this.subgroup && !groups.includes(this.subgroup)) this.subgroup='';
+    filter.value=this.subgroup;
+    return groups.length>1;
+  }
   private list(){
+    const grouped=this.syncSubgroups();
     const results=el('choicesAsset');
     const query=input('findAsset').value.trim().toLocaleLowerCase();
-    const key=JSON.stringify([this.section,query,this.current.id]);
+    const key=JSON.stringify([this.section,this.subgroup,query,this.current.id]);
     if(results.childElementCount && results.dataset.key===key) return;
     results.dataset.key=key;
     results.replaceChildren();
+    let lastGroup='';
     for(const item of catalog){
-      if(item.section!==this.section || !(item.name+' '+item.id).toLocaleLowerCase().includes(query)) continue;
+      if(item.section!==this.section) continue;
+      if(this.subgroup && item.subgroup!==this.subgroup) continue;
+      const haystack=(item.name+' '+item.id+' '+item.subgroup+' '+item.species+' '+item.author+' '+item.origin).toLocaleLowerCase();
+      if(query && !haystack.includes(query)) continue;
+      if(grouped && !this.subgroup && item.subgroup!==lastGroup){
+        lastGroup=item.subgroup;
+        const heading=document.createElement('h4');
+        heading.className='subgroup';
+        heading.textContent=item.subgroup;
+        results.append(heading);
+      }
       const b=document.createElement('button'),img=document.createElement('img');
       b.setAttribute('aria-pressed',String(item===this.current));
+      b.title=item.subgroup+' · '+item.author+' · '+item.license;
       img.alt='';
       b.append(img,item.name);
       b.onclick=()=>{this.current=item;this.start();};
@@ -120,14 +154,21 @@ export class CatalogPanel {
     }
     this.list();
     const p=this.draft??this.object;
+    const s=p?.scale??1;
     el('tool').textContent=this.draft?(this.selected?'Mover':'Posicionar'):'Selecionar';
     el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique em um elemento do catálogo no mapa.';
-    el('assetInfo').textContent=m.render+' · '+(m.section==='tree'?'Tronco e altura ':'')+m.xyz.map(x=>(x*(p?.scale??1)).toFixed(2)).join(' × ')+' m'+(m.rotation==='fixed'?' · Orientação fixa':'');
+    const dims=m.xyz.map(x=>(x*s).toFixed(2)).join(' × ')+' m';
+    const detail=m.category==='tree'
+      ? m.subgroup+' · Tronco e altura '+dims
+      : m.category==='plant'
+        ? m.subgroup+' · '+dims+' · Sem colisão'
+        : dims;
+    el('assetInfo').textContent=m.render+' · '+detail+(m.rotation==='fixed'?' · Orientação fixa':'');
     el('assetInfo').title=m.author+' · '+m.origin+' · '+m.license;
     const scale=input('assetScale'),yaw=input('assetYaw');
     scale.min=String(100*m.minScale);
     scale.max=String(100*m.maxScale);
-    scale.value=String(Number((100*(p?.scale??1)).toFixed(4)));
+    scale.value=String(Number((100*s).toFixed(4)));
     scale.disabled=!p;
     yaw.value=String(Number(((p?.yaw??0)*degrees).toFixed(4)));
     yaw.disabled=!p || m.rotation==='fixed';
