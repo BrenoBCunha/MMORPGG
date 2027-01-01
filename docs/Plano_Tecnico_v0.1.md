@@ -191,7 +191,13 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R3.2a.1]] — Largura adaptativa das rampas | Parcialmente homologada | Largura adaptativa e geometria geral aprovadas; junções superiores corrigidas em [[M2.7.2-R3.2a.2]] |
 | [[M2.7.2-R3.2a.2]] — Correção das junções entre rampas adaptativas e escarpas | Homologada com ressalvas | Materiais aprovados. Revisar topologia e seleção após editar o relevo |
 | [[M2.7.2-R3.2b]] — Conexões automáticas perpendiculares | Homologada integralmente | Cantos internos e externos, acesso ao patamar de 8 × 8 m por quatro lados e pintura contínua |
-| [[M2.7.2-R3.3]] — Rampas diagonais experimentais | Aguarda homologação | Quatro sentidos no contorno B, prévia, largura adaptativa e navegação. Conexões mistas indisponíveis |
+| [[M2.7.2-R3.3]] — Rampas diagonais experimentais | Homologada integralmente | Relevo encerrado. Quatro sentidos no contorno B, prévia, largura adaptativa e navegação. Conexões mistas indisponíveis |
+| [[M2.7.3a]] — Catálogo e sistema de implantação | Aguarda homologação | Catálogo compartilhado, edição contínua, navegação e três peças de Pinávia |
+| M2.7.3b — Construções e estruturas | Planejada | Aguardar homologação da M2.7.3a |
+| M2.7.3c — Vegetação individual | Planejada | Após M2.7.3b |
+| M2.7.3d — Pincel de vegetação | Planejada | Após M2.7.3c |
+| M2.7.3e — Objetos e decoração | Planejada | Após M2.7.3d |
+| M2.7.3f — Integração e validação geral | Planejada | Após M2.7.3e |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |

@@ -1,0 +1,239 @@
+import {CanvasTexture, Color, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, DirectionalLight} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {pack,treeCard,raster,alphaCaster,structure,liveGeometry,contactImage} from './pinavia-assets.js';
+import {published} from '../forge/catalog.ts';
+import village from '../data/regions/village.json' with {type:'json'};
+import {footprint} from '../forge/placement.ts';
+
+// Mantém apenas as peças decodificadas em uso. Os pacotes JSON são indivisíveis.
+async function load(item,renderer,signal){
+  const [file,key]=item.file.split('#');
+  const data=await pack(file.split('/')[1].split('.')[0],signal);
+  const parts=[];
+  let image,contact;
+  if(item.section==='tree'){
+    const card=await treeCard(data,key.split('/')[1],{value:.38});
+    parts.push(card,alphaCaster(data,item.id,await raster(data.sun[item.id].image,false)));
+    image=card.material.uniforms.rgb.value.image;
+  }else if(item.section==='building'){
+    const model=village.arch.find(m=>m.id===item.id);
+    const {geo,mat,plane,shadowMat}=await structure(model,data,true,{
+      saturation:{value:.22},density:{value:96},debugZ:{value:false},real:{value:true}});
+    parts.push({geometry:geo,material:mat,card:true},{geometry:plane,material:shadowMat,proxy:true});
+    image=mat.uniforms.rgb.value.image;
+    contact=new Image();
+    contact.src=data[item.ao];
+    await contact.decode();
+  }else{
+    const {scene}=await new GLTFLoader().loadAsync(data[key]);
+    scene.updateMatrixWorld(true);
+    scene.traverse(o=>{
+      if(o.isMesh){
+        parts.push({geometry:liveGeometry(o,village.outdoors[item.id]),material:o.material});
+        o.geometry.dispose();
+      }
+    });
+  }
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  canvas.width=canvas.height=128;
+  if(image){
+    const scale=124/Math.max(image.width,image.height);
+    const w=image.width*scale,h=image.height*scale;
+    ctx.drawImage(image,(128-w)/2,(128-h)/2,w,h);
+  }else{
+    const scene=new Scene(),cam=new OrthographicCamera(-1,1,1,-1,.1,30);
+    cam.position.set(3,2.7,4);
+    cam.lookAt(0,item.xyz[1]/2,0);
+    const light=new DirectionalLight(0xffe6c4,2.22);
+    light.position.set(-24,31,18);
+    scene.add(light,new HemisphereLight(0xe4eefc,0x877556,1.06));
+    for(const part of parts) scene.add(new Mesh(part.geometry,part.material));
+    const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;
+    const side=Math.min(w,h);
+    renderer.setViewport(0,0,side,side);
+    renderer.render(scene,cam);
+    renderer.setViewport(0,0,w,h);
+    const size=side*renderer.getPixelRatio();
+    ctx.drawImage(renderer.domElement,0,renderer.domElement.height-size,size,size,0,0,128,128);
+  }
+  const thumbnail=canvas.toDataURL();
+  let alpha;
+  if(image){
+    ctx.clearRect(0,0,128,128);
+    ctx.drawImage(image,0,0,128,128);
+    alpha=ctx.getImageData(0,0,128,128).data;
+  }
+  function dispose(){
+    const textures=new Set();
+    for(const {geometry,material} of parts){
+      geometry.dispose();
+      for(const mat of [material].flat()){
+        for(const v of Object.values(mat)) if(v?.isTexture) textures.add(v);
+        for(const u of Object.values(mat.uniforms??{})) if(u.value?.isTexture) textures.add(u.value);
+        mat.dispose();
+      }
+    }
+    for(const t of textures) t.dispose();
+  }
+  return {parts,alpha,contact,thumbnail,dispose};
+}
+
+export class ForgeAssets {
+  cache=new Map();
+  group=new Group();
+  marker=new Mesh(new PlaneGeometry(),new MeshBasicMaterial({transparent:true,opacity:.55,depthTest:false}));
+  ao=new CanvasTexture(document.createElement('canvas'));
+  constructor(view){
+    this.view=view;
+    this.marker.visible=false;
+    this.marker.rotation.x=-Math.PI/2;
+    this.marker.renderOrder=10;
+    view.scene.add(this.group,this.marker);
+    this.ao.flipY=false;
+    this.ao.image.width=this.ao.image.height=1024;
+  }
+  acquire(id){
+    if(!this.cache.has(id)){
+      const entry={controller:new AbortController()};
+      this.cache.set(id,entry);
+      entry.ready=load(published.get(id),this.view.renderer,entry.controller.signal).then(resource=>{
+        if(this.cache.get(id)!==entry){resource.dispose();return;}
+        entry.resource=resource;
+        this.rebuild();
+        return resource.thumbnail;
+      }).catch(e=>{
+        if(this.cache.get(id)!==entry) return;
+        this.cache.delete(id);
+        console.error(e);
+        document.getElementById('notice').textContent='Não foi possível carregar '+published.get(id).name+'.';
+      });
+    }
+    return this.cache.get(id).ready;
+  }
+  sync(map,active){
+    const same=this.map===map && active===this.active;
+    this.active=active;
+    this.map=map;
+    if(same && !this.preview){
+      this.marker.visible=false;
+      this.view.draw();
+      return;
+    }
+    this.preview=undefined;
+    this.marker.visible=false;
+    const needed=new Set(map.source.objects.map(p=>p.asset).filter(id=>published.has(id)));
+    if(active) needed.add(active);
+    for(const [id,entry] of this.cache) if(!needed.has(id)){
+      this.cache.delete(id);
+      entry.controller.abort();
+      entry.resource?.dispose();
+    }
+    for(const id of needed) this.acquire(id);
+    this.rebuild();
+  }
+  rebuild(){
+    for(const mesh of this.group.children) mesh.dispose();
+    this.group.clear();
+    const ctx=this.ao.image.getContext('2d');
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle='white';
+    ctx.fillRect(0,0,1024,1024);
+    ctx.globalCompositeOperation='darken';
+    for(const [id,{resource}] of this.cache){
+      if(!resource) continue;
+      const item=published.get(id);
+      const rows=this.map.source.objects.filter(o=>o.asset===id);
+      for(const p of rows) if(resource.contact)
+        contactImage(ctx,resource.contact,this.map.source.size,p.x,p.z,p.scale);
+      for(const part of resource.parts){
+        const mesh=new InstancedMesh(part.geometry,part.material,rows.length+1);
+        mesh.userData={id,rows,part};
+        mesh.frustumCulled=false;
+        mesh.castShadow=!part.card;
+        mesh.receiveShadow=!part.proxy;
+        this.group.add(mesh);
+      }
+    }
+    this.ao.needsUpdate=true;
+    this.instances();
+  }
+  instances(){
+    const matrix=new Matrix4();
+    for(const mesh of this.group.children){
+      const {id,rows,part}=mesh.userData;
+      const item=published.get(id);
+      const list=rows.filter(o=>o.id!==this.preview?.id);
+      if(this.preview?.asset===id) list.push(this.preview);
+      mesh.count=list.length;
+      // Sem instâncias não há atributo instanceColor para o shader da copa.
+      mesh.visible=list.length>0;
+      list.forEach((p,i)=>{
+        const scale=p.scale*(item.section==='tree'?item.xyz[1]:1);
+        const y=this.map.field.height(p.x,p.z)-(item.section==='prop'?item.sink:item.sink*p.scale);
+        matrix.makeRotationY(p.yaw).scale(new Vector3(scale,scale,scale)).setPosition(p.x,y,p.z);
+        mesh.setMatrixAt(i,matrix);
+        if(part.card && item.section==='tree') mesh.setColorAt(i,new Color(.955,1.02,1.23));
+      });
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+      mesh.boundingSphere=null;
+    }
+    this.view.draw();
+  }
+  mark(p,color){
+    this.marker.visible=!!p;
+    if(p){
+      const {area}=footprint(p);
+      this.marker.material.color.set(color);
+      this.marker.scale.set(area.width,area.depth,1);
+      this.marker.position.set(p.x,this.map.field.height(p.x,p.z)+.03,p.z);
+    }
+    this.view.draw();
+  }
+  show(p,error){
+    if(this.preview || p){
+      this.preview=p;
+      this.instances();
+    }
+    this.mark(p,error?0xff3636:0x41ff98);
+  }
+  // A câmera superior usa a projeção física desenhada pelo editor. Na isométrica,
+  // a placa é orientada no shader, por isso o teste de alfa usa o plano da câmera.
+  pick(p){
+    const {camera,ray,top}=this.view;
+    let nearest=Infinity,found;
+    if(!top) for(const mesh of this.group.children){
+      const {part,rows,id}=mesh.userData;
+      if(part.proxy) continue;
+      if(!part.card){
+        const hit=ray.intersectObject(mesh,false)[0];
+        if(hit && hit.distance<nearest){found=rows[hit.instanceId];nearest=hit.distance;}
+        continue;
+      }
+      const geo=part.geometry;
+      if(!geo.boundingBox) geo.computeBoundingBox();
+      const {min,max}=geo.boundingBox;
+      const alpha=this.cache.get(id).resource.alpha;
+      const matrix=new Matrix4();
+      rows.forEach((o,i)=>{
+        mesh.getMatrixAt(i,matrix);
+        const origin=new Vector3().setFromMatrixPosition(matrix);
+        const distance=origin.clone().sub(ray.ray.origin).dot(ray.ray.direction);
+        if(distance>=nearest) return;
+        const delta=ray.ray.origin.clone().sub(origin).applyQuaternion(camera.quaternion.clone().invert());
+        const u=(delta.x/matrix.elements[0]-min.x)/(max.x-min.x);
+        const v=(max.y-delta.y/matrix.elements[0])/(max.y-min.y);
+        if(u>=0 && u<1 && v>=0 && v<1 && alpha[4*(Math.floor(v*128)*128+Math.floor(u*128))+3]>96){
+          found=o;nearest=distance;
+        }
+      });
+    }
+    return found??this.map.source.objects.find(o=>{
+      if(!published.has(o.asset)) return false;
+      const {area}=footprint(o);
+      return Math.abs(o.x-p.x)<=Math.max(.3,area.width/2) && Math.abs(o.z-p.z)<=Math.max(.3,area.depth/2);
+    });
+  }
+}

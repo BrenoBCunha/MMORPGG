@@ -12,7 +12,8 @@ import { measureTop, levels, maskSize, paintPixels, type Transitions } from './t
 import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point } from './edit.ts';
 import { junctions, rampBox, rampPoint, run, type RampAnchor } from './ramp.ts';
-import { assets } from './catalog.ts';
+import { ForgeAssets } from '../rendering/forge-assets.js';
+import { assets, published } from './catalog.ts';
 
 type Area = Point & { width: number; depth: number };
 type Floor = Mesh<ReturnType<typeof terraceGrid>, MeshStandardMaterial>;
@@ -40,6 +41,7 @@ export class View {
   selected = { value:new Vector4() };
   map!: CompiledRegion;
   floor?: Floor;
+  models=new ForgeAssets(this);
   private sun = new DirectionalLight(0xffe6c4,2.22);
   private surface!: DataTexture;
   private setCustom!: (items:ForgeSource['custom'])=>void;
@@ -87,7 +89,7 @@ export class View {
     const edge = map.source.size/2;
     const zero = {value:0}, none = {value:null};
     const lab = { forge:map, relief, editor:{} as { blend?:Texture }, shade:{value:null as Texture|null},
-      foundation:none, strength:zero, reach:{value:1}, contact:zero, cast:zero, canopy:none, weight:zero };
+      foundation:{value:this.models.ao}, strength:{value:.65}, reach:{value:1}, contact:zero, cast:zero, canopy:none, weight:zero };
     const layer = new Scene();
     groundLayer(lab,layer,maps,map.region.data,edge,[]);
     const floor = layer.children[0] as Floor;
@@ -216,7 +218,7 @@ export class View {
         return r.downZ===next.downZ && r.down===next.down && r.axis===next.axis && r.x===next.x && r.z===next.z;
       })) {
       this.map=map;
-      if(old.spawns!==map.source.spawns) this.annotate();
+      if(old.spawns!==map.source.spawns || old.objects!==map.source.objects) this.annotate();
       return;
     }
     const floor = this.floor!;
@@ -256,11 +258,13 @@ export class View {
       c.fillStyle=color;
       c.fillRect(b.x-b.width/2,b.z-b.depth/2,b.width,b.depth);
     }
+    const detailed=new Set(source.objects.filter(p=>published.has(p.asset)).map(p=>p.id));
     for (const b of region.data.objects) {
-      fill(ctx,b,b.kind==='house'?'#583d25ea':'#23302dd0');
+      if(this.top || !detailed.has(b.id.slice(4,b.id.lastIndexOf(':')))) fill(ctx,b,b.kind==='house'?'#583d25ea':'#23302dd0');
       fill(mini,b,'#263238');
     }
     for (const p of placements) {
+      if(!this.top && detailed.has(p.id)) continue;
       const a = assets.get(p.asset)!;
       if (a.category !== 'tree' && a.category !== 'plant') continue;
       ctx.beginPath();
@@ -441,6 +445,7 @@ export class View {
       this.project();
       const canvas=this.renderer.domElement;
       if(canvas.clientWidth!==w || canvas.clientHeight!==h) this.renderer.setSize(w,h);
+      this.models.group.visible=!this.top;
       this.renderer.render(this.scene,this.camera);
       document.getElementById('zoom')!.textContent=unit(100*settings.camera.viewHeight/this.span)+'%';
     });

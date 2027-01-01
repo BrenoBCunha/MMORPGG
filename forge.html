@@ -34,10 +34,11 @@
       <h3>Superfícies</h3>
       <button data-tool="material" data-icon="layers">Materiais<kbd>7</kbd></button>
     </nav>
-    <div class="future"><h3>Em breve</h3>
-      <span data-icon="tree">Vegetação</span>
-      <span data-icon="home">Estruturas</span><span data-icon="cube">Objetos</span>
-    </div>
+    <nav class="future"><h3>Catálogo</h3>
+      <button data-category="tree" data-icon="tree">Vegetação</button>
+      <button data-category="building" data-icon="home">Estruturas</button>
+      <button data-category="prop" data-icon="cube">Objetos</button>
+    </nav>
   </aside>
   <main>
     <div id="view"></div>
@@ -61,6 +62,21 @@
       <h2>Propriedades</h2>
       <strong id="tool"></strong>
       <p id="help"></p>
+      <div id="catalog" hidden>
+        <input type="search" id="findAsset" placeholder="Pesquisar nesta categoria" aria-label="Pesquisar recursos">
+        <div id="choicesAsset"></div>
+        <p id="assetInfo"></p>
+        <div class="choices"><button id="placeAsset">Posicionar</button><button id="pickAsset">Selecionar</button></div>
+        <p id="assetPoint" role="status"></p>
+        <label for="assetScale">Escala (%)</label>
+        <input id="assetScale" type="number" step="1">
+        <label for="assetYaw">Orientação (°)</label>
+        <input id="assetYaw" type="number" step="1" min="-360" max="360">
+        <div id="actionsAsset" hidden>
+          <div class="choices"><button id="moveAsset">Mover</button><button id="copyAsset">Duplicar</button></div>
+          <button id="deleteAsset">Excluir elemento</button>
+        </div>
+      </div>
       <div id="brush">
         <div id="shapes" class="choices" role="group" aria-label="Formato do pincel" hidden>
           <button data-shape="square">Quadrado</button><button data-shape="circle">Circular livre</button>
@@ -94,7 +110,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R3.3</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3a</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -149,6 +165,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="implantation" data-icon="cube">Implantação · M2.7.3a</button>
     <div class="actions"><button data-close>Cancelar</button></div>
   </dialog>
   <div id="test" hidden><button id="back" data-icon="undo">Voltar ao editor</button></div>

@@ -8,6 +8,7 @@ import { manageLibrary, restoreLibrary, readSnapshot, database, includeCatalog, 
 import { materials } from './catalog.ts';
 import { anchorRamp } from './ramp.ts';
 import { cellKey } from './contours.ts';
+import { CatalogPanel } from './catalog-panel.ts';
 import { View } from './view.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,6 +16,7 @@ const button = (id:string) => el<HTMLButtonElement>(id);
 const buttons = (selector:string) => document.querySelectorAll<HTMLButtonElement>(selector);
 const pressed = (b:HTMLElement,value:boolean) => b.setAttribute('aria-pressed',String(value));
 const help: Record<Tool,string> = {
+  catalog:'Escolha um recurso.',
   material:'Arraste para pintar. Alt + clique copia o material da superfície escolhida.',
   select:'Clique para consultar a célula. O início pode ser definido no ponto exato do clique.',
   raise:'Eleve 3 m por gesto. Clique ou arraste e solte para aplicar.',
@@ -24,6 +26,7 @@ const help: Record<Tool,string> = {
   remove:'Clique sobre uma rampa para recuperar a escarpa original.',
 };
 let view: View;
+let panel:CatalogPanel;
 let editor: Editor;
 let tool: Tool = 'select', axis: 'x'|'z'|'diagonal' = 'x', altitude = 3;
 let mode:Surface='ground';
@@ -169,6 +172,7 @@ function properties() {
   pressed(button('blocks'),view.blocks);
   pressed(button('heights'),view.heights);
   view.highlight();
+  panel.sync(editor.map,tool==='catalog');
 }
 
 async function example(file='experimental') {
@@ -215,14 +219,17 @@ function change(action:()=>void) {
   try {
     action();
     view.update(editor.map);
+    panel.sync(editor.map,tool==='catalog');
     view.highlight();
     info();
     status();
     notice();
+    return true;
   } catch(e) {
     view.paint(editor.map.source);
     view.annotate();
     error(e);
+    return false;
   }
 }
 
@@ -249,6 +256,7 @@ function candidate(p:Point){
 
 function hover(p?:Point) {
   status(p);
+  if(tool==='catalog'){panel.hover(p);return;}
   if(!p) {view.highlight(); if(stroke) stroke.previous=undefined; return;}
   if(tool==='ramp' || tool==='remove') {
     const r=tool==='ramp'?candidate(p):rampAt(editor.map.source,p,editor.map.base);
@@ -312,6 +320,7 @@ function bindView() {
     const p=view.pick(e);
     if(e.button===1 || e.button===2) pan={x:e.clientX,z:e.clientY};
     else if(e.button!==0 || !p) return;
+    else if((tool==='catalog' || tool==='select') && panel.click(p)) return;
     else if(tool==='material' && e.altKey) {
       const id=materialAt(editor.map.source,mode,p,editor.map.walls,editor.map.base);
       if(id) {
@@ -480,6 +489,7 @@ function setup() {
   };
   for(const id of ['iso','top']) button(id).onclick=()=>{
     view.top=id==='top';
+    view.annotate();
     properties();
     view.draw();
   };
@@ -520,6 +530,7 @@ function setup() {
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('implantation').onclick=()=>{dialog('load').close();void replace(()=>example('implantacao-273a'));};
   button('save').onclick=save;
   button('undo').onclick=()=>change(()=>editor.history(false));
   button('redo').onclick=()=>change(()=>editor.history(true));
@@ -530,6 +541,8 @@ function setup() {
   window.addEventListener('keydown',e=>{
     if(!editor || busy() || document.querySelector('dialog[open]')) return;
     if(e.target instanceof HTMLInputElement && e.target.type==='range' && e.key.startsWith('Arrow')) return;
+    if(e.target instanceof HTMLInputElement && e.target.closest('#catalog')) return;
+    if(tool==='catalog' && e.key==='Escape'){panel.cancel();return;}
     const k=e.key.toLowerCase();
     if(e.ctrlKey || e.metaKey) {
       const id= k==='s'?'save':k==='y'||(k==='z'&&e.shiftKey)?'redo':k==='z'?'undo':null;
@@ -545,6 +558,12 @@ function setup() {
 }
 try {
   view=new View(el('view'),el<HTMLCanvasElement>('mini'));
+  panel=new CatalogPanel(view,()=>{
+    tool='catalog';
+    selected=undefined;
+    view.select();
+    properties();
+  },s=>change(()=>editor.commit(s)));
   setup();
   void initialize();
 } catch(e) {

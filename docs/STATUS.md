@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 31/12/2026 a partir do código e dos ensaios locais.
+Atualizado em 01/01/2027 a partir do código, dos ensaios e da homologação do autor.
 
 - Manutenção preventiva do World Forge. [[M2.7.2-R2.2]] inclui 12 texturas CC0 recuperadas.
 - Integração do Antigravity validada após reconstrução do ambiente (descoberta nativa de `AGENTS.md` e das 10 skills em `.agents/skills/`, política compartilhada de delegação C1–C5 e continuidade multiagente em `AGENTS.md`; ver [[SKILLS]]).
@@ -20,7 +20,8 @@ Atualizado em 31/12/2026 a partir do código e dos ensaios locais.
 - [[M2.7.2-R3.2a.1]] parcialmente homologada. Largura adaptativa e geometria geral aprovadas.
 - [[M2.7.2-R3.2a.2]] homologada com ressalvas. Materiais aprovados. Picos, fragmentos e seleção após mudanças de relevo motivaram a revisão das junções.
 - [[M2.7.2-R3.2b]] homologada integralmente. O autor reproduziu os encontros, inclusive o caso de `after3.webp`. O impedimento anterior era o ponto de nascimento.
-- **[[M2.7.2-R3.3]] aguarda homologação** das rampas diagonais no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=R33). Em **Abrir**, escolha **Rampas diagonais · R3.3**. M2.7.3 não iniciada.
+- **[[M2.7.2-R3.3]] homologada integralmente.** Etapa de relevo encerrada.
+- **[[M2.7.3a]] aguarda homologação** no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=273a). Escolha **Abrir → Implantação · M2.7.3a**. Divisão de M2.7.3a a M2.7.3f registrada no [[Plano_Tecnico_v0.1]]. M2.7.3b não iniciada.
 - **[[M2.6.1-R]] aguarda homologação visual** após reprovação de [[M2.6.1]] no [laboratório de relevo](https://brenobcunha.github.io/MMORPGG/?mapa=relevo). Perfil B de 12 m, 35° e rio experimental. M2.6.2 aguarda aprovação. Biblioteca preservada conforme [[Armazenamento_M2511]]. Combate, progressão e multiplayer não foram antecipados.
 - [[PIPELINE_3D#Personagens Meshy|Anão, humano e elfo]] homologados e autorizados para GitHub e Pages. Anão selecionado por padrão. Troca de raça junto ao zoom. Movimento por clique e WASD. M abre o mapa, H oculta a interface. Diagnósticos L e P somente em desenvolvimento.
 - [[M2.5.1c.1]] permanece disponível localmente com `?mapa=hybrid` em desenvolvimento. O editor e o campo de teste continuam separados do mapa padrão.

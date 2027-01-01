@@ -4,7 +4,7 @@ import { compileRegion, type ForgeSource, type CompiledRegion } from './region.t
 import { junctions, touchesMeter, onLane, spanAt } from './ramp.ts';
 import { measureTop, packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
 export { rampAt, type Point };
-export type Tool = 'select' | 'raise' | 'lower' | 'paint' | 'ramp' | 'remove' | 'material';
+export type Tool = 'catalog' | 'select' | 'raise' | 'lower' | 'paint' | 'ramp' | 'remove' | 'material';
 export type Ramp = ForgeSource['ramps'][number];
 
 export function cell(p: Point): Point {

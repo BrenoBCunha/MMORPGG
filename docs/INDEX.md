@@ -18,6 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.7.3a]] — catálogo, implantação, validação de objetos e demonstração de 32 m.
 - [[M2.7.2-R3.3]] — rampas diagonais do contorno B e mapa de demonstração.
 - [[M2.7.2-R3.2b]] — conexão automática de rampas perpendiculares e validação do relevo.
 - [[M2.7.2-R3.2a.2]] — correção das junções entre rampas adaptativas e escarpas.

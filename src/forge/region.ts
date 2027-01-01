@@ -7,9 +7,9 @@ import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
 import { diagonalLip, flatLevel, lip, measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
 import { assets, materials, validScales, type TileScale } from './catalog.ts';
+import { footprint, obstruction, overlaps, type Placement } from './placement.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
-type Placement = { id: string; asset: string; x: number; z: number; scale: number; yaw: number };
 export type ForgeSource = {
   version: 1; id: string; name: string; size: number; seed: number;
   contours?: 'square'|'diagonal';
@@ -40,10 +40,6 @@ export function createRegion(size = 128): ForgeSource {
     contours:'diagonal', levels: grid(0), ground: grid('grass'), cliff: 'a', ramps: [], objects: [],
     vegetation: [], exclusions: [], blocked: [], water: [], connections: [],
     start: 'inicio', spawns: [{ id: 'inicio', x: 0, z: 0, headingDegrees: 45 }] };
-}
-
-function overlaps(a: Rect, b: Rect) {
-  return Math.abs(a.x-b.x)*2 < a.width+b.width && Math.abs(a.z-b.z)*2 < a.depth+b.depth;
 }
 
 function diagonalProfile(s:ForgeSource,r:RampAnchor,base:ReturnType<typeof wallsOf>){
@@ -185,29 +181,28 @@ export function compileRegion(input: unknown) {
   }
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
+  const site={size,lanes,blocks:field.blocks,spawns,blocked};
   const ids = new Set(spawns.map(s => s.id));
   function place(p: Placement, generated: boolean) {
     const asset = assets.get(p.asset);
     check(!!asset && Number.isFinite(p.scale) && p.scale > 0 && Number.isFinite(p.yaw) &&
       (asset.rotation === 'free' || p.yaw === 0), 'Asset ou transformação inválida');
-    const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw));
-    const box = (x: number,z: number,w: number,d: number) => ({ x,z,
-      width: (c*w+s*d)*p.scale, depth: (s*w+c*d)*p.scale });
-    const area = box(p.x,p.z,asset.xyz[0]!,asset.xyz[2]!);
-    if(!generated) check(!lanes.some(b=>overlaps(area,b)),'Conflito da rampa com o objeto '+p.id+'.');
-    if (!inside(area) || lanes.some(b => overlaps(area,b)) ||
-      field.blocks.some(b => overlaps(area,b))) return false;
+    const {area,boxes}=footprint(p);
+    if(!generated){
+      const reason=obstruction(p,site,objects);
+      check(!reason,reason);
+    }else if(!inside(area) || lanes.some(b=>overlaps(area,b)) || field.blocks.some(b=>overlaps(area,b))) return false;
     if (generated && (exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
       spawns.some(t => overlaps(area,{ ...t,width: 2,depth: 2 })))) return false;
     placements.push(p);
-    asset.boxes.forEach(([u,v,w,d],i) => solids.push({
-      ...box(p.x+u!*p.scale,p.z+v!*p.scale,w!,d!), id: 'box:'+p.id+':'+i,
+    boxes.forEach((box,i) => solids.push({
+      ...box, id: 'box:'+p.id+':'+i,
       height: asset.xyz[1]!*p.scale, kind: asset.category === 'building' ? 'house' : 'prop',
     }));
     return true;
   }
   for (const obj of objects) {
-    check(typeof obj.id === 'string' && !!obj.id.trim() && !ids.has(obj.id), 'ID de objeto inválido');
+    check(!!obj && typeof obj.id === 'string' && !!obj.id.trim() && !ids.has(obj.id), 'ID de objeto inválido');
     ids.add(obj.id);
     check(place(obj,false), 'Objeto fora dos limites ou sobre escarpa/rampa');
   }
@@ -250,7 +245,11 @@ export function compileRegion(input: unknown) {
     check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
       end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado. Verifique espaço livre nos dois extremos.');
   }
-  return { source, field, placements, region, walls, base, tapers:resolved };
+  for(const p of objects){
+    const {access}=footprint(p);
+    check(!access || region.navigation.isWalkable(access),'Acesso à porta bloqueado em '+p.id+'.');
+  }
+  return { source, field, placements, region, walls, base, site, tapers:resolved };
 }
 
 export type CompiledRegion = ReturnType<typeof compileRegion>;

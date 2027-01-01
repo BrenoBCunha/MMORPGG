@@ -1,0 +1,159 @@
+import {catalog,published,type Section} from './catalog.ts';
+import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
+import type {CompiledRegion,ForgeSource} from './region.ts';
+import type {Point} from './terrain.ts';
+import type {View} from './view.ts';
+
+const el=(id:string)=>document.getElementById(id)!;
+const input=(id:string)=>el(id) as HTMLInputElement;
+const buttons=()=>document.querySelectorAll<HTMLButtonElement>('[data-category]');
+const degrees=180/Math.PI;
+
+export class CatalogPanel {
+  private section:Section='tree';
+  private selected?:string;
+  private draft?:Placement;
+  private current=catalog[0]!;
+  private active=false;
+  private map!:CompiledRegion;
+  private view:View;
+  private commit:(s:ForgeSource)=>boolean;
+  private activate:()=>void;
+
+  constructor(view:View,activate:()=>void,commit:(s:ForgeSource)=>boolean){
+    this.view=view;
+    this.activate=activate;
+    this.commit=commit;
+    for(const b of buttons()) b.onclick=()=>{
+      this.section=b.dataset.category as Section;
+      input('findAsset').value='';
+      this.current=catalog.find(m=>m.section===this.section)!;
+      this.start();
+      activate();
+    };
+    input('findAsset').oninput=()=>this.list();
+    el('placeAsset').onclick=()=>this.start();
+    el('pickAsset').onclick=()=>this.select();
+    el('moveAsset').onclick=()=>this.start(this.object);
+    el('copyAsset').onclick=()=>this.start(this.object,true);
+    el('deleteAsset').onclick=()=>{
+      if(this.object && this.commit(removeObject(this.map.source,this.object.id))) this.select();
+    };
+    for(const id of ['assetScale','assetYaw']) input(id).onchange=()=>{
+      const p=this.draft??this.object;
+      if(!p) return;
+      const scale=id==='assetScale'?input('assetScale').valueAsNumber/100:p.scale;
+      const yaw=id==='assetYaw'?input('assetYaw').valueAsNumber/degrees:p.yaw;
+      if(!input(id).checkValidity() || !Number.isFinite(scale+yaw)){
+        this.refresh();
+        el('assetPoint').textContent='Valor fora dos limites.';
+        return;
+      }
+      const next={...p,scale,yaw};
+      if(this.draft) this.draft=next;
+      else if(scale!==p.scale || yaw!==p.yaw) this.commit(placeObject(this.map.source,next));
+      this.refresh();
+    };
+  }
+  private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
+  private start(p?:Placement,copy=false){
+    this.selected=p && !copy?p.id:undefined;
+    this.draft={asset:this.current.id,x:0,z:0,scale:this.current.scale,yaw:this.current.orientation,...p,
+      id:this.selected??crypto.randomUUID()};
+    this.refresh();
+  }
+  private select(p?:Placement){
+    this.draft=undefined;
+    this.selected=p?.id;
+    if(p){
+      this.current=published.get(p.asset)!;
+      this.section=this.current.section;
+      input('findAsset').value='';
+    }
+    this.refresh();
+  }
+  reset(){
+    this.draft=undefined;
+    this.selected=undefined;
+    this.active=false;
+  }
+  sync(map:CompiledRegion,active:boolean){
+    const changed=this.map!==map;
+    if(!active) this.reset();
+    if(changed && this.map) this.draft=undefined;
+    this.map=map;
+    this.active=active;
+    this.refresh();
+  }
+  private list(){
+    const results=el('choicesAsset');
+    const query=input('findAsset').value.trim().toLocaleLowerCase();
+    results.replaceChildren();
+    for(const item of catalog){
+      if(item.section!==this.section || !(item.name+' '+item.id).toLocaleLowerCase().includes(query)) continue;
+      const b=document.createElement('button'),img=document.createElement('img');
+      b.setAttribute('aria-pressed',String(item===this.current));
+      img.alt='';
+      b.append(img,item.name);
+      b.onclick=()=>{this.current=item;this.start();};
+      results.append(b);
+      void this.view.models.acquire(item.id).then((url:string|undefined)=>{if(url && b.isConnected) img.src=url;});
+    }
+    if(!results.childElementCount) results.textContent='Nenhum resultado.';
+  }
+  private refresh(){
+    const m=this.current;
+    const v=this.view.models;
+    el('catalog').hidden=!this.active;
+    for(const b of buttons()) b.setAttribute('aria-pressed',String(this.active && b.dataset.category===this.section));
+    v.sync(this.map,this.active?m.id:undefined);
+    if(!this.active){
+      el('choicesAsset').replaceChildren();
+      return;
+    }
+    this.list();
+    const p=this.draft??this.object;
+    el('tool').textContent=this.draft?(this.selected?'Mover':'Posicionar'):'Selecionar';
+    el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique em um elemento do catálogo no mapa.';
+    el('assetInfo').textContent=m.render+' · '+(m.section==='tree'?'Tronco e altura ':'')+m.xyz.map(x=>x.toFixed(2)).join(' × ')+' m'+(m.rotation==='fixed'?' · Orientação fixa':'');
+    el('assetInfo').title=m.author+' · '+m.origin+' · '+m.license;
+    const scale=input('assetScale'),yaw=input('assetYaw');
+    scale.min=String(100*m.minScale);
+    scale.max=String(100*m.maxScale);
+    scale.value=String(Number((100*(p?.scale??1)).toFixed(4)));
+    scale.disabled=!p;
+    yaw.value=String(Number(((p?.yaw??0)*degrees).toFixed(4)));
+    yaw.disabled=!p || m.rotation==='fixed';
+    el('actionsAsset').hidden=!this.object || !!this.draft;
+    el('placeAsset').setAttribute('aria-pressed',String(!!this.draft));
+    el('pickAsset').setAttribute('aria-pressed',String(!this.draft));
+    this.hover();
+  }
+  cancel(){this.select(this.object);}
+  hover(point?:Point){
+    const status=el('assetPoint');
+    const p=this.draft && point?{...this.draft,x:point.x,z:point.z}:undefined;
+    const reason=p?placementError(this.map,p):'';
+    this.view.models.show(p,reason);
+    if(!p) this.view.models.mark(this.object,0x60ccff);
+    status.classList.toggle('invalid',!!reason);
+    const at=p??this.object;
+    status.textContent=reason || (at?'X '+at.x.toFixed(2)+' · Z '+at.z.toFixed(2)+' · '+this.map.field.height(at.x,at.z).toFixed(2)+' m':'');
+  }
+  click(point:Point){
+    if(this.active && this.draft){
+      if(!this.view.models.cache.get(this.current.id)?.resource){
+        el('assetPoint').textContent='Aguarde o carregamento do recurso.';
+        return true;
+      }
+      const p={...this.draft,x:point.x,z:point.z};
+      if(this.commit(placeObject(this.map.source,p))) this.select(p);
+      return true;
+    }
+    const hit=this.view.models.pick(point) as Placement|undefined;
+    if(!this.active && !hit) return false;
+    this.select(hit);
+    if(!this.active) this.activate();
+    return true;
+  }
+}

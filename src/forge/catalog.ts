@@ -26,7 +26,7 @@ export function validScales(values:unknown,extra:{id:string}[]=[]): values is Ti
       v.scale>=.25 && v.scale<=4) && new Set(values.map(v=>v.id)).size===values.length;
 }
 
-type Asset = {
+export type Asset = {
   category: 'building' | 'tree' | 'plant' | 'rock' | 'prop';
   id: string;
   file: string;
@@ -53,3 +53,31 @@ for (const id of ['lol0','lol1','lol2','lol3','ph0','ph1','ph2','ph3']) {
   assets.set(id, { id, category: 'tree', file: 'pinavia/bosque.json#sprites/' + id + '_80',
     xyz: [0.6, height, 0.6], pivot: [0,0,0], boxes: [[0,0,0.6,0.6]], rotation: 'fixed' });
 }
+
+// A lista de publicação do editor é menor que o índice de leitura dos mapas v1.
+export type Section='tree'|'building'|'prop';
+type Presentation={
+  name:string; section:Section; render:'3D'|'Depth Impostor'|'Sprite';
+  author:string; origin:string; license:string; preview:string;
+  depth?:string; shadow:string; ao:string;
+  entrance?:number[]; sink:number;
+  dimensionsKey?:string;
+};
+const house=village.arch.find(m=>m.id==='Casa_01')!;
+function publish(id:string,info:Presentation){
+  const asset=assets.get(id)!;
+  return {...asset,...info,orientation:0,scale:1,minScale:.5,maxScale:2,
+    footprint:[asset.xyz[0]!,asset.xyz[2]!] as const};
+}
+export const catalog=[
+  publish('lol0',{section:'tree',name:'Abeto',render:'Depth Impostor',sink:0,
+    dimensionsKey:'height',preview:'color',depth:'z',shadow:'sun/lol0',ao:'Captura e contato do tronco',
+    author:'LOLIPOP',origin:'Realistic fir trees pack',license:'CC BY 4.0'}),
+  publish(house.id,{section:'building',name:'Casa 01',render:'Depth Impostor',sink:house.sink,
+    entrance:house.door,preview:house.id+'_B',depth:house.id+'_96_depth',shadow:house.id+'_sun',ao:house.id+'_contact',
+    author:'Autor do projeto · Gemini e Meshy AI',origin:'Pinávia M2.5.10',license:'Derivados autorizados em M2.5.11'}),
+  publish('Bench',{section:'prop',name:'Banco de madeira',render:'3D',sink:.012,
+    preview:'3D',shadow:'Malha',ao:'Contato no terreno',author:'Agent On Air',origin:'50 Medieval Props',license:'CC0 1.0'}),
+];
+export type CatalogItem=typeof catalog[number];
+export const published=new Map(catalog.map(item=>[item.id,item]));
