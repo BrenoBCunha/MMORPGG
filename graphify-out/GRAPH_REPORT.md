@@ -50,7 +50,6 @@
 - Community 33
 - Community 34
 - Community 35
-- Community 36
 - Community 37
 - Community 38
 - Community 39
@@ -131,9 +130,13 @@ Nodes (9): TileScale, RampAnchor, CompiledRegion, Transitions, Area, colors, Flo
 Cohesion: 0.15
 Nodes (31): clearFine(), Layer, Ramp, sweep(), trace(), writeCode(), contains(), owner() (+23 more)
 
-### Community 8 - "Community 8"
+### Community 7 - "Community 7"
 Cohesion: 0.09
 Nodes (3): inspect(), setup(), sample()
+
+### Community 8 - "Community 8"
+Cohesion: 0.13
+Nodes (6): Transitions, unit(), View, cliffArray(), createTerraceLab(), setCustom()
 
 ### Community 9 - "Community 9"
 Cohesion: 0.10
@@ -245,7 +248,7 @@ Nodes (13): batches, build(), put(), roof(), side(), walls(), wood(), cache (+5 
 
 ### Community 36 - "Community 36"
 Cohesion: 0.20
-Nodes (8): acc(), append(), attribute(), bake(), linear(), pixels(), stream(), view()
+Nodes (11): candidates(), cellKey(), Cut, Face, traceContours(), WallMap, Junction, RampAnchor (+3 more)
 
 ### Community 37 - "Community 37"
 Cohesion: 0.14
