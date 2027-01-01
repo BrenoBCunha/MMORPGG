@@ -18,7 +18,8 @@ Atualizado em 31/12/2026 a partir do código e dos ensaios locais.
 - [[M2.7.2-R3.1]] homologada integralmente. Contornos A/B e continuidade das escarpas aprovados.
 - [[M2.7.2-R3.2a]] parcialmente homologada. Aprovadas a ancoragem superior e as pistas paralelas.
 - [[M2.7.2-R3.2a.1]] parcialmente homologada. Largura adaptativa e geometria geral aprovadas.
-- **[[M2.7.2-R3.2a.2]] aguarda homologação** da correção das junções entre rampas adaptativas e escarpas no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html). R3.2b e R3.3 permanecem no roadmap do [[Plano_Tecnico_v0.1]].
+- [[M2.7.2-R3.2a.2]] homologada com ressalvas. Materiais aprovados. Picos, fragmentos e seleção após mudanças de relevo motivaram a revisão das junções.
+- **[[M2.7.2-R3.2b]] aguarda homologação** das conexões automáticas no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html). R3.3 permanece pendente no [[Plano_Tecnico_v0.1]].
 - **[[M2.6.1-R]] aguarda homologação visual** após reprovação de [[M2.6.1]] no [laboratório de relevo](https://brenobcunha.github.io/MMORPGG/?mapa=relevo). Perfil B de 12 m, 35° e rio experimental. M2.6.2 aguarda aprovação. Biblioteca preservada conforme [[Armazenamento_M2511]]. Combate, progressão e multiplayer não foram antecipados.
 - [[PIPELINE_3D#Personagens Meshy|Anão, humano e elfo]] homologados e autorizados para GitHub e Pages. Anão selecionado por padrão. Troca de raça junto ao zoom. Movimento por clique e WASD. M abre o mapa, H oculta a interface. Diagnósticos L e P somente em desenvolvimento.
 - [[M2.5.1c.1]] permanece disponível localmente com `?mapa=hybrid` em desenvolvimento. O editor e o campo de teste continuam separados do mapa padrão.

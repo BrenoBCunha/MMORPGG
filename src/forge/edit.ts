@@ -1,7 +1,7 @@
 import { alphabet, compact } from './custom.ts';
 import { compileRegion, type ForgeSource, type CompiledRegion } from './region.ts';
 
-import { onLane, spanAt } from './ramp.ts';
+import { junctions, onLane, spanAt } from './ramp.ts';
 import { measureTop, packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
 export { rampAt, type Point };
 export type Tool = 'select' | 'raise' | 'lower' | 'paint' | 'ramp' | 'remove' | 'material';
@@ -114,6 +114,7 @@ export class Stroke {
     this.tapers=source.ramps.map(r=>measureTop(source,r,base));
     this.source = source;
     this.draft = { ...source, ramps:source.ramps.map(r=>({...r})) };
+    if(source.joins) this.draft.joins=structuredClone(source.joins);
     if(source.fine) this.draft.fine=[...source.fine];
     for(const r of this.draft.ramps) if(r.fine) r.fine=[...r.fine];
     if(source.groundPaint) this.draft.groundPaint=[...source.groundPaint];
@@ -192,6 +193,25 @@ export class Stroke {
           }
         }
       });
+      if(mode==='ramp') for(const {extras} of this.walls.joins) for(const box of extras){
+        const {left,top,width,depth}=box;
+        const layer:NonNullable<ForgeSource['joins']>[number]=s.joins?.find(p=>p.x===left && p.z===top)??{x:left,z:top};
+        let dirty=false;
+        if(shape==='circle'){
+          dirty=sweep(layer,box,a,p,diameter/2,code,(i,j)=>alphabet.indexOf(layer.paint?.[j*width+i]??'.'));
+        }else trace(paintBox(a,diameter),paintBox(p,diameter),(cx,cz)=>{
+          for(let z=0;z<depth;z++) for(let x=0;x<width;x++){
+            if(Math.abs(left+x+.5-cx)>=diameter/2 || Math.abs(top+z+.5-cz)>=diameter/2) continue;
+            const line=writeCode(layer.paint??'',z*width+x,code);
+            if(clearFine(layer,x,z) || line!==layer.paint) dirty=true;
+            layer.paint=line;
+          }
+        });
+        if(!dirty) continue;
+        if(!layer.fine?.some(Boolean)) delete layer.fine;
+        if(!s.joins?.includes(layer)) (s.joins??=[]).push(layer);
+        painted=true;
+      }
       if(s.fine && !s.fine.some(Boolean)) delete s.fine;
       for(const r of s.ramps) if(r.fine && !r.fine.some(Boolean)) delete r.fine;
       if(s.groundPaint && !s.groundPaint.some(Boolean)) delete s.groundPaint;
@@ -238,6 +258,11 @@ export class Editor {
   get dirty() { return this.saved !== this.map.source; }
 
   commit(source: ForgeSource) {
+    if(source.joins){
+      const active=junctions(source.ramps);
+      const joins=source.joins.filter(p=>active.some(j=>j.extras.some(b=>b.left===p.x && b.top===p.z)));
+      source={...source,joins:joins.length?joins:undefined};
+    }
     if(source.walls?.length) {
       const active=wallsOf(source);
       source={...source,walls:source.walls.filter(w=>active.has(edgeKey(w)))};

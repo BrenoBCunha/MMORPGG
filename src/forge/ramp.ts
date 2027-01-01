@@ -68,3 +68,38 @@ export function rampPoint(r:RampAnchor,d:number,u:number) {
   const along=r.down?d*r.down:d-3;
   return r.axis==='x'?{x:r.x+along,z:r.z+u}:{x:r.x+u,z:r.z+along};
 }
+
+// Shared lip endpoint. Equal signs face the same lower quadrant (inside turn).
+export function junctions<T extends RampAnchor>(ramps:T[]){
+  const result=[];
+  const horizontal=new Map(ramps.filter(b=>b.axis==='z').map(b=>[b.x+b.z*1024,b]));
+  for(const a of ramps){
+    if(a.axis!=='x' || !a.down) continue;
+    for(const dx of [-2,2]) for(const dz of [-2,2]){
+      const b=horizontal.get(a.x+dx+(a.z+dz)*1024);
+      if(!b?.down) continue;
+      const sx=a.down,sz=b.down,x=a.x,z=b.z;
+      const side=(b.x-x)*sx;
+      if(Math.abs(side)!==2 || (a.z-z)*sz!==side) continue;
+      const inner=side>0;
+      const left=x+Math.min(0,sx*run),top=z+Math.min(0,sz*run);
+      const area={left,top,width:run,depth:run};
+      // Inside turns already have paint storage on both lanes except the last metre.
+      const extra=inner?{left:left+(sx>0?run-1:0),top:top+(sz>0?run-1:0),width:1,depth:1}:area;
+      const exits=inner?[{...extra,left:extra.left+sx},{...extra,top:extra.top+sz}]:[];
+      result.push({a,b,x,z,sx,sz,inner,area,extras:[extra,...exits],boxes:[area,...exits],limitX:4,limitZ:4});
+    }
+  }
+  return result.sort((p,q)=>p.x-q.x || p.z-q.z || p.sx-q.sx || p.sz-q.sz);
+}
+export type Junction=ReturnType<typeof junctions>[number];
+
+export function contains(box:Junction['area'],x:number,z:number){
+  return x>=box.left && x<box.left+box.width && z>=box.top && z<box.top+box.depth;
+}
+
+export function owner<T extends RampAnchor>(j:Junction & {a:T;b:T},x:number,z:number):T{
+  const dx=(x-j.x)*j.sx,dz=(z-j.z)*j.sz;
+  if(j.inner && Math.max(dx,dz)>4) return dx>dz?j.a:j.b;
+  return (j.inner?dx<=dz:dx>=dz)?j.a:j.b;
+}

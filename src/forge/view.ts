@@ -11,7 +11,7 @@ import type { TileScale } from './catalog.ts';
 import { measureTop, levels, maskSize, paintPixels, type Transitions } from './terrain.ts';
 import type { ForgeSource, CompiledRegion } from './region.ts';
 import type { Point } from './edit.ts';
-import { rampBox, rampPoint, run, type RampAnchor } from './ramp.ts';
+import { junctions, rampBox, rampPoint, run, type RampAnchor } from './ramp.ts';
 import { assets } from './catalog.ts';
 
 type Area = Point & { width: number; depth: number };
@@ -33,6 +33,7 @@ export class View {
   heights = false;
   blocks = false;
   hover = { value:new Vector4() };
+  private turns={value:Array.from({length:6},()=>new Vector4())};
   private taper={value:new Vector4()};
   private brushLayer = { value:0 };
   selected = { value:new Vector4() };
@@ -91,11 +92,12 @@ export class View {
     const base = floor.material.onBeforeCompile;
     floor.material.onBeforeCompile = (shader,renderer) => {
       base.call(floor.material,shader,renderer);
-      Object.assign(shader.uniforms, { hoverTaper:this.taper, showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
+      Object.assign(shader.uniforms, { hoverTurns:this.turns, hoverTaper:this.taper, showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
         selectedBox:this.selected, marks:{value:this.marks} });
       shader.fragmentShader = `
         uniform bool showGrid;
         uniform float brushLayer;
+        uniform vec4 hoverTurns[6];
         uniform vec4 hoverTaper,hoverBox,selectedBox;
         uniform sampler2D marks;
         float outline(vec4 box,vec2 p){
@@ -125,6 +127,11 @@ export class View {
           float direction=brushLayer==3.?-1.:1.;
           cursor=hoverBox.xy+vec2(delta.x+direction*delta.y,delta.y-direction*delta.x)*.70710678;
           eligible=true;
+        }
+        for(int i=0;i<6;i++){
+          vec4 turn=hoverTurns[i];
+          if(turn.z>0. && all(lessThan(abs(p-turn.xy),turn.zw*.5)))
+            ground+=vec3(.24,.17,.045);
         }
         bool circle=hoverBox.w<0.;
         float radial=length(p-hoverBox.xy)-hoverBox.z*.5;
@@ -255,7 +262,17 @@ export class View {
     }
     if (this.blocks) for (const b of [...field.blocks,...source.blocked,...region.data.objects])
       fill(ctx,b,'#ef3535bc');
+    for(const {boxes,inner} of this.map.walls.joins) for(const area of boxes){
+      mini.fillStyle='#ffca60';
+      mini.fillRect(area.left,area.top,area.width,area.depth);
+      if(inner && area.width===run){
+        ctx.strokeStyle='#ffce77';
+        ctx.lineWidth=.13;
+        ctx.strokeRect(area.left,area.top,area.width,area.depth);
+      }
+    }
     for (const [index,r] of source.ramps.entries()) {
+      if(this.map.walls.joins.some(j=>j.inner && (j.a===r || j.b===r))) continue;
       const {left,right}=this.map.tapers[index]!;
       const length=r.down?run:6;
       const corners=[rampPoint(r,0,-2+left),rampPoint(r,0,2-right),
@@ -303,6 +320,7 @@ export class View {
     this.draw();
   }
   highlight(b?: Area, layer?: 'ground'|'ramp'|'falling'|'rising',circle=false) {
+    for(const v of this.turns.value) v.set(0,0,0,0);
     this.taper.value.set(0,0,0,0);
     this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:layer==='falling'?3:layer==='rising'?4:0;
     this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,(circle?-1:1)*(b?.depth??0));
@@ -312,7 +330,15 @@ export class View {
     const box=rampBox(r);
     this.hover.value.set(box.x,box.z,box.width,box.depth);
     this.brushLayer.value=0;
-    const {left,right}=measureTop(this.map.source,r,this.map.base);
+    const source=this.map.source;
+    const ramps: RampAnchor[]=source.ramps.includes(r)?source.ramps:[...source.ramps,r];
+    const turns=junctions(ramps).filter(j=>j.a===r || j.b===r).flatMap(j=>j.extras);
+    this.turns.value.forEach((v,i)=>{
+      const box=turns[i];
+      if(box) v.set(box.left+box.width/2,box.top+box.depth/2,box.width,box.depth);
+      else v.set(0,0,0,0);
+    });
+    const {left,right}=measureTop({...source,ramps},r,this.map.base);
     this.taper.value.set(left,right,r.down??0,r.axis==='x'?1:0);
     this.draw();
   }

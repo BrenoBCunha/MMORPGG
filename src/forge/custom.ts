@@ -115,6 +115,10 @@ export function compact(source:ForgeSource) {
   }
   source.groundPaint?.forEach(scan);
   source.fine?.forEach(scan);
+  for(const p of source.joins??[]){
+    scan(p.paint);
+    p.fine?.forEach(scan);
+  }
   for(const ramp of source.ramps){
     if(ramp.material) used.add(ramp.material);
     scan(ramp.paint);
@@ -134,5 +138,6 @@ export function compact(source:ForgeSource) {
   const scales=source.scales?.filter(s=>!s.id.startsWith('tex-') || keep.some(m=>m.id===s.id));
   return {...source,custom:keep.length?keep:undefined,scales:scales?.length?scales:undefined,
     groundPaint:source.groundPaint?.map(rewrite),fine:source.fine?.map(rewrite),
+    joins:source.joins?.map(p=>({...p,paint:p.paint && rewrite(p.paint),fine:p.fine?.map(rewrite)})),
     ramps:source.ramps.map(r=>({...r,paint:r.paint && rewrite(r.paint),fine:r.fine?.map(rewrite)}))};
 }

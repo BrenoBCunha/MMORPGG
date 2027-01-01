@@ -1,10 +1,10 @@
 import prototype from '../data/prototype.json' with { type: 'json' };
-import { maxSlope, rampProfile, rampBox, type RampAnchor } from './ramp.ts';
+import { junctions, run, maxSlope, rampProfile, rampBox, type RampAnchor } from './ramp.ts';
 import { terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
-import { measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
+import { lip, measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
 import { assets, materials, validScales, type TileScale } from './catalog.ts';
 
@@ -19,6 +19,7 @@ export type ForgeSource = {
   custom?: Custom[];
   scales?: TileScale[];
   transitions?: Transitions;
+  joins?: {x:number;z:number;paint?:string;fine?:string[]}[];
   ramps: (RampAnchor & { material?: string; paint?: string; fine?: string[] })[];
   walls?: Wall[];
   objects: Placement[];
@@ -101,6 +102,15 @@ export function compileRegion(input: unknown) {
   check(ramps.every(r=>r.paint===undefined || (typeof r.paint==='string' && r.paint.length<=rampBox(r).width*rampBox(r).depth &&
     !invalidCode.test(r.paint))), 'Pintura de rampa inválida.');
   const base=ramps.some(r=>r.down)?wallsOf({...source,ramps:[]}):undefined;
+  const joins=junctions(ramps);
+  const extras=new Map(joins.flatMap(j=>j.extras).map(b=>[b.left+1024*b.top,b]));
+  check(source.joins===undefined || Array.isArray(source.joins) && source.joins.every(p=>{
+    if(!p) return false;
+    const key=p.x+1024*p.z,b=extras.get(key);
+    return b && b.left===p.x && b.top===p.z && extras.delete(key) &&
+      validFine(p.fine,b.width,b.depth,invalidCode) &&
+      (p.paint===undefined || typeof p.paint==='string' && p.paint.length<=b.width*b.depth && !invalidCode.test(p.paint));
+  }),'Pintura de encontro inválida.');
   const resolved=ramps.map((r,i)=>{
     const {x,z,axis,down}=r;
     const alongX=axis==='x';
@@ -112,6 +122,7 @@ export function compileRegion(input: unknown) {
     const result=rampProfile(r,level,elevation.step);
     for(let k=0;k<i;k++){
       const other=lanes[k]!,prior=ramps[k]!;
+      if(joins.some(j=>j.a===r && j.b===prior || j.a===prior && j.b===r)) continue;
       check(!overlaps(lane,other),'Conflito com outra rampa. As pistas se sobrepõem.');
       const touching=Math.abs(lane.x-other.x)*2<=lane.width+other.width &&
         Math.abs(lane.z-other.z)*2<=lane.depth+other.depth;
@@ -126,6 +137,22 @@ export function compileRegion(input: unknown) {
       'Largura transitável insuficiente no topo da rampa.');
     return {...result,...taper,anchor:r};
   });
+  for(const j of joins){
+    const low=level(j.area.left+.5,j.area.top+.5);
+    for(const r of [j.a,j.b]){
+      const {from,to}=rampProfile(r,level,elevation.step);
+      const {left,right}=lip(source,r,base);
+      check(Math.min(from,to)===low && left+right<=2,'Cota ou largura insuficiente na curva.');
+    }
+    for(const {left,top,width,depth} of j.boxes){
+      const box={x:left+width/2,z:top+depth/2,width,depth};
+      check(inside(box) && !blocked.some(b=>overlaps(box,b)) && !lanes.some((b,i)=>
+        ramps[i]!==j.a && ramps[i]!==j.b && overlaps(box,b)),'Conflito na junção de rampas.');
+      for(let x=left;x<left+width;x++) for(let z=top;z<top+depth;z++)
+        check(level(x+.5,z+.5)===low,'Relevo incompatível na junção de rampas.');
+      lanes.push(box);
+    }
+  }
   const walls=wallsOf(source,base);
   if(source.walls !== undefined) {
     const available=new Map(walls);
@@ -181,7 +208,16 @@ export function compileRegion(input: unknown) {
   }
   const region = loadRegion({ schemaVersion: 1, halfSize: edge, id: source.id, name: source.name,
     objects: solids, exits: [], spawns, start: source.start }, prototype.player.radius, [...field.blocks,...blocked]);
-  for (const { x,z,dx,dz,left,right } of resolved) {
+  for (const { x,z,dx,dz,left,right,anchor } of resolved) {
+    const turn=joins.find(j=>j.inner && (j.a===anchor || j.b===anchor));
+    if(turn){
+      const a={x:(anchor.x+turn.x)/2,z:(anchor.z+turn.z)/2};
+      const b={x:turn.x+run*turn.sx,z:turn.z+run*turn.sz};
+      const end=region.navigation.move(a,b);
+      check(region.navigation.isWalkable(a) && region.navigation.isWalkable(b) &&
+        end.x===b.x && end.z===b.z,'Acesso à junção bloqueado.');
+      continue;
+    }
     const shift=(left-right)/2;
     const cx=x+(dz?shift:0),cz=z+(dx?shift:0);
     const a = { x: cx-dx, z: cz-dz }, b = { x: cx+dx, z: cz+dz };
@@ -197,7 +233,7 @@ export function serializeRegion(source: ForgeSource) {
   compileRegion(source);
   // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
   return JSON.stringify(compact(source), [
-    'version','id','name','size','seed','contours','levels','ground','cliff','ramps','objects','vegetation',
+    'version','id','name','size','seed','contours','levels','ground','cliff','ramps','joins','objects','vegetation',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','asset','scale',
     'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);

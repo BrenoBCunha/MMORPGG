@@ -35,12 +35,31 @@ export function terraces() {
 
 /** @param {import('../../forge/contours.ts').WallMap} [contours] */
 export function terraceField(edge, level, ramps, amplitude = null, contours = undefined) {
+  // Both planes meet on a grid diagonal, never on two superimposed meshes.
+  const joins=contours?.joins??[];
+  const corners=new Map(),surface=new Set(),passages=new Set();
+  const key=(x,z)=>z*1024+x;
+  for(const j of joins) for(const box of j.boxes){
+    const {left,top,width,depth}=box;
+    for(let x=left;x<=left+width;x++) for(let z=top;z<=top+depth;z++){
+      surface.add(key(x,z));
+      if(box===j.area) corners.set(key(x,z),j);
+      if(x<left+width && z<top+depth) passages.add(key(x,z));
+    }
+  }
   function rampAt(x, z, margin = 0) {
     return ramps.find(r => Math.abs(x-r.x) <= (r.dx || 2)+margin && Math.abs(z-r.z) <= (r.dz || 2)+margin);
   }
 
   // Uma fileira de vértices irregulares entre os lábios de cada escarpa.
   function vertex(x, z) {
+    const j=corners.get(key(x,z));
+    if(j){
+      const dx=(x-j.x)*j.sx,dz=(z-j.z)*j.sz;
+      const distance=j.inner?Math.max(Math.min(dx,dz),dx-j.limitX,dz-j.limitZ):Math.max(dx,dz);
+      const low=level(j.x+j.sx*.5,j.z+j.sz*.5);
+      return low+3*(1-distance/run);
+    }
     const r = rampAt(x, z);
     if (r) return r.from + (r.to-r.from) * (0.5 + ((x-r.x)*r.dx + (z-r.z)*r.dz)/(2*(r.dx*r.dx+r.dz*r.dz)));
     const adjusted=contours?.height(x,z);
@@ -53,6 +72,7 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
   // Reserva a pista inteira e prolonga a transição nos ombros até o piso plano.
   function rampMask(x,z) {
     if(contours){
+      if(surface.has(key(x,z))) return 1;
       const lane=rampAt(x,z);
       if(!lane) return 0;
       if(!lane.left && !lane.right) return 1;
@@ -72,7 +92,7 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
 
   // A máscara contínua cobre cotas intermediárias de uma parede alta.
   function highWall(x,z) {
-    if (amplitude != null || rampAt(x,z)) return 0;
+    if (amplitude != null || surface.has(key(x,z)) || rampAt(x,z)) return 0;
     const a=level(x-.5,z-.5), b=level(x+.5,z-.5), c=level(x-.5,z+.5), d=level(x+.5,z+.5);
     return Math.max(a,b,c,d)-Math.min(a,b,c,d)>3 ? 1 : 0;
   }
@@ -105,12 +125,12 @@ export function terraceField(edge, level, ramps, amplitude = null, contours = un
   }
   field.rebuild();
   // Fora das rampas até o ombro quase plano de uma escarpa fica bloqueado.
-  const blocks = field.barriers(0, (x,z) => !!rampAt(x+.5,z+.5) && field.maxSlope(x,z)<=35);
+  const blocks = field.barriers(0, (x,z) => (passages.has(key(x,z)) || !!rampAt(x+.5,z+.5)) && field.maxSlope(x,z)<=35);
   blocks.push(...margins.sort((a,b)=>a.z-b.z || a.x-b.x));
   function unstable(x,z,radius) {
     const pad = radius+.3;
     if (Math.max(Math.abs(x),Math.abs(z)) > edge && field.slope(x,z) > 0) return true;
-    return !!rampAt(x,z,pad+1) || blocks.some(b =>
+    return passages.has(key(Math.floor(x),Math.floor(z))) || !!rampAt(x,z,pad+1) || blocks.some(b =>
       Math.abs(x-b.x)<pad+b.width/2 && Math.abs(z-b.z)<pad+b.depth/2);
   }
   const paths = ramps.map(({ x, z, dx, dz }) => [[x-dx, z-dz], [x+dx, z+dz]]);

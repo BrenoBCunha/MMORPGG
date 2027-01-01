@@ -1,4 +1,4 @@
-import { rampBounds, rampPoint, onLane, run, spanAt, type RampAnchor, type Taper } from './ramp.ts';
+import { junctions, contains, owner, rampBounds, rampPoint, onLane, run, spanAt, type RampAnchor, type Taper } from './ramp.ts';
 import { WallMap, cellKey, traceContours } from './contours.ts';
 import { alphabet } from './custom.ts';
 import { materials, tiles } from './catalog.ts';
@@ -30,6 +30,8 @@ export const edgeKey = (e:Edge) => [e.axis,e.x,e.z].join('/');
 // O eixo atravessa a divisa. A coordenada transversal identifica o segmento de 4 m.
 export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
   const walls = new WallMap();
+  walls.joins=junctions(s.ramps);
+  const ramps=[...s.ramps].sort((a,b)=>a.x-b.x || a.z-b.z);
   const add = (e:Edge) => walls.set(edgeKey(e),e);
   const half=s.size/2;
   for (const [j,row] of s.levels.entries()) for (const [i,h] of row.entries()) {
@@ -38,11 +40,12 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
     if(j && s.levels[j-1]![i]!==h) add({x,z:z-2,axis:'z'});
   }
   // Ombros ao lado da pista também podem expor rocha.
-  for(const r of s.ramps) for(const side of [-2,2]){
+  for(const r of ramps) for(const side of [-2,2]){
     const cross=r.axis==='x'?'z':'x';
     const shared=s.ramps.some(n=>n.axis===r.axis && n.down===r.down &&
       n[r.axis]===r[r.axis] && n[cross]===r[cross]+2*side);
     if(shared && r.down) continue;
+    if(walls.joins.some(j=>(j.a===r || j.b===r) && j[cross]===r[cross]+side)) continue;
     for(const offset of r.down?[2*r.down,6*r.down]:[-2,2]){
       const x=r.x+(r.axis==='x'?offset:side),z=r.z+(r.axis==='x'?side:offset);
       if(Math.max(Math.abs(x),Math.abs(z))<half) add({x,z,axis:cross});
@@ -73,7 +76,7 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
     }
   }
   // Alinha a triangulação e a máscara de escarpa aos limites adaptativos nos dois lados da rampa.
-  if(original) for(const r of s.ramps){
+  if(original) for(const r of ramps){
     if(!r.down) continue;
     const taper=measureTop(s,r,original);
     if(!taper.left && !taper.right) continue;
@@ -129,6 +132,36 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
       }
     }
   }
+  // Replace stale cliff picks and splits only where a new surface takes over.
+  for(const r of ramps){
+    if(!r.down) continue;
+    const t=measureTop(s,r,original);
+    const {min,max}=spanAt(t,0);
+    for(let u=min;u<max;u++){
+      const p=rampPoint(r,-.5,u+.5);
+      const k=cellKey(Math.floor(p.x),Math.floor(p.z));
+      if((original?.cells.get(k)?.projection??0)>=3) walls.cells.delete(k);
+    }
+  }
+  for(const j of walls.joins){
+    if(j.inner){
+      const acrossX=lip(s,j.b,original),acrossZ=lip(s,j.a,original);
+      j.limitX=4-(j.sx>0?acrossX.right:acrossX.left);
+      j.limitZ=4-(j.sz>0?acrossZ.right:acrossZ.left);
+      // The two exit faces share the toe with the lower plain.
+      for(const [u,v] of [[5,4],[4,5]] as const){
+        const k=cellKey(j.x+j.sx*u+(j.sx<0?-1:0),j.z+j.sz*v+(j.sz<0?-1:0));
+        walls.cells.delete(k);
+        if(j.sx===j.sz) walls.splits.add(k); else walls.splits.delete(k);
+      }
+    }
+    const {left,top}=j.area;
+    for(let x=left;x<left+run;x++) for(let z=top;z<top+run;z++){
+      const key=cellKey(x,z);
+      walls.cells.delete(key);
+      if(j.sx===j.sz) walls.splits.add(key); else walls.splits.delete(key);
+    }
+  }
   return walls;
 }
 
@@ -139,7 +172,7 @@ export function wallAt(walls:WallMap,p:Point) {
 export { rampBounds } from './ramp.ts';
 
 // A borda final pertence ao próximo metro, como na textura de controle.
-export function measureTop(s:ForgeSource,r:RampAnchor,base?:WallMap):Taper {
+export function lip(s:ForgeSource,r:RampAnchor,base?:WallMap):Taper {
   if(!r.down) return {left:0,right:0};
   const walls=s.contours==='diagonal' ? base??wallsOf({...s,ramps:[]}) : undefined;
   const index=(v:number)=>Math.max(0,Math.min(s.levels.length-1,Math.floor((v+s.size/2)/4)));
@@ -161,7 +194,21 @@ export function measureTop(s:ForgeSource,r:RampAnchor,base?:WallMap):Taper {
   return {left:inset(-1),right:inset(1)};
 }
 
+export function measureTop(s:ForgeSource,r:RampAnchor,base?:WallMap):Taper {
+  const t=lip(s,r,base);
+  for(const j of junctions(s.ramps)){
+    if(j.a!==r && j.b!==r) continue;
+    if(j.inner) return {left:0,right:0};
+    const cross=r.axis==='x'?'z':'x';
+    t[j[cross]<r[cross]?'left':'right']=0;
+  }
+  return t;
+}
+
 export function rampAt(source:ForgeSource,p:Point,base?:WallMap) {
+  for(const j of junctions(source.ramps)){
+    if(j.boxes.some(b=>contains(b,p.x,p.z))) return owner(j,p.x,p.z) as ForgeSource['ramps'][number];
+  }
   return source.ramps.find(r=>{
     const {left,top,width,depth}=rampBounds(r);
     return p.x>=left && p.x<=left+width && p.z>=top && p.z<=top+depth && onLane(r,measureTop(source,r,base),p.x,p.z);
@@ -214,6 +261,8 @@ export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:WallMap,bas
   const ids=floors.concat(s.custom?.map(m=>m.id)??[]);
   if(mode==='ground') return ids[fineCode(s.fine,p.x+half,p.z+half,groundCode(s,x+half,z+half))];
   if(mode==='ramp') {
+    const join=junctions(s.ramps).find(j=>j.boxes.some(b=>contains(b,p.x,p.z)));
+    if(join) return ids[joinCode(s,join,p.x,p.z)];
     const ramp=rampAt(s,p,base);
     if(!ramp) return;
     const {left,top,width,depth}=rampBounds(ramp);
@@ -222,6 +271,29 @@ export function materialAt(s:ForgeSource,mode:Surface,p:Point,walls?:WallMap,bas
   }
   const wall=wallAt(walls??wallsOf(s),p);
   return wall && (s.walls?.find(w=>edgeKey(w)===edgeKey(wall))?.material ?? s.cliff);
+}
+
+// Paint on an automatically generated area never overwrites the ground underneath.
+function joinCode(s:ForgeSource,j:ReturnType<typeof junctions<ForgeSource['ramps'][number]>>[number],x:number,z:number){
+  const r=owner(j,Math.floor(x)+.5,Math.floor(z)+.5);
+  const extra=j.extras.find(b=>contains(b,x,z));
+  const box=extra??rampBounds(r);
+  const layer=extra?s.joins?.find(p=>p.x===box.left && p.z===box.top):r;
+  const u=x-box.left,v=z-box.top;
+  const base=indexOf(s,palettes.ramp,r.material??'earth');
+  return fineCode(layer?.fine,u,v,codeAt(layer?.paint,Math.floor(v)*box.width+Math.floor(u),base));
+}
+
+function fillJoins(s:ForgeSource,pixels:Uint8Array,scale:number){
+  const width=s.size*scale;
+  for(const j of junctions(s.ramps)) for(const {left,top,width:w,depth} of j.boxes){
+    for(let v=0;v<depth*scale;v++) for(let u=0;u<w*scale;u++){
+      const x=left+(u+.5)/scale,z=top+(v+.5)/scale;
+      const i=(left+s.size/2)*scale+u,k=(top+s.size/2)*scale+v;
+      pixels[(k*width+i)*4+2]=1+joinCode(s,j,x,z);
+    }
+  }
+  return pixels;
 }
 
 // Um texel por metro. R piso, G rocha, B pista (zero fora dela), A eixo da parede.
@@ -252,13 +324,13 @@ function meterPixels(s:ForgeSource) {
 }
 
 export function maskSize(s:ForgeSource) {
-  return s.fine || s.ramps.some(r=>r.fine) ? s.size*fineScale : s.size;
+  return s.fine || s.joins?.some(p=>p.fine) || s.ramps.some(r=>r.fine) ? s.size*fineScale : s.size;
 }
 
 // Replica o RGBA métrico e substitui só o canal pintado. G/A continuam por segmento.
 export function paintPixels(s:ForgeSource,buffer?:Uint8Array) {
   const base=meterPixels(s), width=maskSize(s);
-  if(width===s.size) return base;
+  if(width===s.size) return fillJoins(s,base,1);
   const out=buffer?.length===width*width*4 ? buffer : new Uint8Array(width*width*4);
   const src=new Uint32Array(base.buffer),dst=new Uint32Array(out.buffer,out.byteOffset,out.length/4);
   for(let j=0;j<s.size;j++){
@@ -285,7 +357,7 @@ export function paintPixels(s:ForgeSource,buffer?:Uint8Array) {
     const box=rampBounds(r);
     overlay(r.fine,box.left+s.size/2,box.top+s.size/2,2);
   }
-  return out;
+  return fillJoins(s,out,fineScale);
 }
 
 // Na GPU o corte ocorre por fragmento sobre a tinta original. Na CPU,

@@ -1,4 +1,4 @@
-import { rampBox } from './ramp.ts';
+import { rampBox, type Junction } from './ramp.ts';
 import type { ForgeSource } from './region.ts';
 import type { Edge } from './terrain.ts';
 
@@ -7,6 +7,7 @@ type Face={edge:Edge;projection:number};
 export const cellKey=(x:number,z:number)=>z*1024+x;
 
 export class WallMap extends Map<string,Edge>{
+  joins:Junction[]=[];
   cells=new Map<number,Face>();
   heights=new Map<number,number>();
   splits=new Set<number>();
