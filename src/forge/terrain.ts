@@ -1,4 +1,4 @@
-import { rampBounds, rampPoint, onLane, type RampAnchor, type Taper } from './ramp.ts';
+import { rampBounds, rampPoint, onLane, run, spanAt, type RampAnchor, type Taper } from './ramp.ts';
 import { WallMap, cellKey, traceContours } from './contours.ts';
 import { alphabet } from './custom.ts';
 import { materials, tiles } from './catalog.ts';
@@ -51,12 +51,82 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
   for(const r of s.ramps) walls.delete(edgeKey(r));
   traceContours(s,walls);
   // Os cortes originais continuam ativos fora da pista, inclusive no patamar.
-  if(s.contours==='diagonal' && s.ramps.some(r=>r.down)){
-    const original=base??wallsOf({...s,ramps:[]});
+  const original=s.ramps.some(r=>r.down) ? (base??wallsOf({...s,ramps:[]})) : undefined;
+  if(s.contours==='diagonal' && original){
     for(const [key,height] of original.heights) walls.heights.set(key,height);
     for(const key of original.splits) walls.splits.add(key);
     for(const [key,face] of original.cells){
-      if(face.projection>=3 && walls.has(edgeKey(face.edge))) walls.cells.set(key,face);
+      if(face.projection<3) continue;
+      if(walls.has(edgeKey(face.edge))){
+        walls.cells.set(key,face);
+        continue;
+      }
+      // Se o corte diagonal compartilhava a aresta substituída pela rampa, herda a aresta vizinha do mesmo nó.
+      const z=Math.round(key/1024),x=key-z*1024;
+      const nx=Math.floor((x+2)/4)*4,nz=Math.floor((z+2)/4)*4;
+      let partner:Edge|undefined;
+      for(let iz=nz-2;iz<nz+2 && !partner;iz++) for(let ix=nx-2;ix<nx+2 && !partner;ix++){
+        const other=original.cells.get(cellKey(ix,iz));
+        if(other && other.projection===face.projection && walls.has(edgeKey(other.edge))) partner=other.edge;
+      }
+      if(partner) walls.cells.set(key,{edge:partner,projection:face.projection});
+    }
+  }
+  // Alinha a triangulação e a máscara de escarpa aos limites adaptativos nos dois lados da rampa.
+  if(original) for(const r of s.ramps){
+    if(!r.down) continue;
+    const taper=measureTop(s,r,original);
+    if(!taper.left && !taper.right) continue;
+    const cross=r.axis==='x'?'z':'x';
+    const cell=(d0:number,u0:number)=>r.axis==='x'
+      ? {x:r.x+(r.down===1?d0:-(d0+1)),z:r.z+u0}
+      : {x:r.x+u0,z:r.z+(r.down===1?d0:-(d0+1))};
+    const setSplit=(d0:number,u0:number,diag:boolean)=>{
+      const {x,z}=cell(d0,u0);
+      if(x< -half || x>=half || z< -half || z>=half) return;
+      const k=cellKey(x,z);
+      if(diag) walls.splits.add(k); else walls.splits.delete(k);
+    };
+    const fillCell=(d0:number,u0:number,edge:Edge|undefined,projection?:number)=>{
+      if(!edge) return;
+      const {x,z}=cell(d0,u0);
+      if(x< -half || x>=half || z< -half || z>=half) return;
+      const k=cellKey(x,z);
+      if(!walls.cells.has(k)) walls.cells.set(k,{edge,projection:projection??(cross==='x'?1:2)});
+    };
+    const shoulder=(side:number,offset:number)=>{
+      const x=r.x+(r.axis==='x'?offset:side),z=r.z+(r.axis==='x'?side:offset);
+      return walls.get(edgeKey({x,z,axis:cross}));
+    };
+    if(taper.left){
+      const diag=r.down===-1;
+      for(let u0=-3;u0<-2+taper.left;u0++) setSplit(-1,u0,diag);
+      for(let d0=0;d0<run;d0++) setSplit(d0,-3,diag);
+      const near=shoulder(-2,2*r.down),far=shoulder(-2,6*r.down);
+      for(let d0=0;d0<run;d0++){
+        const {min}=spanAt(taper,d0);
+        for(let u0=-2;u0<min-1e-6;u0++) fillCell(d0,u0,d0<4?near:(far??near));
+      }
+      if(taper.left===2){
+        const adj=cell(-1,-1);
+        const ref=walls.cells.get(cellKey(adj.x,adj.z));
+        fillCell(-1,0,ref?.edge??shoulder(-2,-2*r.down)??near,ref?.projection);
+      }
+    }
+    if(taper.right){
+      const diag=r.down===1;
+      for(let u0=2-taper.right;u0<=2;u0++) setSplit(-1,u0,diag);
+      for(let d0=0;d0<run;d0++) setSplit(d0,2,diag);
+      const near=shoulder(2,2*r.down),far=shoulder(2,6*r.down);
+      for(let d0=0;d0<run;d0++){
+        const {max}=spanAt(taper,d0);
+        for(let u0=Math.floor(max+1e-6);u0<2;u0++) fillCell(d0,u0,d0<4?near:(far??near));
+      }
+      if(taper.right===2){
+        const adj=cell(-1,0);
+        const ref=walls.cells.get(cellKey(adj.x,adj.z));
+        fillCell(-1,-1,ref?.edge??shoulder(2,-2*r.down)??near,ref?.projection);
+      }
     }
   }
   return walls;

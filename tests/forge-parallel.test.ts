@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRegion,compileRegion,serializeRegion,parseRegion,sizes } from '../src/forge/region.ts';
-import { anchorRamp,rampBox,rampBounds } from '../src/forge/ramp.ts';
+import { anchorRamp,rampBox,rampBounds,run,spanAt } from '../src/forge/ramp.ts';
 import { Editor,Stroke,withRamp } from '../src/forge/edit.ts';
-import { rampAt,materialAt,surfacePixels,measureTop } from '../src/forge/terrain.ts';
+import { rampAt,materialAt,surfacePixels,measureTop,wallAt } from '../src/forge/terrain.ts';
 import { textureId } from '../src/forge/custom.ts';
 import { terraceGrid } from '../src/rendering/terrace-grid.js';
 
@@ -211,4 +211,99 @@ test('Corte diagonal desloca a passagem e recusa um topo com apenas um metro',()
   assert.equal(field.rampMask(1,.5),0);
   assert.equal(field.rampMask(2.5,.5),1);
   assert.equal(field.rampMask(1,4),1);
+});
+
+test('Junções adaptativas alinham os dois lados, eliminam fragmentos e permitem pintar todas as escarpas',()=>{
+  const checkJunction=(setup:(s:ReturnType<typeof createRegion>)=>void,checkIntrusion=true)=>{
+    const s=createRegion(32);
+    s.spawns[0]={...s.spawns[0]!,x:-12,z:-12};
+    s.cliff='a';
+    setup(s);
+    const compiled=compileRegion(s);
+    const stroke=new Stroke(s);
+    for(const w of compiled.walls.values()){
+      stroke.previous=undefined;
+      stroke.color({x:w.x,z:w.z},'cliff','earth',1);
+    }
+    const reopened=parseRegion(serializeRegion(stroke.draft));
+    const pixels=surfacePixels(reopened.source);
+    const width=reopened.source.size;
+    for(const [idx,r] of reopened.source.ramps.entries()){
+      const taper=reopened.tapers[idx]!;
+      const {min,max}=spanAt(taper,0);
+      for(let z=r.z-6;z<=r.z+6;z+=.25) for(let x=r.x-6;x<=r.x+6;x+=.25){
+        if(Math.abs(x)>=16 || Math.abs(z)>=16) continue;
+        const along=(r.axis==='x'?x-r.x:z-r.z)*(r.down??1);
+        if(Math.abs(along-run)<=1e-6) continue;
+        if(reopened.field.slope(x,z)<=.1 || rampAt(reopened.source,{x,z},reopened.base)) continue;
+        assert.ok(wallAt(reopened.walls,{x,z}),`Escarpa sem seleção em (${x},${z})`);
+        assert.equal(materialAt(reopened.source,'cliff',{x,z},reopened.walls,reopened.base),'earth');
+        const ix=Math.floor(x+16),iz=Math.floor(z+16);
+        assert.equal(pixels[(iz*width+ix)*4+1],255,`Fragmento padrão em (${x},${z})`);
+        if(checkIntrusion && along<0 && along>-1){
+          const u=r.axis==='x'?z-r.z:x-r.x;
+          assert.ok(u<=min+1e-4 || u>=max-1e-4,`Invasão triangular em (${x},${z})`);
+        }
+      }
+    }
+    const mesh=terraceGrid(reopened.field,16),pos=mesh.getAttribute('position');
+    const indices=mesh.index!.array;
+    let area=0;
+    for(let i=0;i<indices.length;i+=3){
+      const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
+      const det=(pos.getX(b)-pos.getX(a))*(pos.getY(c)-pos.getY(a))-
+        (pos.getX(c)-pos.getX(a))*(pos.getY(b)-pos.getY(a));
+      assert.ok(det>0);
+      area+=det/2;
+    }
+    assert.equal(area,1024);
+    mesh.dispose();
+  };
+
+  // Patamar 1x1 nos quatro sentidos e dois contornos.
+  for(const contours of ['square','diagonal'] as const) for(const r of [
+    {x:4,z:2,axis:'x' as const,down:1 as const},{x:0,z:2,axis:'x' as const,down:-1 as const},
+    {x:2,z:4,axis:'z' as const,down:1 as const},{x:2,z:0,axis:'z' as const,down:-1 as const},
+  ]) checkJunction(s=>{ s.contours=contours; s.levels[4]![4]=3; s.ramps.push(r); });
+
+  // Patamar 2x2 espelhado e rotacionado nos dois extremos de cada face.
+  for(const contours of ['square','diagonal'] as const) for(const r of [
+    {x:4,z:-2,axis:'x' as const,down:1 as const},{x:4,z:2,axis:'x' as const,down:1 as const},
+    {x:-4,z:-2,axis:'x' as const,down:-1 as const},{x:-4,z:2,axis:'x' as const,down:-1 as const},
+    {x:-2,z:4,axis:'z' as const,down:1 as const},{x:2,z:4,axis:'z' as const,down:1 as const},
+    {x:-2,z:-4,axis:'z' as const,down:-1 as const},{x:2,z:-4,axis:'z' as const,down:-1 as const},
+  ]) checkJunction(s=>{
+    s.contours=contours;
+    s.levels[3]![3]=s.levels[3]![4]=s.levels[4]![3]=s.levels[4]![4]=3;
+    s.ramps.push(r);
+  });
+
+  // Rampas paralelas contíguas no patamar 2x2.
+  checkJunction(s=>{
+    s.contours='diagonal';
+    s.levels[3]![3]=s.levels[3]![4]=s.levels[4]![3]=s.levels[4]![4]=3;
+    s.ramps.push({x:4,z:-2,axis:'x',down:1},{x:4,z:2,axis:'x',down:1});
+  });
+
+  // Recuos assimétricos extremos (2 m em um lado) com corte diagonal.
+  checkJunction(s=>{
+    s.contours='diagonal';
+    s.levels[3]![3]=s.levels[4]![3]=s.levels[4]![4]=s.levels[5]![3]=s.levels[5]![4]=3;
+    s.ramps.push({x:4,z:2,axis:'x',down:1});
+  },false);
+  checkJunction(s=>{
+    s.contours='diagonal';
+    s.levels[2]![3]=s.levels[2]![4]=s.levels[3]![3]=s.levels[3]![4]=s.levels[4]![3]=3;
+    s.ramps.push({x:4,z:-2,axis:'x',down:1});
+  },false);
+  checkJunction(s=>{
+    s.contours='diagonal';
+    s.levels[3]![4]=s.levels[4]![3]=s.levels[4]![4]=s.levels[5]![3]=s.levels[5]![4]=3;
+    s.ramps.push({x:-4,z:2,axis:'x',down:-1});
+  },false);
+  checkJunction(s=>{
+    s.contours='diagonal';
+    s.levels[2]![3]=s.levels[2]![4]=s.levels[3]![3]=s.levels[3]![4]=s.levels[4]![4]=3;
+    s.ramps.push({x:-4,z:-2,axis:'x',down:-1});
+  },false);
 });
