@@ -9,6 +9,7 @@ import { materials } from './catalog.ts';
 import { anchorRamp } from './ramp.ts';
 import { cellKey } from './contours.ts';
 import { CatalogPanel } from './catalog-panel.ts';
+import { isEditableField, shouldTriggerDuplicateShortcut } from './transform.ts';
 import { View } from './view.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -59,6 +60,7 @@ async function initialize(){
 }
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
+let cursor: Point|undefined;
 let stroke: Stroke|undefined;
 let pan: Point|undefined;
 let pointer: number|undefined;
@@ -255,6 +257,7 @@ function candidate(p:Point){
 }
 
 function hover(p?:Point) {
+  cursor=p;
   status(p);
   if(tool==='catalog'){panel.hover(p);return;}
   if(!p) {view.highlight(); if(stroke) stroke.previous=undefined; return;}
@@ -574,7 +577,11 @@ function setup() {
     if(!editor || busy() || document.querySelector('dialog[open]')) return;
     if(e.target instanceof HTMLInputElement && e.target.type==='range' && e.key.startsWith('Arrow')) return;
     if(tool==='catalog' && e.key==='Escape'){panel.cancel();return;}
-    if(e.target instanceof HTMLInputElement && e.target.closest('#catalog')) return;
+    if(shouldTriggerDuplicateShortcut(e,window.getSelection()?.toString()??'')){
+      if(panel.duplicateSelection(cursor)) e.preventDefault();
+      return;
+    }
+    if(isEditableField(e.target)) return;
     if(e.key==='Delete' && view.selection.size){panel.deleteSelection();return;}
     const k=e.key.toLowerCase();
     if(e.ctrlKey || e.metaKey) {

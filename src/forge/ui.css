@@ -144,6 +144,11 @@ dialog strong{display:block;margin-bottom:20px}
 #deleteAsset{width:100%;color:#ffaaa4;justify-content:center;margin-top:5px}
 #assetPoint{font-variant-numeric:tabular-nums;color:#8dd8b3}
 #assetPoint.invalid{color:#ffaaa4}
+.slider-field{display:flex;align-items:center;gap:6px;margin:4px 0 10px}
+#catalog .slider-field input[type=range]{flex:1;min-width:0;margin:0;cursor:pointer}
+#catalog .slider-field input[type=number]{width:66px;flex:none;margin:0;padding:6px 7px;text-align:right;font-variant-numeric:tabular-nums}
+#catalog .slider-field input:disabled{opacity:.38;cursor:default}
+#catalog .field-hint{margin:-6px 0 10px;font-size:11px;color:var(--gold)}
 
 #groupStatus{font-size:12px;color:#8dd8b3}
 #groupStatus.invalid{color:#ff9683}

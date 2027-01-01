@@ -64,7 +64,7 @@
       <p id="help"></p>
       <div id="multi" hidden>
         <p id="countSelected" role="status"></p>
-        <div id="groupActions" class="choices"><button id="moveMany">Mover</button><button id="copyMany">Duplicar</button></div>
+        <div id="groupActions" class="choices"><button id="moveMany">Mover</button><button id="copyMany" title="Ctrl + C">Duplicar</button></div>
         <p id="groupStatus" role="status"></p>
         <button id="deleteMany">Excluir seleção · Del</button>
       </div>
@@ -99,11 +99,18 @@
         <div class="choices"><button id="placeAsset">Posicionar</button><button id="pickAsset">Selecionar</button></div>
         <p id="assetPoint" role="status"></p>
         <label for="assetScale">Escala (10% a 500%)</label>
-        <input id="assetScale" type="number" step="1">
-        <label for="assetYaw">Orientação (°)</label>
-        <input id="assetYaw" type="number" step="1" min="-360" max="360">
+        <div class="slider-field">
+          <input id="assetScaleRange" type="range" min="10" max="500" step="1" aria-label="Controle deslizante de escala">
+          <input id="assetScale" type="number" min="10" max="500" step="1">
+        </div>
+        <label for="assetYaw">Orientação (0° a 360°)</label>
+        <div class="slider-field">
+          <input id="assetYawRange" type="range" min="0" max="360" step="1" aria-label="Controle deslizante de orientação">
+          <input id="assetYaw" type="number" min="0" max="360" step="1">
+        </div>
+        <p id="assetYawHint" class="field-hint" hidden>Orientação fixa para este recurso.</p>
         <div id="actionsAsset" hidden>
-          <div class="choices"><button id="moveAsset">Mover</button><button id="copyAsset">Duplicar</button></div>
+          <div class="choices"><button id="moveAsset">Mover</button><button id="copyAsset" title="Ctrl + C">Duplicar</button></div>
           <button id="deleteAsset">Excluir elemento</button>
         </div>
         </div>
@@ -141,7 +148,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R1</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>

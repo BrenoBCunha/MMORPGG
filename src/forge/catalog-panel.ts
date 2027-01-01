@@ -4,13 +4,13 @@ import {allowsDetail,catalog,published,subgroupsOf,type Section} from './catalog
 import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {Point} from './terrain.ts';
+import {degreesToYaw,percentToScale,scaleToPercent,validateTransform,yawToDegrees,YAW_MAX,YAW_MIN,YAW_STEP} from './transform.ts';
 import type {View} from './view.ts';
 
 const el=(id:string)=>document.getElementById(id)!;
 const input=(id:string)=>el(id) as HTMLInputElement;
 const select=(id:string)=>el(id) as HTMLSelectElement;
 const buttons=()=>document.querySelectorAll<HTMLButtonElement>('[data-category]');
-const degrees=180/Math.PI;
 
 export class CatalogPanel {
   readonly brush:BrushPanel;
@@ -18,6 +18,7 @@ export class CatalogPanel {
   private subgroup='';
   private selected?:string;
   private repeat=false;
+  private copying=false;
   private draft?:Placement;
   private group?:PlacementGroup;
   private current=catalog[0]!;
@@ -74,21 +75,38 @@ export class CatalogPanel {
     el('deleteAsset').onclick=()=>{
       if(this.object && this.commit(removeObject(this.map.source,this.object.id))) this.select();
     };
-    for(const id of ['assetScale','assetYaw']) input(id).onchange=()=>{
-      const p=this.draft??this.object;
-      if(!p) return;
-      const scale=id==='assetScale'?input('assetScale').valueAsNumber/100:p.scale;
-      const yaw=id==='assetYaw'?input('assetYaw').valueAsNumber/degrees:p.yaw;
-      if(!input(id).checkValidity() || !Number.isFinite(scale+yaw)){
-        this.refresh();
-        el('assetPoint').textContent='Valor fora dos limites.';
-        return;
-      }
-      const next={...p,scale,yaw};
-      if(this.draft) this.draft=next;
-      else if(scale!==p.scale || yaw!==p.yaw) this.commit(placeObject(this.map.source,next));
-      this.refresh();
+    const scaleRange=input('assetScaleRange'),scaleNumber=input('assetScale');
+    const yawRange=input('assetYawRange'),yawNumber=input('assetYaw');
+    scaleRange.oninput=()=>{
+      const pct=scaleRange.valueAsNumber;
+      scaleNumber.value=String(pct);
+      scaleRange.setAttribute('aria-valuetext',pct+'%');
+      this.previewTransform('scale',pct);
     };
+    scaleRange.onchange=()=>this.commitTransform('scale',scaleRange.valueAsNumber);
+    scaleNumber.oninput=()=>{
+      const pct=scaleNumber.valueAsNumber;
+      if(percentToScale(pct,100*this.current.minScale,100*this.current.maxScale)===undefined) return;
+      scaleRange.value=String(Math.round(pct));
+      scaleRange.setAttribute('aria-valuetext',pct+'%');
+      this.previewTransform('scale',pct);
+    };
+    scaleNumber.onchange=()=>this.commitTransform('scale',scaleNumber.valueAsNumber);
+    yawRange.oninput=()=>{
+      const deg=yawRange.valueAsNumber;
+      yawNumber.value=String(deg);
+      yawRange.setAttribute('aria-valuetext',deg+'°');
+      this.previewTransform('yaw',deg);
+    };
+    yawRange.onchange=()=>this.commitTransform('yaw',yawRange.valueAsNumber);
+    yawNumber.oninput=()=>{
+      const deg=yawNumber.valueAsNumber;
+      if(degreesToYaw(deg)===undefined) return;
+      yawRange.value=String(Math.round(deg));
+      yawRange.setAttribute('aria-valuetext',deg+'°');
+      this.previewTransform('yaw',deg);
+    };
+    yawNumber.onchange=()=>this.commitTransform('yaw',yawNumber.valueAsNumber);
   }
   private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
   get selecting(){return !this.group && !this.draft && !this.brush.mode;}
@@ -143,10 +161,113 @@ export class CatalogPanel {
     else this.refresh();
     if(ids.size && !this.active) this.activate();
   }
+  private updateAssetInfo(scale:number,decorative?:boolean){
+    const m=this.current;
+    const dims=m.xyz.map(x=>(x*scale).toFixed(2)).join(' × ')+' m';
+    const detail=m.category==='tree'
+      ? m.subgroup+' · Tronco e altura '+dims
+      : m.category==='plant'
+        ? m.subgroup+' · '+dims+' · Sem colisão'
+        : dims;
+    el('assetInfo').textContent=m.render+' · '+detail+(m.rotation==='fixed'?' · Orientação fixa':'');
+    if(m.section==='prop') el('assetInfo').textContent+=decorative?' · Decorativo, sem colisão':' · Sólido, com colisão';
+  }
+  private parseTransform(kind:'scale'|'yaw',raw:number){
+    if(kind==='scale'){
+      const scale=percentToScale(raw,100*this.current.minScale,100*this.current.maxScale);
+      return scale===undefined?undefined:{scale};
+    }
+    if(this.current.rotation==='fixed') return undefined;
+    const yaw=degreesToYaw(raw);
+    return yaw===undefined?undefined:{yaw};
+  }
+  private previewTransform(kind:'scale'|'yaw',raw:number){
+    const p=this.draft??this.object;
+    if(!p) return;
+    const delta=this.parseTransform(kind,raw);
+    if(!delta) return;
+    const next:Placement={...p,...delta};
+    this.updateAssetInfo(next.scale,next.decorative);
+    if(this.draft){
+      this.draft=next;
+      this.hover();
+      return;
+    }
+    const status=el('assetPoint');
+    if(next.scale===p.scale && next.yaw===p.yaw){
+      this.view.models.show();
+      this.view.models.mark(p,0x60ccff);
+      status.classList.remove('invalid');
+      status.textContent='X '+p.x.toFixed(2)+' · Z '+p.z.toFixed(2)+' · '+this.map.field.height(p.x,p.z).toFixed(2)+' m';
+      return;
+    }
+    const {error}=validateTransform(this.map,p,delta);
+    this.view.models.show(next,error);
+    status.classList.toggle('invalid',!!error);
+    status.textContent=error || ('X '+next.x.toFixed(2)+' · Z '+next.z.toFixed(2)+' · '+this.map.field.height(next.x,next.z).toFixed(2)+' m');
+  }
+  private commitTransform(kind:'scale'|'yaw',raw:number){
+    const p=this.draft??this.object;
+    if(!p) return;
+    const status=el('assetPoint');
+    if(kind==='yaw' && this.current.rotation==='fixed'){
+      this.refresh();
+      status.classList.add('invalid');
+      status.textContent='Orientação fixa para esta captura.';
+      return;
+    }
+    const delta=this.parseTransform(kind,raw);
+    if(!delta){
+      this.refresh();
+      status.classList.add('invalid');
+      status.textContent='Valor fora dos limites.';
+      return;
+    }
+    const next:Placement={...p,...delta};
+    if(this.draft){
+      this.draft=next;
+      this.refresh();
+      return;
+    }
+    if(next.scale===p.scale && next.yaw===p.yaw){
+      this.refresh();
+      return;
+    }
+    const {error}=validateTransform(this.map,p,delta);
+    if(error){
+      this.refresh();
+      status.classList.add('invalid');
+      status.textContent=error;
+      return;
+    }
+    const ok=this.commit(placeObject(this.map.source,next));
+    this.refresh();
+    if(!ok){
+      status.classList.add('invalid');
+      status.textContent='Alteração inválida; propriedades anteriores preservadas.';
+    }
+  }
+  duplicateSelection(point?:Point){
+    if(this.brush.mode) return false;
+    if(this.view.selection.size>1){
+      this.stopGroup();
+      this.group=new PlacementGroup(this.map,this.view.selection,true);
+      this.refresh();
+      if(point) this.previewGroup(point);
+      return true;
+    }
+    if(this.object && !this.draft){
+      this.start(this.object,true);
+      if(point) this.hover(point);
+      return true;
+    }
+    return false;
+  }
   private start(p?:Placement,copy=false){
     this.stopBrush();
     this.view.selection.clear();
     this.repeat=!p;
+    this.copying=copy;
     this.selected=p && !copy?p.id:undefined;
     this.draft={asset:this.current.id,x:0,z:0,scale:this.current.scale,yaw:this.current.orientation,...p,
       id:this.selected??crypto.randomUUID()};
@@ -155,6 +276,7 @@ export class CatalogPanel {
   private select(p?:Placement){
     this.stopBrush();
     this.repeat=false;
+    this.copying=false;
     this.draft=undefined;
     this.selected=p?.id;
     this.view.selection=new Set(p?[p.id]:[]);
@@ -170,6 +292,7 @@ export class CatalogPanel {
     this.stopBrush();
     this.view.selection.clear();
     this.repeat=false;
+    this.copying=false;
     this.draft=undefined;
     this.selected=undefined;
     this.active=false;
@@ -249,7 +372,7 @@ export class CatalogPanel {
     if(!this.active || count>1){
       if(count>1){
         el('tool').textContent='Seleção múltipla';
-        el('help').textContent='Shift adiciona · Esc limpa · Del exclui';
+        el('help').textContent='Shift adiciona · Ctrl+C duplica · Esc limpa · Del exclui';
         if(this.group){
           el('tool').textContent=this.group.copy?'Duplicar seleção':'Mover seleção';
           el('help').textContent='Verde permite confirmar. Vermelho indica impedimento. Esc cancela.';
@@ -271,27 +394,33 @@ export class CatalogPanel {
     this.list();
     const p=this.draft??this.object;
     const s=p?.scale??1;
-    el('tool').textContent=this.draft?(this.selected?'Mover':'Posicionar'):'Selecionar';
-    el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique ou arraste para selecionar. Shift adiciona.';
-    const dims=m.xyz.map(x=>(x*s).toFixed(2)).join(' × ')+' m';
-    const detail=m.category==='tree'
-      ? m.subgroup+' · Tronco e altura '+dims
-      : m.category==='plant'
-        ? m.subgroup+' · '+dims+' · Sem colisão'
-        : dims;
-    el('assetInfo').textContent=m.render+' · '+detail+(m.rotation==='fixed'?' · Orientação fixa':'');
+    el('tool').textContent=this.draft?(this.copying?'Duplicar':this.selected?'Mover':'Posicionar'):'Selecionar';
+    el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique ou arraste para selecionar. Shift adiciona. Ctrl+C duplica.';
+    this.updateAssetInfo(s,p?.decorative);
     el('detailOption').hidden=!allowsDetail(m.id);
     input('decoration').checked=!!p?.decorative;
     input('decoration').disabled=!p;
-    if(m.section==='prop') el('assetInfo').textContent+=p?.decorative?' · Decorativo, sem colisão':' · Sólido, com colisão';
     el('assetInfo').title=m.author+' · '+m.origin+' · '+m.license;
-    const scale=input('assetScale'),yaw=input('assetYaw');
-    scale.min=String(100*m.minScale);
-    scale.max=String(100*m.maxScale);
-    scale.value=String(Number((100*s).toFixed(4)));
-    scale.disabled=!p;
-    yaw.value=String(Number(((p?.yaw??0)*degrees).toFixed(4)));
-    yaw.disabled=!p || m.rotation==='fixed';
+    const scaleRange=input('assetScaleRange'),scale=input('assetScale');
+    const yawRange=input('assetYawRange'),yaw=input('assetYaw');
+    const minPct=String(100*m.minScale),maxPct=String(100*m.maxScale);
+    const scaleValue=scaleToPercent(s);
+    scaleRange.min=scale.min=minPct;
+    scaleRange.max=scale.max=maxPct;
+    scaleRange.value=String(Math.round(scaleValue));
+    scale.value=String(scaleValue);
+    scaleRange.setAttribute('aria-valuetext',scaleValue+'%');
+    scaleRange.disabled=scale.disabled=!p;
+    const fixedYaw=m.rotation==='fixed';
+    const yawValue=fixedYaw?0:yawToDegrees(p?.yaw??0);
+    yawRange.min=yaw.min=String(YAW_MIN);
+    yawRange.max=yaw.max=String(YAW_MAX);
+    yawRange.step=yaw.step=String(YAW_STEP);
+    yawRange.value=String(Math.round(yawValue));
+    yaw.value=String(yawValue);
+    yawRange.setAttribute('aria-valuetext',yawValue+'°');
+    yawRange.disabled=yaw.disabled=!p || fixedYaw;
+    el('assetYawHint').hidden=!fixedYaw;
     el('actionsAsset').hidden=!this.object || !!this.draft;
     el('placeAsset').setAttribute('aria-pressed',String(!!this.draft));
     el('pickAsset').setAttribute('aria-pressed',String(!this.draft));
