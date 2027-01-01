@@ -155,7 +155,7 @@ export class ForgeAssets {
         if(!resource) return;
         if(this.cache.get(id)!==entry){resource.dispose();return;}
         entry.resource=resource;
-        this.rebuild();
+        this.rebuild(id);
         return resource.thumbnail;
       }).catch(e=>{
         if(this.cache.get(id)!==entry) return;
@@ -199,14 +199,34 @@ export class ForgeAssets {
     for(const id of needed) this.acquire(id);
     this.rebuild();
   }
-  rebuild(){
+  indexed=new Set();
+  updateSectors(objects){
+    const next=new Set(objects);
+    const dirty=new Set();
+    const visit=(o,add)=>{
+      const {area}=footprint(o);
+      const hx=Math.max(.3,area.width/2),hz=Math.max(.3,area.depth/2);
+      for(let gx=Math.floor((o.x-hx)/SECTOR);gx<=Math.floor((o.x+hx)/SECTOR);gx++){
+        for(let gz=Math.floor((o.z-hz)/SECTOR);gz<=Math.floor((o.z+hz)/SECTOR);gz++){
+          const key=sectorKey(gx,gz);
+          if(!add){dirty.add(key);continue;}
+          let list=this.sectors.get(key);
+          if(!list){list=[];this.sectors.set(key,list);}
+          list.push(o);
+        }
+      }
+    };
+    for(const o of this.indexed) if(!next.has(o)) visit(o,false);
+    for(const key of dirty){
+      const keep=this.sectors.get(key).filter(o=>next.has(o));
+      if(keep.length) this.sectors.set(key,keep);
+      else this.sectors.delete(key);
+    }
+    for(const o of next) if(!this.indexed.has(o)) visit(o,true);
+    this.indexed=next;
+  }
+  updateShade(){
     const size=this.map.source.size;
-    const ctx=this.ao.image.getContext('2d');
-    ctx.globalCompositeOperation='source-over';
-    ctx.fillStyle='white';
-    ctx.fillRect(0,0,1024,1024);
-    ctx.globalCompositeOperation='darken';
-
     const sctx=this.shade.image.getContext('2d');
     sctx.setTransform(1,0,0,1,0,0);
     sctx.globalCompositeOperation='source-over';
@@ -216,20 +236,10 @@ export class ForgeAssets {
     sctx.setTransform(k,0,0,k,512,512);
     sctx.globalCompositeOperation='lighten';
 
-    this.sectors.clear();
+    this.updateSectors(this.map.source.objects.filter(o=>published.has(o.asset)));
     for(const o of this.map.source.objects){
       const item=published.get(o.asset);
       if(!item) continue;
-      const {area}=footprint(o);
-      const hx=Math.max(.3,area.width/2),hz=Math.max(.3,area.depth/2);
-      for(let gx=Math.floor((o.x-hx)/SECTOR);gx<=Math.floor((o.x+hx)/SECTOR);gx++){
-        for(let gz=Math.floor((o.z-hz)/SECTOR);gz<=Math.floor((o.z+hz)/SECTOR);gz++){
-          const key=sectorKey(gx,gz);
-          let list=this.sectors.get(key);
-          if(!list){list=[];this.sectors.set(key,list);}
-          list.push(o);
-        }
-      }
       if(item.category==='tree'){
         sctx.save();
         sctx.translate(o.x,o.z);
@@ -256,9 +266,21 @@ export class ForgeAssets {
       }
     }
 
+    this.shade.needsUpdate=true;
+  }
+  rebuild(loaded){
+    const {size,objects}=this.map.source;
+    const ctx=this.ao.image.getContext('2d');
+    if(!loaded){
+      this.updateShade();
+      ctx.globalCompositeOperation='source-over';
+      ctx.fillStyle='white';
+      ctx.fillRect(0,0,1024,1024);
+    }
+    ctx.globalCompositeOperation='darken';
     for(const [id,{resource}] of this.cache){
-      if(!resource) continue;
-      const rows=this.map.source.objects.filter(o=>o.asset===id);
+      if(!resource || (loaded && loaded!==id)) continue;
+      const rows=objects.filter(o=>o.asset===id);
       for(const p of rows) if(resource.contact)
         contactImage(ctx,resource.contact,size,p.x,p.z,p.scale);
       for(const part of resource.parts){
@@ -279,8 +301,7 @@ export class ForgeAssets {
       }
     }
     this.ao.needsUpdate=true;
-    this.shade.needsUpdate=true;
-    this.instances();
+    this.instances(loaded?new Set([loaded]):undefined);
   }
   instances(changed){
     const matrix=new Matrix4();

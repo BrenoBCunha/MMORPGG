@@ -6,8 +6,8 @@ import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
 import { diagonalLip, flatLevel, lip, measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
-import { assets, materials, validScales, type TileScale } from './catalog.ts';
-import { footprint, obstruction, overlaps, type Placement } from './placement.ts';
+import { published, assets, materials, validScales, type TileScale } from './catalog.ts';
+import { PlacementIndex, footprint, obstruction, overlaps, type Placement } from './placement.ts';
 
 export const sizes = [8, 16, 32, 64, 128, 256];
 export type ForgeSource = {
@@ -23,6 +23,7 @@ export type ForgeSource = {
   ramps: (RampAnchor & { material?: string; paint?: string; fine?: string[] })[];
   walls?: Wall[];
   objects: Placement[];
+  cleared?:string[];
   vegetation: (Rect & { asset: string; count: number })[];
   exclusions: Rect[]; blocked: Rect[];
   start: string; spawns: Spawn[];
@@ -182,6 +183,7 @@ export function compileRegion(input: unknown) {
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
   const approaches: Rect[]=[];
+  const indexObjects=new PlacementIndex();
   const site={size,lanes,blocks:field.blocks,spawns,blocked};
   const ids = new Set(spawns.map(s => s.id));
   function place(p: Placement, generated: boolean) {
@@ -190,8 +192,13 @@ export function compileRegion(input: unknown) {
       (asset.rotation === 'free' || p.yaw === 0), 'Asset ou transformação inválida');
     const {area,boxes,approaches:doors}=footprint(p);
     if(!generated){
-      const reason=obstruction(p,site,objects);
+      check(inside(area),'Objeto fora dos limites do mapa.');
+      const nearby=indexObjects.near(p);
+      const reason=obstruction(p,site,nearby);
       check(!reason,reason);
+      // Recursos antigos sem apresentação ainda devem respeitar os objetos publicados.
+      if(!published.has(p.asset)) for(const other of nearby) check(!obstruction(other,site,[p]),'Conflito de implantação.');
+      indexObjects.add(p);
       approaches.push(...doors);
     }else if(!inside(area) || lanes.some(b=>overlaps(area,b)) || field.blocks.some(b=>overlaps(area,b))) return false;
     if (generated && (approaches.some(b=>overlaps(area,b)) || exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
@@ -219,6 +226,14 @@ export function compileRegion(input: unknown) {
       place({ id, asset: area.asset, x: area.x+(random()-.5)*area.width,
         z: area.z+(random()-.5)*area.depth, scale: .8+random()*.4, yaw: 0 }, true);
     }
+  }
+  // Supressão depois do sorteio v1 para preservar vizinhos e sequência de colisões.
+  if(source.cleared!==undefined){
+    check(Array.isArray(source.cleared) && source.cleared.every(id=>typeof id==='string' && /^veg:[0-9]+:[0-9]+$/.test(id)
+      && !ids.has(id)), 'Supressão de vegetação inválida.');
+    const hidden=new Set(source.cleared);
+    for(let i=placements.length-1;i>=objects.length;i--) if(hidden.has(placements[i]!.id)) placements.splice(i,1);
+    for(let i=solids.length-1;i>=0;i--) if(hidden.has(solids[i]!.id.slice(4,solids[i]!.id.lastIndexOf(':')))) solids.splice(i,1);
   }
   const region = loadRegion({ schemaVersion: 1, halfSize: edge, id: source.id, name: source.name,
     objects: solids, exits: [], spawns, start: source.start }, prototype.player.radius, [...field.blocks,...blocked]);
@@ -258,7 +273,7 @@ export function serializeRegion(source: ForgeSource) {
   compileRegion(source);
   // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
   return JSON.stringify(compact(source), [
-    'version','id','name','size','seed','contours','levels','ground','cliff','ramps','joins','objects','vegetation',
+    'version','id','name','size','seed','contours','levels','ground','cliff','ramps','joins','objects','vegetation','cleared',
     'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','downZ','asset','scale',
     'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);

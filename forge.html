@@ -67,6 +67,28 @@
         <button id="deleteMany">Excluir seleção · Del</button>
       </div>
       <div id="catalog" hidden>
+        <div id="vegModes" class="choices">
+          <button id="individual">Individual</button><button id="plant">Plantar</button><button id="erase">Apagar</button>
+        </div>
+        <div id="vegetationBrush" hidden>
+          <label>Diâmetro (m)<input id="diameter" type="number" min="4" max="64" value="16"></label>
+          <div id="plantOptions">
+            <label>Densidade (%)<input id="density" type="number" min="0" max="100" value="70"></label>
+            <label>Escala (%)<input id="baseScale" type="number" min="10" max="500" value="100"></label>
+            <label>Variação (±%)<input id="variation" type="number" min="0" max="100" value="20"></label>
+            <label>Distância (m)<input id="spacing" type="number" min="0" max="64" step="0.1" value="2"></label>
+            <label><input type="checkbox" id="protectPaths" checked> Preservar caminhos</label>
+            <details><summary>Materiais protegidos</summary><div id="paths"></div></details>
+          </div>
+          <label id="eraseOptions"><input type="checkbox" id="eraseAll" checked> Apagar todas as espécies</label>
+          <div id="species">
+            <button id="forest">Floresta de Pinávia · 80/20</button>
+            <p>Espécies e pesos relativos</p>
+            <div id="weights"></div>
+          </div>
+          <p id="brushStatus" role="status"></p>
+        </div>
+        <div id="singleAsset">
         <input type="search" id="findAsset" placeholder="Pesquisar nesta categoria" aria-label="Pesquisar recursos">
         <select id="filterSubgroup" aria-label="Subcategoria" hidden></select>
         <div id="choicesAsset"></div>
@@ -80,6 +102,7 @@
         <div id="actionsAsset" hidden>
           <div class="choices"><button id="moveAsset">Mover</button><button id="copyAsset">Duplicar</button></div>
           <button id="deleteAsset">Excluir elemento</button>
+        </div>
         </div>
       </div>
       <div id="brush">
@@ -115,7 +138,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3c</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3d</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -170,6 +193,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="grove" data-icon="tree">Bosque · M2.7.3d</button>
     <button id="vegetation" data-icon="tree">Vegetação · M2.7.3c</button>
     <button id="structures" data-icon="cube">Estruturas · M2.7.3b</button>
     <button id="implantation" data-icon="cube">Implantação · M2.7.3a</button>

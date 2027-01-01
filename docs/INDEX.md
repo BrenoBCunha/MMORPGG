@@ -18,6 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.7.3d]] — seleção múltipla, pincel de vegetação, borracha, demonstração e ensaios de escala.
 - [[M2.7.3c]] — vegetação individual em cinco subcategorias, colisões por tronco e demonstração de 64 m.
 - [[M2.7.3b]] — oito estruturas, implantação contínua, escala e demonstração de 64 m.
 - [[M2.7.3a]] — catálogo, implantação, validação de objetos e demonstração de 32 m.

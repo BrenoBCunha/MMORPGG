@@ -52,6 +52,7 @@ export class View {
   private rampPreview?:{key:string;original?:Floor['geometry']};
   private clearFloor = () => {};
   readonly guides=document.createElement('canvas');
+  brush?:{p:Point;radius:number;erase:boolean};
   selection=new Set<string>();
   marquee?:{x:number;y:number;w:number;h:number};
   private overlay = document.createElement('canvas');
@@ -486,6 +487,23 @@ export class View {
         ctx.moveTo(p.x+5,p.y);
         ctx.arc(p.x,p.y,5,0,Math.PI*2);
       }
+      ctx.fill();ctx.stroke();
+    }
+    if(this.brush){
+      const {p,radius,erase}=this.brush;
+      const half=this.map.source.size/2;
+      ctx.beginPath();
+      for(let i=0;i<=96;i++){
+        const angle=i*Math.PI/48;
+        const x=p.x+radius*Math.cos(angle),z=p.z+radius*Math.sin(angle);
+        const limit=(v:number)=>Math.max(-half+.001,Math.min(half-.001,v));
+        const q=this.projectPoint(limit(x),limit(z));
+        ctx.lineTo(q.x,q.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle=erase?'#ff665533':'#79ff9533';
+      ctx.strokeStyle=erase?'#ff8575':'#a4ffb6';
+      ctx.lineWidth=2;
       ctx.fill();ctx.stroke();
     }
     const r=this.marquee;

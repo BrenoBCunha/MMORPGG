@@ -309,6 +309,7 @@ function finish(cancel=false) {
   stroke=undefined;
   pan=undefined;
   pointer=undefined;
+  if(panel.brush.drawing) panel.finishBrush(cancel);
   if(!drawing) return;
   if(cancel || !drawing.changed) {
     if(tool==='material') {
@@ -334,6 +335,7 @@ function bindView() {
     else if(e.button!==0) return;
     else if(tool==='select' || (tool==='catalog' && panel.selecting)) anchor=view.screenPoint(e);
     else if(!p) return;
+    else if(tool==='catalog' && panel.brush.mode) panel.brush.begin(p);
     else if(tool==='catalog' && panel.click(p)) return;
     else if(tool==='material' && e.altKey) {
       const id=materialAt(editor.map.source,mode,p,editor.map.walls,editor.map.base);
@@ -398,7 +400,7 @@ function bindView() {
       }
       info();
     }
-    if(stroke) hover(view.pick(e));
+    if(stroke || panel.brush.drawing) hover(view.pick(e));
     finish();
   };
   host.onlostpointercapture=host.onpointercancel=e=>{ if(e.pointerId===pointer) finish(true); };
@@ -554,6 +556,7 @@ function setup() {
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('grove').onclick=()=>{dialog('load').close();void replace(()=>example('bosque-273d'));};
   button('vegetation').onclick=()=>{dialog('load').close();void replace(()=>example('vegetacao-273c'));};
   button('structures').onclick=()=>{dialog('load').close();void replace(()=>example('estruturas-273b'));};
   button('implantation').onclick=()=>{dialog('load').close();void replace(()=>example('implantacao-273a'));};
@@ -565,6 +568,7 @@ function setup() {
     if(editor?.dirty){e.preventDefault();e.returnValue=true;}
   });
   window.addEventListener('keydown',e=>{
+    if(panel.brush.drawing && e.key==='Escape'){finish(true);return;}
     if(anchor && e.key==='Escape'){finish(true);panel.cancel();return;}
     if(!editor || busy() || document.querySelector('dialog[open]')) return;
     if(e.target instanceof HTMLInputElement && e.target.type==='range' && e.key.startsWith('Arrow')) return;

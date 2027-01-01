@@ -144,3 +144,15 @@ dialog strong{display:block;margin-bottom:20px}
 #deleteAsset{width:100%;color:#ffaaa4;justify-content:center;margin-top:5px}
 #assetPoint{font-variant-numeric:tabular-nums;color:#8dd8b3}
 #assetPoint.invalid{color:#ffaaa4}
+
+#vegModes{display:grid;grid-template-columns:1.2fr 1fr 1fr;margin:8px 0}
+#vegModes button{padding:6px 2px;font-size:11px;justify-content:center}
+#vegetationBrush label{display:flex;align-items:center;gap:5px;font-size:12px}
+#vegetationBrush input[type=number]{width:65px;margin:3px 0 3px auto;padding:5px}
+#vegetationBrush input[type=checkbox]{width:16px;height:16px;flex:none}
+#vegetationBrush summary{cursor:pointer;color:var(--gold);font-size:12px}
+#weights,#paths{max-height:210px;overflow:auto}
+#weights label{border-bottom:1px solid var(--line)}
+#weights input[type=number]{width:53px}
+#forest{width:100%;margin:10px 0 5px;font-size:12px}
+#brushStatus{color:var(--gold)}

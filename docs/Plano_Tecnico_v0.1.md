@@ -194,8 +194,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R3.3]] — Rampas diagonais experimentais | Homologada integralmente | Relevo encerrado. Quatro sentidos no contorno B, prévia, largura adaptativa e navegação. Conexões mistas indisponíveis |
 | [[M2.7.3a]] — Catálogo e sistema de implantação | Homologada | Catálogo compartilhado, edição contínua, navegação e três peças de Pinávia |
 | [[M2.7.3b]] — Construções e estruturas | Homologada definitivamente | Oito estruturas, posicionamento contínuo e escala de 10% a 500% nas três categorias |
-| [[M2.7.3c]] — Vegetação individual | Aguarda homologação | Doze espécies em cinco subcategorias, colisões por tronco, vegetação baixa livre, agrupamento por setores e demonstração de 64 m |
-| M2.7.3d — Pincel de vegetação | Planejada | Após M2.7.3c |
+| [[M2.7.3c]] — Vegetação individual | Homologada | Doze espécies em cinco subcategorias, colisões por tronco, vegetação baixa livre, agrupamento por setores e demonstração de 64 m |
+| [[M2.7.3d]] — Seleção múltipla e pincel de vegetação | Aguarda homologação | d.1 seleção por retângulo e exclusão coletiva · d.2 plantio e borracha por gesto |
 | M2.7.3e — Objetos e decoração | Planejada | Após M2.7.3d |
 | M2.7.3f — Integração e validação geral | Planejada | Após M2.7.3e |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |

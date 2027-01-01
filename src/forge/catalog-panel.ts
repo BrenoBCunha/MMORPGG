@@ -1,3 +1,4 @@
+import {BrushPanel} from './brush-panel.ts';
 import {catalog,published,subgroupsOf,type Section} from './catalog.ts';
 import {placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
@@ -11,6 +12,7 @@ const buttons=()=>document.querySelectorAll<HTMLButtonElement>('[data-category]'
 const degrees=180/Math.PI;
 
 export class CatalogPanel {
+  readonly brush:BrushPanel;
   private section:Section='tree';
   private subgroup='';
   private selected?:string;
@@ -25,6 +27,13 @@ export class CatalogPanel {
 
   constructor(view:View,activate:()=>void,commit:(s:ForgeSource)=>boolean){
     this.view=view;
+    this.brush=new BrushPanel(view);
+    el('individual').onclick=()=>this.start();
+    for(const mode of ['plant','erase'] as const) el(mode).onclick=()=>{
+      this.select();
+      this.brush.mode=mode;
+      this.refresh();
+    };
     el('deleteMany').onclick=()=>this.deleteSelection();
     this.activate=activate;
     this.commit=commit;
@@ -65,7 +74,12 @@ export class CatalogPanel {
     };
   }
   private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
-  get selecting(){return !this.draft;}
+  get selecting(){return !this.draft && !this.brush.mode;}
+  finishBrush(cancel:boolean){this.brush.finish(this.map,this.commit,cancel);}
+  private stopBrush(){
+    this.brush.mode=undefined;
+    this.view.brush=undefined;
+  }
   deleteSelection(){
     const ids=this.view.selection;
     if(!ids.size) return;
@@ -92,6 +106,7 @@ export class CatalogPanel {
     if(ids.size && !this.active) this.activate();
   }
   private start(p?:Placement,copy=false){
+    this.stopBrush();
     this.view.selection.clear();
     this.repeat=!p;
     this.selected=p && !copy?p.id:undefined;
@@ -100,6 +115,7 @@ export class CatalogPanel {
     this.refresh();
   }
   private select(p?:Placement){
+    this.stopBrush();
     this.repeat=false;
     this.draft=undefined;
     this.selected=p?.id;
@@ -113,6 +129,7 @@ export class CatalogPanel {
     this.refresh();
   }
   reset(){
+    this.stopBrush();
     this.view.selection.clear();
     this.repeat=false;
     this.draft=undefined;
@@ -193,6 +210,15 @@ export class CatalogPanel {
       el('choicesAsset').replaceChildren();
       return;
     }
+    const mode=this.brush.mode;
+    el('vegModes').hidden=this.section!=='tree';
+    for(const name of ['individual','plant','erase']) el(name).setAttribute('aria-pressed',String(name===(mode??'individual')));
+    el('singleAsset').hidden=!!mode;
+    el('vegetationBrush').hidden=!mode;
+    if(mode){
+      this.brush.refresh(this.map.source);
+      return;
+    }
     this.list();
     const p=this.draft??this.object;
     const s=p?.scale??1;
@@ -220,6 +246,7 @@ export class CatalogPanel {
   }
   cancel(){this.select();}
   hover(point?:Point){
+    if(this.brush.mode) return this.brush.hover(point);
     const status=el('assetPoint');
     const p=this.draft && point?{...this.draft,x:point.x,z:point.z}:undefined;
     const reason=p?placementError(this.map,p):'';

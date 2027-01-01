@@ -42,7 +42,34 @@ export function footprint(p:Placement){
   return {area,core,solid,access:accesses[0],accesses,approaches,boxes};
 }
 
-export type PlacementRules={minScale?:number;maxScale?:number;minSpacing?:number};
+// Índice local ao lote. Inclui fundações e corredores, inclusive nas bordas de setor.
+export class PlacementIndex {
+  private buckets=new Map<string,Placement[]>();
+  private keys(p:Placement,extra=0){
+    const {area,approaches}=footprint(p);
+    const keys=new Set<string>();
+    for(const b of [area,...approaches]){
+      const w=b.width/2+extra,d=b.depth/2+extra;
+      for(let x=Math.floor((b.x-w)/16);x<=Math.floor((b.x+w)/16);x++)
+        for(let z=Math.floor((b.z-d)/16);z<=Math.floor((b.z+d)/16);z++) keys.add(x+','+z);
+    }
+    return keys;
+  }
+  add(p:Placement){
+    for(const key of this.keys(p)){
+      const list=this.buckets.get(key)??[];
+      list.push(p);
+      this.buckets.set(key,list);
+    }
+  }
+  near(p:Placement,extra=0){
+    const result=new Set<Placement>();
+    for(const key of this.keys(p,extra)) for(const o of this.buckets.get(key)??[]) result.add(o);
+    return [...result];
+  }
+}
+
+export type PlacementRules={minScale?:number;maxScale?:number;minSpacing?:number;centerDistance?:number};
 type Site={size:number;lanes:Rect[];blocks:Rect[];spawns:ForgeSource['spawns'];blocked:Rect[]};
 function pad(r:Rect,extra:number){
   return extra>0?{...r,width:r.width+extra,depth:r.depth+extra}:r;
@@ -70,6 +97,8 @@ export function obstruction(p:Placement,site:Site,others:Placement[],rules?:Plac
     for(const other of others){
       if(!other || !assets.has(other.asset)) return 'Recurso inválido no mapa.';
       if(other.id===p.id) continue;
+      if(rules?.centerDistance && (other.x-p.x)**2+(other.z-p.z)**2<rules.centerDistance**2)
+        return 'Espaçamento mínimo insuficiente.';
       const b=footprint(other);
       const conflict=zone===area && !solid && !b.solid
         ? overlaps(pad(core,spacing),b.core)
@@ -81,8 +110,8 @@ export function obstruction(p:Placement,site:Site,others:Placement[],rules?:Plac
   return '';
 }
 
-export function placementError(map:CompiledRegion,p:Placement,rules?:PlacementRules){
-  return obstruction(p,map.site,map.source.objects,rules);
+export function placementError(map:CompiledRegion,p:Placement,rules?:PlacementRules,nearby=map.source.objects){
+  return obstruction(p,map.site,nearby,rules);
 }
 
 export function placeObject(s:ForgeSource,p:Placement){
