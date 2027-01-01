@@ -192,8 +192,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R3.2a.2]] — Correção das junções entre rampas adaptativas e escarpas | Homologada com ressalvas | Materiais aprovados. Revisar topologia e seleção após editar o relevo |
 | [[M2.7.2-R3.2b]] — Conexões automáticas perpendiculares | Homologada integralmente | Cantos internos e externos, acesso ao patamar de 8 × 8 m por quatro lados e pintura contínua |
 | [[M2.7.2-R3.3]] — Rampas diagonais experimentais | Homologada integralmente | Relevo encerrado. Quatro sentidos no contorno B, prévia, largura adaptativa e navegação. Conexões mistas indisponíveis |
-| [[M2.7.3a]] — Catálogo e sistema de implantação | Aguarda homologação | Catálogo compartilhado, edição contínua, navegação e três peças de Pinávia |
-| M2.7.3b — Construções e estruturas | Planejada | Aguardar homologação da M2.7.3a |
+| [[M2.7.3a]] — Catálogo e sistema de implantação | Homologada | Catálogo compartilhado, edição contínua, navegação e três peças de Pinávia |
+| [[M2.7.3b]] — Construções e estruturas | Aguarda homologação | Oito estruturas, posicionamento contínuo e escala de 10% a 500% nas três categorias |
 | M2.7.3c — Vegetação individual | Planejada | Após M2.7.3b |
 | M2.7.3d — Pincel de vegetação | Planejada | Após M2.7.3c |
 | M2.7.3e — Objetos e decoração | Planejada | Após M2.7.3d |

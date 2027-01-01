@@ -134,7 +134,8 @@ dialog strong{display:block;margin-bottom:20px}
 #sample{font-size:11px;color:var(--muted)}
 
 #catalog input{margin:5px 0 10px}
-#choicesAsset button{width:100%;white-space:normal;text-align:left;padding:6px}
+#choicesAsset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:215px;overflow-y:auto}
+#choicesAsset button{width:100%;flex-direction:column;font-size:11px;min-height:94px;white-space:normal;text-align:left;padding:6px}
 #choicesAsset img{width:62px;height:62px;object-fit:contain;background:#10151b;border-radius:4px}
 #catalog p{margin:7px 0 10px;font-size:12px;line-height:1.45}
 #catalog .choices button{font-size:12px}

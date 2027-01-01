@@ -7,9 +7,9 @@ import village from '../data/regions/village.json' with {type:'json'};
 import {footprint} from '../forge/placement.ts';
 
 // Mantém apenas as peças decodificadas em uso. Os pacotes JSON são indivisíveis.
-async function load(item,renderer,signal){
-  const [file,key]=item.file.split('#');
-  const data=await pack(file.split('/')[1].split('.')[0],signal);
+const packageName=item=>item.file.split('/')[1].split('.')[0];
+async function load(item,renderer,data){
+  const key=item.file.split('#')[1];
   const parts=[];
   let image,contact;
   if(item.section==='tree'){
@@ -94,11 +94,47 @@ export class ForgeAssets {
     this.ao.flipY=false;
     this.ao.image.width=this.ao.image.height=1024;
   }
+  packages=new Map();
+  thumbnails=new Map();
+  data(item){
+    const name=packageName(item);
+    if(!this.packages.has(name)){
+      const controller=new AbortController();
+      const ready=pack(name,controller.signal).catch(error=>{
+        if(this.packages.get(name)?.ready===ready) this.packages.delete(name);
+        throw error;
+      });
+      this.packages.set(name,{ready,controller});
+    }
+    return this.packages.get(name).ready;
+  }
+  thumbnail(item){
+    if(this.cache.has(item.id) || item.section!=='building') return this.acquire(item.id);
+    // Miniaturas inativas só decodificam a cor, sem criar recursos WebGL.
+    if(!this.thumbnails.has(item.id)){
+      const ready=this.data(item).then(async data=>{
+        const image=new Image();
+        image.src=data[item.preview];
+        await image.decode();
+        const canvas=document.createElement('canvas');
+        const k=124/Math.max(image.width,image.height);
+        canvas.width=canvas.height=128;
+        const w=image.width*k,h=image.height*k;
+        canvas.getContext('2d').drawImage(image,(128-w)/2,(128-h)/2,w,h);
+        return canvas.toDataURL();
+      }).catch(()=>{this.thumbnails.delete(item.id);});
+      this.thumbnails.set(item.id,ready);
+    }
+    return this.thumbnails.get(item.id);
+  }
   acquire(id){
     if(!this.cache.has(id)){
-      const entry={controller:new AbortController()};
+      const entry={},item=published.get(id);
       this.cache.set(id,entry);
-      entry.ready=load(published.get(id),this.view.renderer,entry.controller.signal).then(resource=>{
+      entry.ready=this.data(item).then(data=>{
+        if(this.cache.get(id)===entry) return load(item,this.view.renderer,data);
+      }).then(resource=>{
+        if(!resource) return;
         if(this.cache.get(id)!==entry){resource.dispose();return;}
         entry.resource=resource;
         this.rebuild();
@@ -127,15 +163,25 @@ export class ForgeAssets {
     if(active) needed.add(active);
     for(const [id,entry] of this.cache) if(!needed.has(id)){
       this.cache.delete(id);
-      entry.controller.abort();
+      for(const part of entry.resource?.parts??[]) if(part.mesh){
+        this.group.remove(part.mesh);
+        part.mesh.dispose();
+      }
       entry.resource?.dispose();
+    }
+    const files=new Set([...needed].map(id=>packageName(published.get(id))));
+    if(published.get(active)?.section==='building'){
+      for(const m of published.values()) if(m.section==='building') files.add(packageName(m));
+    }
+    for(const [name,entry] of this.packages) if(!files.has(name)){
+      entry.controller.abort();
+      this.packages.delete(name);
     }
     for(const id of needed) this.acquire(id);
     this.rebuild();
   }
   rebuild(){
-    for(const mesh of this.group.children) mesh.dispose();
-    this.group.clear();
+
     const ctx=this.ao.image.getContext('2d');
     ctx.globalCompositeOperation='source-over';
     ctx.fillStyle='white';
@@ -143,35 +189,44 @@ export class ForgeAssets {
     ctx.globalCompositeOperation='darken';
     for(const [id,{resource}] of this.cache){
       if(!resource) continue;
-      const item=published.get(id);
       const rows=this.map.source.objects.filter(o=>o.asset===id);
       for(const p of rows) if(resource.contact)
         contactImage(ctx,resource.contact,this.map.source.size,p.x,p.z,p.scale);
       for(const part of resource.parts){
-        const mesh=new InstancedMesh(part.geometry,part.material,rows.length+1);
-        mesh.userData={id,rows,part};
-        mesh.frustumCulled=false;
-        mesh.castShadow=!part.card;
-        mesh.receiveShadow=!part.proxy;
-        this.group.add(mesh);
+        if(!part.mesh || part.mesh.instanceMatrix.count<=rows.length){
+          if(part.mesh){
+            this.group.remove(part.mesh);
+            part.mesh.dispose();
+          }
+          const capacity=2**Math.ceil(Math.log2(rows.length+1));
+          const mesh=new InstancedMesh(part.geometry,part.material,capacity);
+          mesh.frustumCulled=false;
+          mesh.castShadow=!part.card;
+          mesh.receiveShadow=!part.proxy;
+          this.group.add(mesh);
+          part.mesh=mesh;
+        }
+        part.mesh.userData={id,rows,part};
       }
     }
     this.ao.needsUpdate=true;
     this.instances();
   }
-  instances(){
+  instances(changed){
     const matrix=new Matrix4();
     for(const mesh of this.group.children){
       const {id,rows,part}=mesh.userData;
+      if(changed && !changed.has(id)) continue;
       const item=published.get(id);
       const list=rows.filter(o=>o.id!==this.preview?.id);
-      if(this.preview?.asset===id) list.push(this.preview);
+      if(this.preview?.asset===id && !list.some(o=>o.x===this.preview.x && o.z===this.preview.z))
+        list.push(this.preview);
       mesh.count=list.length;
       // Sem instâncias não há atributo instanceColor para o shader da copa.
       mesh.visible=list.length>0;
       list.forEach((p,i)=>{
         const scale=p.scale*(item.section==='tree'?item.xyz[1]:1);
-        const y=this.map.field.height(p.x,p.z)-(item.section==='prop'?item.sink:item.sink*p.scale);
+        const y=this.map.field.height(p.x,p.z)-item.sink*p.scale;
         matrix.makeRotationY(p.yaw).scale(new Vector3(scale,scale,scale)).setPosition(p.x,y,p.z);
         mesh.setMatrixAt(i,matrix);
         if(part.card && item.section==='tree') mesh.setColorAt(i,new Color(.955,1.02,1.23));
@@ -194,8 +249,9 @@ export class ForgeAssets {
   }
   show(p,error){
     if(this.preview || p){
+      const changed=new Set([this.preview?.asset,p?.asset]);
       this.preview=p;
-      this.instances();
+      this.instances(changed);
     }
     this.mark(p,error?0xff3636:0x41ff98);
   }

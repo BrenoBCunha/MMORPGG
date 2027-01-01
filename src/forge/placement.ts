@@ -15,13 +15,28 @@ export function footprint(p:Placement){
     return {x:p.x+(c*u+s*v)*p.scale,z:p.z+(c*v-s*u)*p.scale,
       width:(Math.abs(c)*w+Math.abs(s)*d)*p.scale,depth:(Math.abs(s)*w+Math.abs(c)*d)*p.scale};
   }
-  const door=published.get(p.asset)?.entrance;
+  const boxes=asset.boxes.map(([u,v,w,d])=>box(u!,v!,w!,d!));
   const area=box(0,0,asset.xyz[0]!,asset.xyz[2]!);
-  // A margem de aproximação pertence ao personagem e não encolhe com a casa.
-  const access=door?{x:p.x+door[0]!*p.scale,
-    z:p.z+Math.max(door[1]!*p.scale,area.depth/2+prototype.player.radius),width:1,depth:1}:undefined;
-  return {area,access,
-    boxes:asset.boxes.map(([u,v,w,d])=>box(u!,v!,w!,d!))};
+  // A fundação inclui saliências físicas além da dimensão nominal (capela).
+  if(asset.category==='building') for(const b of boxes){
+    area.width=Math.max(area.width,2*Math.abs(b.x-p.x)+b.width);
+    area.depth=Math.max(area.depth,2*Math.abs(b.z-p.z)+b.depth);
+  }
+  const radius=prototype.player.radius;
+  const accesses=(published.get(p.asset)?.entrances??[]).map(([u,v])=>{
+    const x=p.x+u!*p.scale;
+    let z=p.z+v!*p.scale;
+    // Portas capturadas em +Z. Em miniaturas o personagem mantém seu raio.
+    for(const b of boxes) if(Math.abs(b.x-x)<=b.width/2+radius)
+      z=Math.max(z,b.z+b.depth/2+radius+.001);
+    const width=Math.max(2*radius,p.scale);
+    return {x,z,width,depth:width};
+  });
+  const approaches=accesses.map(a=>{
+    const end=Math.max(a.z,p.z+area.depth/2);
+    return {...a,z:(a.z+end)/2,depth:a.depth+end-a.z};
+  });
+  return {area,access:accesses[0],accesses,approaches,boxes};
 }
 
 type Site={size:number;lanes:Rect[];blocks:Rect[];spawns:ForgeSource['spawns'];blocked:Rect[]};
@@ -30,8 +45,8 @@ export function obstruction(p:Placement,site:Site,others:Placement[]){
   if(![p.x,p.z,p.yaw,p.scale].every(Number.isFinite)) return 'Posição ou transformação inválida.';
   if(item && (p.scale<item.minScale || p.scale>item.maxScale)) return 'Escala fora dos limites.';
   if(item?.rotation==='fixed' && p.yaw!==0) return 'Orientação fixa para esta captura.';
-  const {area,access}=footprint(p);
-  const zones=access?[area,access]:[area];
+  const {area,approaches}=footprint(p);
+  const zones=[area,...approaches];
   for(const zone of zones){
     const label=zone===area?(item?.name??p.asset):'Acesso à porta';
     if(Math.abs(zone.x)+zone.width/2>site.size/2 || Math.abs(zone.z)+zone.depth/2>site.size/2)
@@ -46,7 +61,7 @@ export function obstruction(p:Placement,site:Site,others:Placement[]){
       if(!other || !assets.has(other.asset)) return 'Recurso inválido no mapa.';
       if(other.id===p.id) continue;
       const b=footprint(other);
-      if(overlaps(zone,b.area) || (b.access && overlaps(zone,b.access)))
+      if(overlaps(zone,b.area) || b.approaches.some(a=>overlaps(zone,a)))
         return 'Conflito com '+(published.get(other.asset)?.name??other.asset)+' ou seu acesso.';
     }
   }

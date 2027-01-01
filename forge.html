@@ -68,7 +68,7 @@
         <p id="assetInfo"></p>
         <div class="choices"><button id="placeAsset">Posicionar</button><button id="pickAsset">Selecionar</button></div>
         <p id="assetPoint" role="status"></p>
-        <label for="assetScale">Escala (%)</label>
+        <label for="assetScale">Escala (10% a 500%)</label>
         <input id="assetScale" type="number" step="1">
         <label for="assetYaw">Orientação (°)</label>
         <input id="assetYaw" type="number" step="1" min="-360" max="360">
@@ -110,7 +110,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3a</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3b</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -165,6 +165,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="structures" data-icon="cube">Estruturas · M2.7.3b</button>
     <button id="implantation" data-icon="cube">Implantação · M2.7.3a</button>
     <div class="actions"><button data-close>Cancelar</button></div>
   </dialog>

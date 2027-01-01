@@ -250,7 +250,9 @@ export async function createPinavia(forge) {
         d = t.depth || m.xyz[2] * t.s;
       ctx.save();
       ctx.translate(t.x, t.z);
-      ctx.scale(0.67 * w + 0.08, 0.67 * d + 0.08);
+      if(forge && t.yaw) ctx.rotate(-t.yaw);
+      const pad=0.08*(forge?t.s:1);
+      ctx.scale(0.67 * w + pad, 0.67 * d + pad);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
       g.addColorStop(0, t.radius ? '#005600' : '#009a00');
       g.addColorStop(1, '#000');
@@ -288,7 +290,7 @@ export async function createPinavia(forge) {
         group.forEach((t, i) => {
           scratch.rotation.y = t.yaw || 0;
           scratch.scale.setScalar(t.s);
-          scratch.position.set(t.x, ground(t.x, t.z) - 0.012, t.z);
+          scratch.position.set(t.x, ground(t.x, t.z) - 0.012*(forge?t.s:1), t.z);
           scratch.updateMatrix();
           mesh.setMatrixAt(i, scratch.matrix);
         });

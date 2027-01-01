@@ -530,6 +530,7 @@ function setup() {
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('structures').onclick=()=>{dialog('load').close();void replace(()=>example('estruturas-273b'));};
   button('implantation').onclick=()=>{dialog('load').close();void replace(()=>example('implantacao-273a'));};
   button('save').onclick=save;
   button('undo').onclick=()=>change(()=>editor.history(false));
@@ -541,8 +542,8 @@ function setup() {
   window.addEventListener('keydown',e=>{
     if(!editor || busy() || document.querySelector('dialog[open]')) return;
     if(e.target instanceof HTMLInputElement && e.target.type==='range' && e.key.startsWith('Arrow')) return;
-    if(e.target instanceof HTMLInputElement && e.target.closest('#catalog')) return;
     if(tool==='catalog' && e.key==='Escape'){panel.cancel();return;}
+    if(e.target instanceof HTMLInputElement && e.target.closest('#catalog')) return;
     const k=e.key.toLowerCase();
     if(e.ctrlKey || e.metaKey) {
       const id= k==='s'?'save':k==='y'||(k==='z'&&e.shiftKey)?'redo':k==='z'?'undo':null;

@@ -12,6 +12,7 @@ const degrees=180/Math.PI;
 export class CatalogPanel {
   private section:Section='tree';
   private selected?:string;
+  private repeat=false;
   private draft?:Placement;
   private current=catalog[0]!;
   private active=false;
@@ -57,12 +58,14 @@ export class CatalogPanel {
   }
   private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
   private start(p?:Placement,copy=false){
+    this.repeat=!p;
     this.selected=p && !copy?p.id:undefined;
     this.draft={asset:this.current.id,x:0,z:0,scale:this.current.scale,yaw:this.current.orientation,...p,
       id:this.selected??crypto.randomUUID()};
     this.refresh();
   }
   private select(p?:Placement){
+    this.repeat=false;
     this.draft=undefined;
     this.selected=p?.id;
     if(p){
@@ -73,6 +76,7 @@ export class CatalogPanel {
     this.refresh();
   }
   reset(){
+    this.repeat=false;
     this.draft=undefined;
     this.selected=undefined;
     this.active=false;
@@ -80,7 +84,7 @@ export class CatalogPanel {
   sync(map:CompiledRegion,active:boolean){
     const changed=this.map!==map;
     if(!active) this.reset();
-    if(changed && this.map) this.draft=undefined;
+    if(changed && this.map && !this.repeat) this.draft=undefined;
     this.map=map;
     this.active=active;
     this.refresh();
@@ -88,6 +92,9 @@ export class CatalogPanel {
   private list(){
     const results=el('choicesAsset');
     const query=input('findAsset').value.trim().toLocaleLowerCase();
+    const key=JSON.stringify([this.section,query,this.current.id]);
+    if(results.childElementCount && results.dataset.key===key) return;
+    results.dataset.key=key;
     results.replaceChildren();
     for(const item of catalog){
       if(item.section!==this.section || !(item.name+' '+item.id).toLocaleLowerCase().includes(query)) continue;
@@ -97,7 +104,7 @@ export class CatalogPanel {
       b.append(img,item.name);
       b.onclick=()=>{this.current=item;this.start();};
       results.append(b);
-      void this.view.models.acquire(item.id).then((url:string|undefined)=>{if(url && b.isConnected) img.src=url;});
+      void this.view.models.thumbnail(item).then((url:string|undefined)=>{if(url && b.isConnected) img.src=url;});
     }
     if(!results.childElementCount) results.textContent='Nenhum resultado.';
   }
@@ -115,7 +122,7 @@ export class CatalogPanel {
     const p=this.draft??this.object;
     el('tool').textContent=this.draft?(this.selected?'Mover':'Posicionar'):'Selecionar';
     el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique em um elemento do catálogo no mapa.';
-    el('assetInfo').textContent=m.render+' · '+(m.section==='tree'?'Tronco e altura ':'')+m.xyz.map(x=>x.toFixed(2)).join(' × ')+' m'+(m.rotation==='fixed'?' · Orientação fixa':'');
+    el('assetInfo').textContent=m.render+' · '+(m.section==='tree'?'Tronco e altura ':'')+m.xyz.map(x=>(x*(p?.scale??1)).toFixed(2)).join(' × ')+' m'+(m.rotation==='fixed'?' · Orientação fixa':'');
     el('assetInfo').title=m.author+' · '+m.origin+' · '+m.license;
     const scale=input('assetScale'),yaw=input('assetYaw');
     scale.min=String(100*m.minScale);
@@ -147,7 +154,13 @@ export class CatalogPanel {
         return true;
       }
       const p={...this.draft,x:point.x,z:point.z};
-      if(this.commit(placeObject(this.map.source,p))) this.select(p);
+      if(this.commit(placeObject(this.map.source,p))){
+        if(!this.repeat) this.select(p);
+        else {
+          this.draft={...p,id:crypto.randomUUID()};
+          this.hover(point);
+        }
+      }
       return true;
     }
     const hit=this.view.models.pick(point) as Placement|undefined;

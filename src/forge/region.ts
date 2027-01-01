@@ -181,18 +181,20 @@ export function compileRegion(input: unknown) {
   }
   const solids: RegionObject[] = [];
   const placements: Placement[] = [];
+  const approaches: Rect[]=[];
   const site={size,lanes,blocks:field.blocks,spawns,blocked};
   const ids = new Set(spawns.map(s => s.id));
   function place(p: Placement, generated: boolean) {
     const asset = assets.get(p.asset);
     check(!!asset && Number.isFinite(p.scale) && p.scale > 0 && Number.isFinite(p.yaw) &&
       (asset.rotation === 'free' || p.yaw === 0), 'Asset ou transformação inválida');
-    const {area,boxes}=footprint(p);
+    const {area,boxes,approaches:doors}=footprint(p);
     if(!generated){
       const reason=obstruction(p,site,objects);
       check(!reason,reason);
+      approaches.push(...doors);
     }else if(!inside(area) || lanes.some(b=>overlaps(area,b)) || field.blocks.some(b=>overlaps(area,b))) return false;
-    if (generated && (exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
+    if (generated && (approaches.some(b=>overlaps(area,b)) || exclusions.some(b => overlaps(area,b)) || solids.some(b => overlaps(area,b)) ||
       spawns.some(t => overlaps(area,{ ...t,width: 2,depth: 2 })))) return false;
     placements.push(p);
     boxes.forEach((box,i) => solids.push({
@@ -246,8 +248,7 @@ export function compileRegion(input: unknown) {
       end.x === b.x && end.z === b.z, 'Acesso à rampa bloqueado. Verifique espaço livre nos dois extremos.');
   }
   for(const p of objects){
-    const {access}=footprint(p);
-    check(!access || region.navigation.isWalkable(access),'Acesso à porta bloqueado em '+p.id+'.');
+    check(footprint(p).accesses.every(a=>region.navigation.isWalkable(a)),'Acesso à porta bloqueado em '+p.id+'.');
   }
   return { source, field, placements, region, walls, base, site, tapers:resolved };
 }
