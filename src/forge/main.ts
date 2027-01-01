@@ -18,7 +18,7 @@ const pressed = (b:HTMLElement,value:boolean) => b.setAttribute('aria-pressed',S
 const help: Record<Tool,string> = {
   catalog:'Escolha um recurso.',
   material:'Arraste para pintar. Alt + clique copia o material da superfície escolhida.',
-  select:'Clique para consultar a célula. O início pode ser definido no ponto exato do clique.',
+  select:'Clique para consultar uma célula ou arraste para selecionar elementos. Shift adiciona.',
   raise:'Eleve 3 m por gesto. Clique ou arraste e solte para aplicar.',
   lower:'Rebaixe 3 m por gesto. Clique ou arraste e solte para aplicar.',
   paint:'Aplique a cota escolhida. As cotas vão de −6 a 18 m.',
@@ -292,7 +292,19 @@ function hover(p?:Point) {
     if(points.length) view.preview(points);
   }
 }
+let anchor:{x:number;y:number}|undefined;
+function marquee(e:PointerEvent){
+  if(!anchor) return;
+  const p=view.screenPoint(e),w=Math.abs(anchor.x-p.x),h=Math.abs(anchor.y-p.y);
+  view.marquee=Math.max(w,h)<4?undefined:{x:Math.min(anchor.x,p.x),y:Math.min(anchor.y,p.y),w,h};
+  view.drawGuides();
+}
 function finish(cancel=false) {
+  if(anchor){
+    anchor=undefined;
+    view.marquee=undefined;
+    view.drawGuides();
+  }
   const drawing=stroke;
   stroke=undefined;
   pan=undefined;
@@ -319,8 +331,10 @@ function bindView() {
     if(busy()) return;
     const p=view.pick(e);
     if(e.button===1 || e.button===2) pan={x:e.clientX,z:e.clientY};
-    else if(e.button!==0 || !p) return;
-    else if((tool==='catalog' || tool==='select') && panel.click(p)) return;
+    else if(e.button!==0) return;
+    else if(tool==='select' || (tool==='catalog' && panel.selecting)) anchor=view.screenPoint(e);
+    else if(!p) return;
+    else if(tool==='catalog' && panel.click(p)) return;
     else if(tool==='material' && e.altKey) {
       const id=materialAt(editor.map.source,mode,p,editor.map.walls,editor.map.base);
       if(id) {
@@ -335,13 +349,7 @@ function bindView() {
       else notice('Nenhuma superfície deste tipo sob o cursor.');
       return;
     }
-    else if(tool==='select') {
-      selected={x:p.x,z:p.z};
-      view.select(cell(p));
-      info();
-      hover(p);
-      return;
-    } else if(tool==='ramp' || tool==='remove') {
+    else if(tool==='ramp' || tool==='remove') {
       const s=editor.map.source;
       const r=tool==='ramp'?candidate(p):rampAt(s,p);
       if(r) change(()=>editor.commit(withRamp(s,r,tool==='remove')));
@@ -363,10 +371,11 @@ function bindView() {
     }
     pointer=e.pointerId;
     host.setPointerCapture(pointer);
-    if(!pan) hover(p);
+    if(!pan && !anchor) hover(p);
   };
   host.onpointermove=e=>{
     if(loading || !editor || (pointer!==undefined && pointer!==e.pointerId)) return;
+    if(anchor) return marquee(e);
     if(pan) {
       view.pan(e.clientX-pan.x,e.clientY-pan.z);
       pan={x:e.clientX,z:e.clientY};
@@ -374,6 +383,21 @@ function bindView() {
   };
   host.onpointerup=e=>{
     if(pointer!==e.pointerId) return;
+    if(anchor){
+      marquee(e);
+      const p=view.pick(e);
+      if(view.marquee || e.shiftKey){
+        selected=undefined;
+        view.select();
+        panel.rectangle(e.shiftKey,p);
+      }else if(!p) panel.cancel();
+      else if(!panel.click(p)){
+        selected={x:p.x,z:p.z};
+        view.select(cell(p));
+        hover(p);
+      }
+      info();
+    }
     if(stroke) hover(view.pick(e));
     finish();
   };
@@ -541,10 +565,12 @@ function setup() {
     if(editor?.dirty){e.preventDefault();e.returnValue=true;}
   });
   window.addEventListener('keydown',e=>{
+    if(anchor && e.key==='Escape'){finish(true);panel.cancel();return;}
     if(!editor || busy() || document.querySelector('dialog[open]')) return;
     if(e.target instanceof HTMLInputElement && e.target.type==='range' && e.key.startsWith('Arrow')) return;
     if(tool==='catalog' && e.key==='Escape'){panel.cancel();return;}
     if(e.target instanceof HTMLInputElement && e.target.closest('#catalog')) return;
+    if(e.key==='Delete' && view.selection.size){panel.deleteSelection();return;}
     const k=e.key.toLowerCase();
     if(e.ctrlKey || e.metaKey) {
       const id= k==='s'?'save':k==='y'||(k==='z'&&e.shiftKey)?'redo':k==='z'?'undo':null;

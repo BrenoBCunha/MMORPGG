@@ -25,6 +25,7 @@ export class CatalogPanel {
 
   constructor(view:View,activate:()=>void,commit:(s:ForgeSource)=>boolean){
     this.view=view;
+    el('deleteMany').onclick=()=>this.deleteSelection();
     this.activate=activate;
     this.commit=commit;
     for(const b of buttons()) b.onclick=()=>{
@@ -64,7 +65,34 @@ export class CatalogPanel {
     };
   }
   private get object(){return this.map.source.objects.find(p=>p.id===this.selected);}
+  get selecting(){return !this.draft;}
+  deleteSelection(){
+    const ids=this.view.selection;
+    if(!ids.size) return;
+    const s=this.map.source;
+    if(this.commit({...s,objects:s.objects.filter(o=>!ids.has(o.id))})) this.select();
+  }
+  rectangle(add:boolean,point?:Point){
+    const r=this.view.marquee;
+    const ids=new Set(add?this.view.selection:[]);
+    if(r){
+      for(const o of this.map.source.objects){
+        if(!published.has(o.asset)) continue;
+        const p=this.view.projectPoint(o.x,o.z);
+        if(p.x>=r.x && p.x<=r.x+r.w && p.y>=r.y && p.y<=r.y+r.h) ids.add(o.id);
+      }
+    }else if(point){
+      const hit=this.view.models.pick(point);
+      if(hit) ids.add(hit.id);
+    }
+    this.view.selection=ids;
+    this.selected=ids.size===1?ids.values().next().value:undefined;
+    if(this.object) this.select(this.object);
+    else this.refresh();
+    if(ids.size && !this.active) this.activate();
+  }
   private start(p?:Placement,copy=false){
+    this.view.selection.clear();
     this.repeat=!p;
     this.selected=p && !copy?p.id:undefined;
     this.draft={asset:this.current.id,x:0,z:0,scale:this.current.scale,yaw:this.current.orientation,...p,
@@ -75,6 +103,7 @@ export class CatalogPanel {
     this.repeat=false;
     this.draft=undefined;
     this.selected=p?.id;
+    this.view.selection=new Set(p?[p.id]:[]);
     if(p){
       this.current=published.get(p.asset)!;
       this.section=this.current.section;
@@ -84,6 +113,7 @@ export class CatalogPanel {
     this.refresh();
   }
   reset(){
+    this.view.selection.clear();
     this.repeat=false;
     this.draft=undefined;
     this.selected=undefined;
@@ -93,6 +123,10 @@ export class CatalogPanel {
     const changed=this.map!==map;
     if(!active) this.reset();
     if(changed && this.map && !this.repeat) this.draft=undefined;
+    if(changed && this.view.selection.size){
+      this.view.selection=new Set(map.source.objects.filter(o=>this.view.selection.has(o.id)).map(o=>o.id));
+      if(this.selected && !this.view.selection.has(this.selected)) this.selected=undefined;
+    }
     this.map=map;
     this.active=active;
     this.refresh();
@@ -145,10 +179,17 @@ export class CatalogPanel {
   private refresh(){
     const m=this.current;
     const v=this.view.models;
-    el('catalog').hidden=!this.active;
+    const count=this.view.selection.size;
+    el('multi').hidden=!count;
+    el('countSelected').textContent=count===1?'1 selecionado':count+' selecionados';
+    el('catalog').hidden=!this.active || count>1;
     for(const b of buttons()) b.setAttribute('aria-pressed',String(this.active && b.dataset.category===this.section));
     v.sync(this.map,this.active?m.id:undefined);
-    if(!this.active){
+    if(!this.active || count>1){
+      if(count>1){
+        el('tool').textContent='Seleção múltipla';
+        el('help').textContent='Shift adiciona · Esc limpa · Del exclui';
+      }
       el('choicesAsset').replaceChildren();
       return;
     }
@@ -156,7 +197,7 @@ export class CatalogPanel {
     const p=this.draft??this.object;
     const s=p?.scale??1;
     el('tool').textContent=this.draft?(this.selected?'Mover':'Posicionar'):'Selecionar';
-    el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique em um elemento do catálogo no mapa.';
+    el('help').textContent=this.draft?'Clique no terreno para confirmar. Esc cancela.':'Clique ou arraste para selecionar. Shift adiciona.';
     const dims=m.xyz.map(x=>(x*s).toFixed(2)).join(' × ')+' m';
     const detail=m.category==='tree'
       ? m.subgroup+' · Tronco e altura '+dims
@@ -177,7 +218,7 @@ export class CatalogPanel {
     el('pickAsset').setAttribute('aria-pressed',String(!this.draft));
     this.hover();
   }
-  cancel(){this.select(this.object);}
+  cancel(){this.select();}
   hover(point?:Point){
     const status=el('assetPoint');
     const p=this.draft && point?{...this.draft,x:point.x,z:point.z}:undefined;

@@ -51,6 +51,9 @@ export class View {
   private frame = 0;
   private rampPreview?:{key:string;original?:Floor['geometry']};
   private clearFloor = () => {};
+  readonly guides=document.createElement('canvas');
+  selection=new Set<string>();
+  marquee?:{x:number;y:number;w:number;h:number};
   private overlay = document.createElement('canvas');
   private marks = new CanvasTexture(this.overlay);
   private textures = fetch(import.meta.env.BASE_URL+'pinavia/terrain.json')
@@ -61,7 +64,8 @@ export class View {
     this.mini = mini;
     this.marks.flipY = false;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-    host.append(this.renderer.domElement);
+    this.guides.style.cssText='position:absolute;inset:0;pointer-events:none';
+    host.append(this.renderer.domElement,this.guides);
     const sun=this.sun;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=PCFShadowMap;
@@ -458,6 +462,39 @@ export class View {
     this.floor.geometry=shown;
     if (p && Math.max(Math.abs(p.x),Math.abs(p.z))<this.map.source.size/2) return p;
   }
+  screenPoint(e:PointerEvent){
+    const rect=this.host.getBoundingClientRect();
+    return {x:e.clientX-rect.left,y:e.clientY-rect.top};
+  }
+  projectPoint(x:number,z:number){
+    const v=new Vector3(x,this.map.field.height(x,z),z).project(this.camera);
+    return {x:(v.x+1)*this.host.clientWidth/2,y:(1-v.y)*this.host.clientHeight/2};
+  }
+  drawGuides(){
+    const canvas=this.guides;
+    const w=this.host.clientWidth,h=this.host.clientHeight;
+    if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const ctx=canvas.getContext('2d')!;
+    ctx.clearRect(0,0,w,h);
+    if(this.selection.size){
+      ctx.fillStyle='#75efff';
+      ctx.strokeStyle='#092c40';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      for(const o of this.map.source.objects) if(this.selection.has(o.id)){
+        const p=this.projectPoint(o.x,o.z);
+        ctx.moveTo(p.x+5,p.y);
+        ctx.arc(p.x,p.y,5,0,Math.PI*2);
+      }
+      ctx.fill();ctx.stroke();
+    }
+    const r=this.marquee;
+    if(r){
+      ctx.fillStyle='#55cfff33';ctx.strokeStyle='#75eaff';
+      ctx.fillRect(r.x,r.y,r.w,r.h);
+      ctx.strokeRect(r.x,r.y,r.w,r.h);
+    }
+  }
   draw() {
     if (this.frame) return;
     this.frame=requestAnimationFrame(()=>{
@@ -470,6 +507,7 @@ export class View {
       this.models.group.visible=!this.top;
       this.contact.value=this.top?0:1;
       this.renderer.render(this.scene,this.camera);
+      this.drawGuides();
       document.getElementById('zoom')!.textContent=unit(100*settings.camera.viewHeight/this.span)+'%';
     });
   }
