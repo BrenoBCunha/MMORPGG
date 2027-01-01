@@ -2,7 +2,7 @@ import './ui.css';
 import './icons.ts';
 import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
-import { defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
+import { snapDiagonal, defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
 import { capacity, compact, textureCanvas, verifyTextures, type Custom } from './custom.ts';
 import { manageLibrary, restoreLibrary, readSnapshot, database, includeCatalog, loadCatalog } from './library.ts';
 import { materials } from './catalog.ts';
@@ -25,7 +25,7 @@ const help: Record<Tool,string> = {
 };
 let view: View;
 let editor: Editor;
-let tool: Tool = 'select', axis: 'x'|'z' = 'x', altitude = 3;
+let tool: Tool = 'select', axis: 'x'|'z'|'diagonal' = 'x', altitude = 3;
 let mode:Surface='ground';
 let meters=1;
 let shape:BrushShape='square';
@@ -52,7 +52,7 @@ async function initialize(){
     for(const item of catalog) catalogIds.add(item.id);
     includeCatalog(library,imported,catalog,configured);
   } catch {notice('Catálogo CC0 indisponível.');}
-  await replace(vale);
+  await replace(example);
 }
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
@@ -144,7 +144,9 @@ function properties() {
   }
   for(const b of buttons('[data-axis]')) pressed(b,b.dataset.axis===axis);
   for(const b of buttons('#levels button')) pressed(b,Number(b.value)===altitude);
-  el('help').textContent=help[tool];
+  el('help').textContent=tool==='ramp' && axis==='diagonal'
+    ?'Contorno B · Aponte para a escarpa diagonal de 3 m. Clique para confirmar a prévia.'
+    :help[tool];
   el('brush').hidden=!['raise','lower','paint','material'].includes(tool);
   el('orientation').hidden=tool!=='ramp';
   el('paint').hidden=tool!=='paint';
@@ -169,9 +171,9 @@ function properties() {
   view.highlight();
 }
 
-async function vale() {
-  const response=await fetch(import.meta.env.BASE_URL+'regions/experimental.json');
-  if(!response.ok) throw Error('Não foi possível abrir o Vale das Três Alturas.');
+async function example(file='experimental') {
+  const response=await fetch(import.meta.env.BASE_URL+'regions/'+file+'.json');
+  if(!response.ok) throw Error('Não foi possível abrir o mapa de exemplo.');
   return parseRegion(await response.text());
 }
 async function replace(read:()=>Promise<CompiledRegion>) {
@@ -209,6 +211,7 @@ async function replace(read:()=>Promise<CompiledRegion>) {
 }
 
 function change(action:()=>void) {
+  view.cancelPreview();
   try {
     action();
     view.update(editor.map);
@@ -239,11 +242,21 @@ function status(p?:Point) {
   el('sample').textContent='Sob o cursor · '+(sample ? materialName(sample) : '—');
 }
 
+function candidate(p:Point){
+  const {source,base,walls}=editor.map;
+  return axis==='diagonal'?snapDiagonal(base??walls,p):anchorRamp(source,snapRamp(p,axis));
+}
+
 function hover(p?:Point) {
   status(p);
   if(!p) {view.highlight(); if(stroke) stroke.previous=undefined; return;}
   if(tool==='ramp' || tool==='remove') {
-    const r=tool==='ramp'?anchorRamp(editor.map.source,snapRamp(p,axis)):rampAt(editor.map.source,p,editor.map.base);
+    const r=tool==='ramp'?candidate(p):rampAt(editor.map.source,p,editor.map.base);
+    if(tool==='ramp' && axis==='diagonal'){
+      if(r) view.previewDiagonal(r,()=>editor.prepare(withRamp(editor.map.source,r,false)));
+      else view.highlight();
+      return;
+    }
     if(r) {view.highlightRamp(r); return;}
   }
   if(tool==='material' && mode!=='cliff') {
@@ -321,9 +334,9 @@ function bindView() {
       return;
     } else if(tool==='ramp' || tool==='remove') {
       const s=editor.map.source;
-      const r=tool==='ramp'?anchorRamp(s,snapRamp(p,axis)):rampAt(s,p);
+      const r=tool==='ramp'?candidate(p):rampAt(s,p);
       if(r) change(()=>editor.commit(withRamp(s,r,tool==='remove')));
-      else notice('Nenhuma rampa neste ponto.');
+      else notice(tool==='ramp'?'Selecione uma escarpa diagonal no contorno B.':'Nenhuma rampa neste ponto.');
       return;
     } else {
       const s=editor.map.source;
@@ -457,7 +470,7 @@ function setup() {
     tool=b.dataset.tool as Tool;
     properties();
   };
-  for(const b of buttons('[data-axis]')) b.onclick=()=>{axis=b.dataset.axis==='x'?'x':'z';properties();};
+  for(const b of buttons('[data-axis]')) b.onclick=()=>{axis=b.dataset.axis==='diagonal'?'diagonal':b.dataset.axis==='x'?'x':'z';properties();};
   width.oninput=properties;
   button('spawn').onclick=()=>{
     if(!selected) return;
@@ -505,7 +518,8 @@ function setup() {
     file.value='';
     void replace(async()=>parseRegion(await f.text()));
   };
-  button('vale').onclick=()=>{ dialog('load').close(); void replace(vale); };
+  button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
+  button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
   button('save').onclick=save;
   button('undo').onclick=()=>change(()=>editor.history(false));
   button('redo').onclick=()=>change(()=>editor.history(true));

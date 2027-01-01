@@ -1,4 +1,4 @@
-import { junctions, contains, owner, rampBounds, rampPoint, onLane, run, spanAt, type RampAnchor, type Taper } from './ramp.ts';
+import { localPoint, junctions, contains, owner, rampBounds, rampPoint, onLane, run, spanAt, type RampAnchor, type Taper } from './ramp.ts';
 import { WallMap, cellKey, traceContours } from './contours.ts';
 import { alphabet } from './custom.ts';
 import { materials, tiles } from './catalog.ts';
@@ -31,7 +31,7 @@ export const edgeKey = (e:Edge) => [e.axis,e.x,e.z].join('/');
 export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
   const walls = new WallMap();
   walls.joins=junctions(s.ramps);
-  const ramps=[...s.ramps].sort((a,b)=>a.x-b.x || a.z-b.z);
+  const ramps=s.ramps.filter(r=>!r.downZ).sort((a,b)=>a.x-b.x || a.z-b.z);
   const add = (e:Edge) => walls.set(edgeKey(e),e);
   const half=s.size/2;
   for (const [j,row] of s.levels.entries()) for (const [i,h] of row.entries()) {
@@ -42,7 +42,7 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
   // Ombros ao lado da pista também podem expor rocha.
   for(const r of ramps) for(const side of [-2,2]){
     const cross=r.axis==='x'?'z':'x';
-    const shared=s.ramps.some(n=>n.axis===r.axis && n.down===r.down &&
+    const shared=ramps.some(n=>n.axis===r.axis && n.down===r.down &&
       n[r.axis]===r[r.axis] && n[cross]===r[cross]+2*side);
     if(shared && r.down) continue;
     if(walls.joins.some(j=>(j.a===r || j.b===r) && j[cross]===r[cross]+side)) continue;
@@ -51,7 +51,7 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
       if(Math.max(Math.abs(x),Math.abs(z))<half) add({x,z,axis:cross});
     }
   }
-  for(const r of s.ramps) walls.delete(edgeKey(r));
+  for(const r of ramps) walls.delete(edgeKey(r));
   traceContours(s,walls);
   // Os cortes originais continuam ativos fora da pista, inclusive no patamar.
   const original=s.ramps.some(r=>r.down) ? (base??wallsOf({...s,ramps:[]})) : undefined;
@@ -162,7 +162,54 @@ export function wallsOf(s:ForgeSource,base?:WallMap):WallMap {
       if(j.sx===j.sz) walls.splits.add(key); else walls.splits.delete(key);
     }
   }
+  if(original) for(const r of s.ramps){
+    if(!r.downZ) continue;
+    const lip=diagonalLip(original,r);
+    if(!lip) continue;
+    // Cada lado do trapézio coincide com uma diagonal de célula da grade.
+    const {left,top}=rampBounds(r);
+    for(let x=left;x<left+8;x++) for(let z=top;z<top+8;z++){
+      const {d,u}=localPoint(r,x+.5,z+.5);
+      const row=Math.round(d*Math.SQRT2),col=Math.abs(Math.round(u*Math.SQRT2));
+      const key=cellKey(x,z);
+      const end=(row===0 || row===8) && col<2;
+      // A segunda aresta paralela evita dentes de serra na base do ombro.
+      const side=(col===2 || col===3) && row>0 && row<8;
+      if(end || side){
+        if((r.down===r.downZ)===side) walls.splits.add(key); else walls.splits.delete(key);
+      }
+      if(row>=0 && row<=8 && col<=4){
+        if(row>0 && row<8 && col<2) walls.cells.delete(key);
+        else if(!walls.cells.has(key)) walls.cells.set(key,{edge:lip.edge,projection:r.down===r.downZ?3:4});
+      }
+    }
+  }
   return walls;
+}
+
+export function diagonalLip(walls:WallMap,r:RampAnchor){
+  return walls.lips.find(l=>l.x===r.x && l.z===r.z && l.down===r.down && l.downZ===r.downZ);
+}
+
+export function snapDiagonal(walls:WallMap,p:Point):RampAnchor|undefined {
+  let best=1.6,choice:RampAnchor|undefined;
+  for(const {x,z,down,downZ} of walls.lips){
+    const {d,u}=localPoint({x,z,axis:'x',down,downZ},p.x,p.z);
+    const distance=Math.hypot(d-Math.SQRT1_2,u);
+    if(distance>=best) continue;
+    best=distance;
+    choice={x,z,axis:'x',down,downZ};
+  }
+  return choice;
+}
+
+// Mesma regra dos vértices não deslocados do heightfield, sem ruído nas cotas planas.
+export function flatLevel(s:ForgeSource,base:WallMap,x:number,z:number){
+  const adjusted=base.height(x,z);
+  if(adjusted!==undefined) return adjusted;
+  const index=(v:number)=>Math.floor((v+s.size/2)/4);
+  const h=s.levels[index(z-.5)]?.[index(x-.5)];
+  return [-.5,.5].every(i=>[-.5,.5].every(j=>s.levels[index(z+j)]?.[index(x+i)]===h))?h:undefined;
 }
 
 export function wallAt(walls:WallMap,p:Point) {
@@ -175,6 +222,18 @@ export { rampBounds } from './ramp.ts';
 export function lip(s:ForgeSource,r:RampAnchor,base?:WallMap):Taper {
   if(!r.down) return {left:0,right:0};
   const walls=s.contours==='diagonal' ? base??wallsOf({...s,ramps:[]}) : undefined;
+  if(r.downZ){
+    const cut=walls && diagonalLip(walls,r);
+    if(!cut) return {left:2,right:2};
+    function insetDiagonal(side:number){
+      for(const step of [1,2]){
+        if(flatLevel(s,walls!,r.x+side*step*r.down!,r.z-side*step*r.downZ!)!==cut!.from)
+          return step===1?2:2-Math.SQRT2;
+      }
+      return 0;
+    }
+    return {left:insetDiagonal(-1),right:insetDiagonal(1)};
+  }
   const index=(v:number)=>Math.max(0,Math.min(s.levels.length-1,Math.floor((v+s.size/2)/4)));
   const level=(x:number,z:number)=>s.levels[index(z)]![index(x)]!;
   const center=rampPoint(r,-1,0);
@@ -317,8 +376,12 @@ function meterPixels(s:ForgeSource) {
   }
   for(const r of s.ramps) {
     const {left,top,width,depth}=rampBounds(r);
-    for(let j=0;j<depth;j++) for(let i=0;i<width;i++)
-      pixels[((top+j+s.size/2)*s.size+left+i+s.size/2)*4+2]=1+rampCode(s,r,j*width+i);
+    for(let j=0;j<depth;j++) for(let i=0;i<width;i++){
+      const k=((top+j+s.size/2)*s.size+left+i+s.size/2)*4;
+      pixels[k+2]=1+rampCode(s,r,j*width+i);
+      // 5 e 6 identificam a tangente dos ombros, apenas na textura de controle.
+      if(r.downZ) pixels[k+3]=r.down===r.downZ?5:6;
+    }
   }
   return pixels;
 }
@@ -368,7 +431,7 @@ export function surfacePixels(s:ForgeSource,buffer?:Uint8Array) {
   const base=s.ramps.some(r=>r.down)?wallsOf({...s,ramps:[]}):undefined;
   for(const r of s.ramps){
     const taper=measureTop(s,r,base);
-    if(!taper.left && !taper.right) continue;
+    if(!r.downZ && !taper.left && !taper.right) continue;
     const b=rampBounds(r);
     for(let j=0;j<b.depth*scale;j++) for(let i=0;i<b.width*scale;i++){
       if(onLane(r,taper,b.left+(i+.5)/scale,b.top+(j+.5)/scale)) continue;

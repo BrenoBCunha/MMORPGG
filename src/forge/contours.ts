@@ -1,4 +1,4 @@
-import { rampBox, type Junction } from './ramp.ts';
+import { rampBox, type RampAnchor, type Junction } from './ramp.ts';
 import type { ForgeSource } from './region.ts';
 import type { Edge } from './terrain.ts';
 
@@ -8,6 +8,7 @@ export const cellKey=(x:number,z:number)=>z*1024+x;
 
 export class WallMap extends Map<string,Edge>{
   joins:Junction[]=[];
+  lips:(RampAnchor & {from:number;to:number;edge:Edge})[]=[];
   cells=new Map<number,Face>();
   heights=new Map<number,number>();
   splits=new Set<number>();
@@ -88,6 +89,13 @@ export function traceContours(s:ForgeSource,walls:WallMap){
     const vertical=walls.get(['x',x,z+2*sz].join('/'));
     const horizontal=walls.get(['z',x+2*sx,z].join('/'));
     if(!vertical || !horizontal) continue;
+    // O centro da faixa irregular fica a meio passo da fileira plana.
+    const sign=inside<outside?1:-1;
+    const down=sx*sign as 1|-1,downZ=sz*sign as 1|-1;
+    for(const side of [-1,1]){
+      walls.lips.push({axis:'x',down,downZ,x:x+sx+down*(side-1)/2,z:z+sz-downZ*(side+1)/2,
+        from:Math.max(inside,outside),to:Math.min(inside,outside),edge:side===1?horizontal:vertical});
+    }
     // O perímetro já contém os pontos médios interpolados. Só o miolo muda.
     for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
       if(cuts.length===2 && i*sx+j*sz<0) continue;

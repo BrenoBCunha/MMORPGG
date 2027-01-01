@@ -190,8 +190,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.2-R3.2a]] — Geometria e rampas paralelas | Parcialmente homologada | Aprovadas a ancoragem superior e as pistas paralelas |
 | [[M2.7.2-R3.2a.1]] — Largura adaptativa das rampas | Parcialmente homologada | Largura adaptativa e geometria geral aprovadas; junções superiores corrigidas em [[M2.7.2-R3.2a.2]] |
 | [[M2.7.2-R3.2a.2]] — Correção das junções entre rampas adaptativas e escarpas | Homologada com ressalvas | Materiais aprovados. Revisar topologia e seleção após editar o relevo |
-| [[M2.7.2-R3.2b]] — Conexões automáticas perpendiculares | Aguarda homologação | Cantos internos e externos, acesso ao patamar de 8 × 8 m por quatro lados e pintura contínua |
-| M2.7.2-R3.3 — Rampas diagonais experimentais | Planejada, aguarda autorização | Avaliar inclinação, conexão e navegação em diagonais |
+| [[M2.7.2-R3.2b]] — Conexões automáticas perpendiculares | Homologada integralmente | Cantos internos e externos, acesso ao patamar de 8 × 8 m por quatro lados e pintura contínua |
+| [[M2.7.2-R3.3]] — Rampas diagonais experimentais | Aguarda homologação | Quatro sentidos no contorno B, prévia, largura adaptativa e navegação. Conexões mistas indisponíveis |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |
 | M5 — Persistência | M4 | Menu, salvar/recarregar, validação do save e opção de reiniciar |

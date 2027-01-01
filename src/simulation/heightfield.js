@@ -27,7 +27,7 @@ export function heightfield(edge, extent, amplitude, elevation, diagonal = undef
   function position(x,z){
     return shifts.get(index(x,z));
   }
-  function rebuild(){
+  function rebuild(checkFace=undefined){
     const cells=new Set();
     for(const key of shifts.keys()){
       for(const k of [key,key-1,key-stride,key-stride-1]) cells.add(k);
@@ -40,6 +40,7 @@ export function heightfield(edge, extent, amplitude, elevation, diagonal = undef
       const gx=((b[2]-y)*ez-(c[2]-y)*dz)/det;
       const gz=((c[2]-y)*dx-(b[2]-y)*ex)/det;
       const angle=Math.atan(Math.hypot(gx,gz))*180/Math.PI;
+      checkFace?.(a,b,c,angle);
       slopes.set(cell,Math.max(slopes.get(cell)??0,angle));
       const plane={angle,x,z,y,gx,gz,dx,dz,ex,ez,det};
       for(let j=Math.floor(Math.min(z,b[1],c[1]));j<Math.max(z,b[1],c[1]);j++)

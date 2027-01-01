@@ -155,8 +155,16 @@ export async function createTerraceLab(params, forge = undefined) {
         vec3 face=cross(du,dv);
         // Evita projetar ao longo de uma face quase paralela no ombro.
         if(rampWeight>0. && cliff>0. && length(face.xz)>1.e-12){
-          float axis=abs(face.x)/length(face.xz);
-          wall=mix(wallZ,wallX,smoothstep(.15,.85,axis));
+          if(surface.a>=5.){
+            vec2 tangent=vec2(1.,surface.a==5.?1.:-1.)*.70710678;
+            // Na transição superior, use a tangente da escarpa se a face virar.
+            if(abs(dot(normalize(face.xz),tangent))>.70710678) tangent.y=-tangent.y;
+            wall=wallSample(surface.g,vec2(dot(site.xz,tangent),altitude)/repeatWall,
+              vec2(dot(du.xz,tangent),du.y),vec2(dot(dv.xz,tangent),dv.y));
+          }else{
+            float axis=abs(face.x)/length(face.xz);
+            wall=mix(wallZ,wallX,smoothstep(.15,.85,axis));
+          }
         }
         float exposed=step(.001*abs(face.y)+1.e-12,length(face.xz));` : `
         // Bordas irregulares de terra e capim sobre os lábios da rocha.

@@ -1,10 +1,10 @@
 import prototype from '../data/prototype.json' with { type: 'json' };
-import { junctions, run, maxSlope, rampProfile, rampBox, type RampAnchor } from './ramp.ts';
+import { junctions, rampPoint, run, maxSlope, rampProfile, rampBox, type RampAnchor } from './ramp.ts';
 import { terraceField } from '../data/regions/terraces.js';
 import { randomSequence } from '../world/forest.ts';
 import { loadRegion, type RegionObject, type Spawn } from '../world/region.ts';
 import type { ObstacleFootprint as Rect } from '../simulation/navigation.ts';
-import { lip, measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
+import { diagonalLip, flatLevel, lip, measureTop, fineScale, rampBounds, validTransitions, type Transitions, elevation, levels as allowedLevels, palettes, wallsOf, edgeKey, type Wall } from './terrain.ts';
 import { alphabet, compact, validCustom, type Custom } from './custom.ts';
 import { assets, materials, validScales, type TileScale } from './catalog.ts';
 
@@ -44,6 +44,18 @@ export function createRegion(size = 128): ForgeSource {
 
 function overlaps(a: Rect, b: Rect) {
   return Math.abs(a.x-b.x)*2 < a.width+b.width && Math.abs(a.z-b.z)*2 < a.depth+b.depth;
+}
+
+function diagonalProfile(s:ForgeSource,r:RampAnchor,base:ReturnType<typeof wallsOf>){
+  const cut=diagonalLip(base,r);
+  check(!!cut && cut.from-cut.to===elevation.step,'Selecione uma escarpa diagonal de 3 m no contorno B.');
+  for(let d=3;d<=9;d++) for(let u=-2;u<=2;u++){
+    if((d+u)%2) continue;
+    const x=r.x+r.down!*(d+u)/2,z=r.z+r.downZ!*(d-u)/2;
+    check(flatLevel(s,base,x,z)===cut.to,'Falta piso livre para 5 m de rampa diagonal.');
+  }
+  const dx=r.down!*run*Math.SQRT1_2/2,dz=r.downZ!*run*Math.SQRT1_2/2;
+  return {x:r.x+dx,z:r.z+dz,dx,dz,from:cut.from,to:cut.to};
 }
 
 export function compileRegion(input: unknown) {
@@ -114,18 +126,22 @@ export function compileRegion(input: unknown) {
   const resolved=ramps.map((r,i)=>{
     const {x,z,axis,down}=r;
     const alongX=axis==='x';
-    check((alongX || axis==='z') && (down===undefined || down===1 || down===-1) &&
+    if(r.downZ!==undefined){
+      check(alongX && (r.downZ===1 || r.downZ===-1) && (down===1 || down===-1) &&
+        source.contours==='diagonal' && Number.isInteger(x) && Number.isInteger(z),'Rampa diagonal inválida. Use o contorno B.');
+    }else check((alongX || axis==='z') && (down===undefined || down===1 || down===-1) &&
       (alongX?x:z)%4===0 && Math.abs((alongX?z:x)%4)===2,'Rampa fora da grade.');
     const lane=rampBox(r);
     check(inside(lane) && Math.abs(r[axis])<edge,'Rampa ultrapassa o limite do mapa.');
     check(!blocked.some(b=>overlaps(lane,b)),'Espaço da rampa bloqueado por restrição de navegação.');
-    const result=rampProfile(r,level,elevation.step);
+    const result=r.downZ?diagonalProfile(source,r,base!):rampProfile(r,level,elevation.step);
     for(let k=0;k<i;k++){
       const other=lanes[k]!,prior=ramps[k]!;
       if(joins.some(j=>j.a===r && j.b===prior || j.a===prior && j.b===r)) continue;
       check(!overlaps(lane,other),'Conflito com outra rampa. As pistas se sobrepõem.');
       const touching=Math.abs(lane.x-other.x)*2<=lane.width+other.width &&
         Math.abs(lane.z-other.z)*2<=lane.depth+other.depth;
+      if(touching && (r.downZ || prior.downZ)) throw Error('Encontro com rampa diagonal ainda incompatível.');
       if(touching && (down || prior.down)){
         check(prior.axis===axis && prior.down===down && prior[axis]===r[axis] &&
           level(prior.x,prior.z)===level(x,z),'Conflito com outra rampa. As bordas têm perfis incompatíveis.');
@@ -133,7 +149,7 @@ export function compileRegion(input: unknown) {
     }
     lanes.push(lane);
     const taper=measureTop(source,r,base);
-    check(4-taper.left-taper.right>=2,
+    check(4-taper.left-taper.right>=2 && (!r.downZ || Math.max(taper.left,taper.right)<2),
       'Largura transitável insuficiente no topo da rampa.');
     return {...result,...taper,anchor:r};
   });
@@ -161,7 +177,8 @@ export function compileRegion(input: unknown) {
       && available.delete(edgeKey(w))), 'Material, posição ou segmento de escarpa inválido.');
   }
   const field = terraceField(edge, level, resolved, null, walls);
-  for(const {x,z,width,depth} of lanes){
+  for(const [index,{x,z,width,depth}] of lanes.entries()){
+    if(ramps[index]?.downZ) continue; // Faces verificadas no rebuild, sem incluir os ombros.
     for(let j=z-depth/2;j<z+depth/2;j++) for(let i=x-width/2;i<x+width/2;i++){
       check(field.maxSlope(i,j)<=maxSlope,'Inclinação incompatível. Uma face da rampa excede 35°.');
     }
@@ -209,6 +226,14 @@ export function compileRegion(input: unknown) {
   const region = loadRegion({ schemaVersion: 1, halfSize: edge, id: source.id, name: source.name,
     objects: solids, exits: [], spawns, start: source.start }, prototype.player.radius, [...field.blocks,...blocked]);
   for (const { x,z,dx,dz,left,right,anchor } of resolved) {
+    if(anchor.downZ){
+      const a=rampPoint(anchor,-.5,(left-right)/2),b=rampPoint(anchor,run+.5,0);
+      const nav=region.navigation;
+      const end=nav.move(a,b);
+      check(nav.isWalkable(a) && nav.isWalkable(b) && Math.hypot(end.x-b.x,end.z-b.z)<1e-6,
+        'Acesso à rampa diagonal bloqueado.');
+      continue;
+    }
     const turn=joins.find(j=>j.inner && (j.a===anchor || j.b===anchor));
     if(turn){
       const a={x:(anchor.x+turn.x)/2,z:(anchor.z+turn.z)/2};
@@ -234,7 +259,7 @@ export function serializeRegion(source: ForgeSource) {
   // Lista positiva de campos v1. Metadados externos, recursos e caches não entram no arquivo.
   return JSON.stringify(compact(source), [
     'version','id','name','size','seed','contours','levels','ground','cliff','ramps','joins','objects','vegetation',
-    'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','asset','scale',
+    'exclusions','blocked','start','spawns','water','connections','x','z','axis','down','downZ','asset','scale',
     'yaw','width','depth','count','headingDegrees','walls','material','groundPaint','paint','fine','custom','group','origin','license','rgb','targets','scales','transitions','softness','irregularity',
   ]);
 }

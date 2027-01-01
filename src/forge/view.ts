@@ -34,6 +34,7 @@ export class View {
   blocks = false;
   hover = { value:new Vector4() };
   private turns={value:Array.from({length:6},()=>new Vector4())};
+  private heading={value:new Vector2()};
   private taper={value:new Vector4()};
   private brushLayer = { value:0 };
   selected = { value:new Vector4() };
@@ -45,6 +46,7 @@ export class View {
   private setScales!: (values?:TileScale[])=>void;
   private setTransitions!: (values?:Transitions)=>void;
   private frame = 0;
+  private rampPreview?:{key:string;original?:Floor['geometry']};
   private clearFloor = () => {};
   private overlay = document.createElement('canvas');
   private marks = new CanvasTexture(this.overlay);
@@ -92,11 +94,12 @@ export class View {
     const base = floor.material.onBeforeCompile;
     floor.material.onBeforeCompile = (shader,renderer) => {
       base.call(floor.material,shader,renderer);
-      Object.assign(shader.uniforms, { hoverTurns:this.turns, hoverTaper:this.taper, showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
+      Object.assign(shader.uniforms, { hoverDirection:this.heading, hoverTurns:this.turns, hoverTaper:this.taper, showGrid:this.grid, hoverBox:this.hover, brushLayer:this.brushLayer,
         selectedBox:this.selected, marks:{value:this.marks} });
       shader.fragmentShader = `
         uniform bool showGrid;
         uniform float brushLayer;
+        uniform vec2 hoverDirection;
         uniform vec4 hoverTurns[6];
         uniform vec4 hoverTaper,hoverBox,selectedBox;
         uniform sampler2D marks;
@@ -115,7 +118,11 @@ export class View {
         bool eligible=brushLayer==0. || (brushLayer==2. ? surface.b>0. : surface.b==0.);
         vec2 cursor=p;
         if(hoverTaper.z!=0.){
-          bool alongX=hoverTaper.w>0.;
+          if(hoverDirection.y!=0.){
+            vec2 v=(cursor-hoverBox.xy)*hoverDirection*.70710678;
+            cursor=hoverBox.xy+vec2(v.x+v.y,v.x-v.y);
+          }
+          bool alongX=hoverTaper.w!=0.;
           vec2 local=alongX?cursor-hoverBox.xy:cursor.yx-hoverBox.yx;
           float t=clamp(.5-local.x*hoverTaper.z/${run}.,0.,1.);
           vec2 trim=t*hoverTaper.xy;
@@ -141,6 +148,7 @@ export class View {
         ground=mix(ground,vec3(1.,.73,.21),circle ? ring : outline(hoverBox,cursor));
         diffuseColor.rgb*=ground;`);
     };
+    this.cancelPreview();
     this.clearFloor();
     this.surface=lab.editor.blend as DataTexture;
     this.setCustom=relief.setCustom;
@@ -205,7 +213,7 @@ export class View {
     if(old.contours===map.source.contours && old.levels===map.source.levels && old.ramps.length===map.source.ramps.length &&
       old.ramps.every((r,i)=>{
         const next=map.source.ramps[i]!;
-        return r.down===next.down && r.axis===next.axis && r.x===next.x && r.z===next.z;
+        return r.downZ===next.downZ && r.down===next.down && r.axis===next.axis && r.x===next.x && r.z===next.z;
       })) {
       this.map=map;
       if(old.spawns!==map.source.spawns) this.annotate();
@@ -320,15 +328,39 @@ export class View {
     this.draw();
   }
   highlight(b?: Area, layer?: 'ground'|'ramp'|'falling'|'rising',circle=false) {
+    this.cancelPreview();
     for(const v of this.turns.value) v.set(0,0,0,0);
     this.taper.value.set(0,0,0,0);
     this.brushLayer.value=layer==='ramp'?2:layer==='ground'?1:layer==='falling'?3:layer==='rising'?4:0;
     this.hover.value.set(b?.x??0,b?.z??0,b?.width??0,(circle?-1:1)*(b?.depth??0));
     this.draw();
   }
+  cancelPreview(){
+    const original=this.rampPreview?.original;
+    this.rampPreview=undefined;
+    if(!original || !this.floor) return;
+    this.floor.geometry.dispose();
+    this.floor.geometry=original;
+    this.paint(this.map.source);
+  }
+  previewDiagonal(r:RampAnchor,prepare:()=>CompiledRegion){
+    const key=[r.x,r.z,r.down,r.downZ].join('/');
+    if(this.rampPreview?.key===key || !this.floor) return;
+    this.highlight();
+    let next:CompiledRegion;
+    try {next=prepare();}
+    catch {this.rampPreview={key};return;}
+    this.rampPreview={key,original:this.floor.geometry};
+    this.floor.geometry=terraceGrid(next.field,next.source.size/2);
+    this.paint(next.source);
+    this.highlightRamp(r);
+  }
   highlightRamp(r:RampAnchor) {
     const box=rampBox(r);
-    this.hover.value.set(box.x,box.z,box.width,box.depth);
+    if(r.downZ){
+      const center=rampPoint(r,run/2,0);
+      this.hover.value.set(center.x,center.z,run,4);
+    }else this.hover.value.set(box.x,box.z,box.width,box.depth);
     this.brushLayer.value=0;
     const source=this.map.source;
     const ramps: RampAnchor[]=source.ramps.includes(r)?source.ramps:[...source.ramps,r];
@@ -339,7 +371,8 @@ export class View {
       else v.set(0,0,0,0);
     });
     const {left,right}=measureTop({...source,ramps},r,this.map.base);
-    this.taper.value.set(left,right,r.down??0,r.axis==='x'?1:0);
+    this.heading.value.set(r.down??0,r.downZ??0);
+    this.taper.value.set(left,right,r.downZ?1:r.down??0,r.axis==='x'?1:0);
     this.draw();
   }
   fit() {
@@ -392,7 +425,11 @@ export class View {
     this.floor.updateMatrixWorld();
     this.ray.setFromCamera(new Vector2((e.clientX-rect.left)*2/rect.width-1,
       1-(e.clientY-rect.top)*2/rect.height),this.camera);
+    // O cursor continua sobre a escarpa original enquanto a prévia substitui a grade.
+    const shown=this.floor.geometry;
+    if(this.rampPreview?.original) this.floor.geometry=this.rampPreview.original;
     const p=this.ray.intersectObject(this.floor,false)[0]?.point;
+    this.floor.geometry=shown;
     if (p && Math.max(Math.abs(p.x),Math.abs(p.z))<this.map.source.size/2) return p;
   }
   draw() {

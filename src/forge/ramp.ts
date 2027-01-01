@@ -3,11 +3,13 @@ import type { ForgeSource } from './region.ts';
 
 // Sem down, o ponto salvo é o centro da pista de 6 m da R3.1.
 // Com down, o ponto é a borda superior e o sinal indica o sentido da descida.
-export type RampAnchor=Edge & {down?:1|-1};
+export type RampAnchor=Edge & {down?:1|-1;downZ?:1|-1};
 export const run=5;
 export const maxSlope=35;
 
 export function rampBox(r:RampAnchor){
+  // A diagonal guarda os dois sinais da descida. A caixa inteira indexa a tinta.
+  if(r.downZ) return {x:r.x+2*(r.down??0),z:r.z+2*r.downZ,width:8,depth:8};
   const length=r.down ? run : 6;
   const offset=(r.down??0)*length/2;
   return r.axis==='x' ?
@@ -56,6 +58,11 @@ export function onLane(r:RampAnchor,t:Taper,x:number,z:number) {
     const b=rampBounds(r);
     return x>=b.left && x<b.left+b.width && z>=b.top && z<b.top+b.depth;
   }
+  if(r.downZ){
+    const {d,u}=localPoint(r,x,z);
+    const {min,max}=spanAt(t,d);
+    return d>=-1e-5 && d<=run+1e-5 && u>=min-1e-5 && u<=max+1e-5;
+  }
   const across=r.axis==='x'?z-r.z:x-r.x;
   const along=r.axis==='x'?x-r.x:z-r.z;
   const d=along*r.down;
@@ -65,8 +72,26 @@ export function onLane(r:RampAnchor,t:Taper,x:number,z:number) {
 }
 
 export function rampPoint(r:RampAnchor,d:number,u:number) {
+  if(r.downZ && r.down) return {x:r.x+(d+u)*r.down*Math.SQRT1_2,z:r.z+(d-u)*r.downZ*Math.SQRT1_2};
   const along=r.down?d*r.down:d-3;
   return r.axis==='x'?{x:r.x+along,z:r.z+u}:{x:r.x+u,z:r.z+along};
+}
+
+// Separação nos eixos do trapézio e nos dois eixos do texel de 1 m.
+export function touchesMeter(r:RampAnchor,t:Taper,x:number,z:number){
+  const {d,u}=localPoint(r,x+.5,z+.5);
+  const h=Math.SQRT1_2;
+  const {min,max}=spanAt(t,d);
+  if(d<=-h || d>=run+h || u<=min-h || u>=max+h) return false;
+  const a=rampPoint(r,0,-2+t.left),b=rampPoint(r,0,2-t.right);
+  const c=rampPoint(r,run,-2),e=rampPoint(r,run,2);
+  return x<Math.max(a.x,b.x,c.x,e.x) && x+1>Math.min(a.x,b.x,c.x,e.x) &&
+    z<Math.max(a.z,b.z,c.z,e.z) && z+1>Math.min(a.z,b.z,c.z,e.z);
+}
+
+export function localPoint(r:RampAnchor,x:number,z:number){
+  const a=(x-r.x)*r.down!,b=(z-r.z)*r.downZ!;
+  return {d:(a+b)*Math.SQRT1_2,u:(a-b)*Math.SQRT1_2};
 }
 
 // Shared lip endpoint. Equal signs face the same lower quadrant (inside turn).
@@ -74,7 +99,7 @@ export function junctions<T extends RampAnchor>(ramps:T[]){
   const result=[];
   const horizontal=new Map(ramps.filter(b=>b.axis==='z').map(b=>[b.x+b.z*1024,b]));
   for(const a of ramps){
-    if(a.axis!=='x' || !a.down) continue;
+    if(a.axis!=='x' || !a.down || a.downZ) continue;
     for(const dx of [-2,2]) for(const dz of [-2,2]){
       const b=horizontal.get(a.x+dx+(a.z+dz)*1024);
       if(!b?.down) continue;

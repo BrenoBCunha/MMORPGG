@@ -83,7 +83,7 @@
         <div id="swatches"></div>
         <output id="sample"></output>
       </div>
-      <div id="orientation"><h3>Orientação</h3><div class="choices"><button data-axis="x">Eixo X</button><button data-axis="z">Eixo Z</button></div><p>5 m de comprimento · Descida de 3 m · Topo ajustável ao terreno até 4 m</p></div>
+      <div id="orientation"><h3>Orientação</h3><div class="choices"><button data-axis="x">Eixo X</button><button data-axis="z">Eixo Z</button><button data-axis="diagonal">Diagonal</button></div><p>5 m de comprimento · Descida de 3 m · Topo ajustável ao terreno até 4 m</p></div>
       <div id="selection"><p id="cell">Nenhuma célula selecionada</p><button id="spawn" data-icon="pin">Definir início aqui</button></div>
     </section>
     <section class="region">
@@ -94,7 +94,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R3.2b</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.2-R3.3</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -144,10 +144,11 @@
     </form>
   </dialog>
   <dialog id="load">
-    <strong>Abrir região</strong><p>Escolha um arquivo do World Forge ou abra o mapa de exemplo.</p>
+    <strong>Abrir região</strong><p>Escolha um arquivo do World Forge ou abra um mapa de exemplo.</p>
     <button id="file" data-icon="open">Importar JSON v1</button>
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
+    <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
     <div class="actions"><button data-close>Cancelar</button></div>
   </dialog>
   <div id="test" hidden><button id="back" data-icon="undo">Voltar ao editor</button></div>

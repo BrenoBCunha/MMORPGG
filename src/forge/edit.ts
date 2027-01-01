@@ -1,7 +1,7 @@
 import { alphabet, compact } from './custom.ts';
 import { compileRegion, type ForgeSource, type CompiledRegion } from './region.ts';
 
-import { junctions, onLane, spanAt } from './ramp.ts';
+import { junctions, touchesMeter, onLane, spanAt } from './ramp.ts';
 import { measureTop, packRow, unpackRow, fineScale, groundCode, rampCode, elevation, edgeKey, palettes, rampAt, rampBounds, wallsOf, wallAt, type Point, type Surface } from './terrain.ts';
 export { rampAt, type Point };
 export type Tool = 'select' | 'raise' | 'lower' | 'paint' | 'ramp' | 'remove' | 'material';
@@ -178,11 +178,12 @@ export class Stroke {
             for(let z=Math.max(top,box.top);z<Math.min(top+diameter,box.top+box.depth);z++)
               for(let x=Math.max(left,box.left);x<Math.min(left+diameter,box.left+box.width);x++){
                 // O pincel quadrado pinta o metro inteiro quando a pista cruza o texel.
+                if(r.downZ && !touchesMeter(r,this.tapers[k]!,x,z)) continue;
                 const across=r.axis==='x'?z-r.z:x-r.x;
                 const far=r.down===1?1:0;
                 const d=((r.axis==='x'?x-r.x:z-r.z)+far)*(r.down??0);
                 const span=spanAt(this.tapers[k]!,d);
-                if(across+1<=span.min || across>=span.max) continue;
+                if(!r.downZ && (across+1<=span.min || across>=span.max)) continue;
                 if(clearFine(r,x-box.left,z-box.top)) painted=true;
                 line=writeCode(line,(z-box.top)*box.width+x-box.left,ink);
               }
@@ -257,7 +258,7 @@ export class Editor {
   }
   get dirty() { return this.saved !== this.map.source; }
 
-  commit(source: ForgeSource) {
+  prepare(source: ForgeSource) {
     if(source.joins){
       const active=junctions(source.ramps);
       const joins=source.joins.filter(p=>active.some(j=>j.extras.some(b=>b.left===p.x && b.top===p.z)));
@@ -267,7 +268,19 @@ export class Editor {
       const active=wallsOf(source);
       source={...source,walls:source.walls.filter(w=>active.has(edgeKey(w)))};
     }
-    const next = compileRegion(compact(source));
+    let next:CompiledRegion;
+    try {next=compileRegion(compact(source));}
+    catch(reason){
+      if(source.ramps.length>this.map.source.ramps.length && reason instanceof Error &&
+        reason.message.includes('Ponto de início bloqueado'))
+        throw Error('A rampa bloquearia o ponto de nascimento. Defina outro início ou escolha outra borda.');
+      throw reason;
+    }
+    return next;
+  }
+
+  commit(source:ForgeSource){
+    const next=this.prepare(source);
     this.undoStack.push(this.map.source);
     if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack.length = 0;
