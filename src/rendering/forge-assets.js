@@ -48,6 +48,9 @@ async function load(item,renderer,data){
     await contact.decode();
   }else if(item.id==='Fence'){
     parts.push(...fenceParts(data,item));
+  }else if(item.id.startsWith('glb-')){
+    const {customParts}=await import('./custom-model.ts');
+    parts.push(...await customParts(item.id));
   }else if(isStandaloneGlb(item)){
     const {scene}=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+item.file);
     scene.updateMatrixWorld(true);
@@ -80,6 +83,13 @@ async function load(item,renderer,data){
     cam.zoom=1.75/Math.hypot(...item.xyz);
     cam.updateProjectionMatrix();
     cam.position.set(3,2.7,4);
+    if(item.id.startsWith('glb-')){
+      const span=Math.hypot(...item.xyz);
+      cam.position.normalize().multiplyScalar(span*2).y+=item.xyz[1]/2;
+      cam.near=span*.01;
+      cam.far=span*4;
+      cam.updateProjectionMatrix();
+    }
     cam.lookAt(0,item.xyz[1]/2,0);
     const light=new DirectionalLight(0xffe6c4,2.22);
     light.position.set(-24,31,18);

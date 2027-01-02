@@ -19,6 +19,11 @@ Texturas de cor CC0 1.0 recuperadas da biblioteca de [[M2.7.2-R2.2]] em 256 × 2
 
 As nove primeiras são da [Poly Haven](https://polyhaven.com/license). As três Grass são da [ambientCG](https://docs.ambientcg.com/license/).
 
+Amostras estáticas do World Forge em [[M2.7.3e-R3.1]]
+
+- **RG Poly, Small Props Pack** — CC0 confirmada pelo autor do MMORPG. Saco e balde com geometria original, pivô na base e atlas incorporado reduzido para 256 px. Redistribuição permitida.
+- **Animpic Studio, POLY Medieval Camp** — comentário público do criador permite uso comercial, conforme evidência informada pelo autor do MMORPG. Uso no desenvolvimento autorizado pelo autor do projeto. A redistribuição pública permanece pendente. Barril, caixa, texturas e fontes restritos ao ambiente privado, excluídos do Git e do Pages.
+
 Modelos 3D otimizados do World Forge em `public/forge/props/` ([[M2.7.3e-R2]], texturas 256 × 256):
 - `Well.glb`, `Stall.glb`, `Wood.glb` e `Bale.glb` — derivados de Agent On Air, 50 Medieval Props (CC0 1.0).
 - `Cart.glb` — derivado simplificado (3.600 triângulos, variante `Wooden_Cart_Medium_Old_Blue_0`) de [Modular Wooden Carts](https://sketchfab.com/3d-models/modular-wooden-carts-af74acbb85754446a5637fe323810876) de [Dominik Biały](https://sketchfab.com/crazyyuan), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

@@ -9,6 +9,14 @@ const clearance=1.85; // Altura do maior avatar atual. A navegação é comparti
 
 // Base ortogonal YXZ em coordenadas do mundo, com escala uniforme.
 // O giro é em torno do centro da malha. A origem dos GLBs está na base.
+function approximate(w:number,h:number,d:number){
+  const r=Math.min(w,h,d)/2;
+  const axis=(size:number)=>{
+    const count=Math.min(4,Math.ceil(size/(2*r)));
+    return Array.from({length:count},(_,i)=>count===1?0:(size-2*r)*(i/(count-1)-.5));
+  };
+  return axis(w).flatMap(x=>axis(h).flatMap(y=>axis(d).map(z=>[x,y,z,r])));
+}
 export function rockPose(p:Placement,ground=0){
   const m=published.get(p.asset)!;
   const {yaw,pitch=0,roll=0,scale:s}=p;
@@ -25,7 +33,8 @@ export function rockPose(p:Placement,ground=0){
     return out.set(xx,xy,xz,p.x-xy*h/2, yx,yy,yz,y-yy*h/2, zx,zy,zz,p.z-zy*h/2, 0,0,0,1);
   }
   function balls(){
-    return bounds[p.asset as keyof typeof bounds].map(row=>{
+    const rows=bounds[p.asset as keyof typeof bounds]??approximate(w,h,l);
+    return rows.map(row=>{
       const [u,v,t,r]=row as [number,number,number,number];
       return {x:p.x+xx*u+xy*v+xz*t,y:y+yx*u+yy*v+yz*t,z:p.z+zx*u+zy*v+zz*t,r:r*s};
     });

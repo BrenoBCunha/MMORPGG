@@ -103,7 +103,7 @@ export function obstruction(p:Placement,site:Site,others:Placement[],rules?:Plac
       return 'A implantação bloquearia o ponto de nascimento.';
     for(const other of others){
       if(!other || !assets.has(other.asset)) return 'Recurso inválido no mapa.';
-      if(other.id===p.id || (rock && allowsDetail(other.asset))) continue;
+      if(other.id===p.id || (rock && assets.get(other.asset)?.category==='rock')) continue;
       if(rules?.centerDistance && (other.x-p.x)**2+(other.z-p.z)**2<rules.centerDistance**2)
         return 'Espaçamento mínimo insuficiente.';
       const b=footprint(other);

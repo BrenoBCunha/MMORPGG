@@ -165,3 +165,16 @@ dialog strong{display:block;margin-bottom:20px}
 #weights input[type=number]{width:53px}
 #forest{width:100%;margin:10px 0 5px;font-size:12px}
 #brushStatus{color:var(--gold)}
+
+#modelLibrary{width:min(780px,94vw);max-height:92vh;overflow:auto}
+.modelBar,#modelEdit label,#modelList button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.modelBar input{flex:1;min-width:150px}
+.modelGrid,#modelEdit{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.modelGrid{margin:14px 0;grid-template-columns:minmax(165px,1fr) 2fr}
+#modelEdit label{font-size:12px;align-content:start}
+#modelEdit input:not([type=checkbox]),#modelEdit select{width:100%;margin:0}
+#modelList{max-height:370px;overflow:auto}
+#modelList button{width:100%;margin-bottom:4px;overflow-wrap:anywhere;text-align:left}
+#modelList img{width:54px;height:54px}
+#modelStatus{display:block;color:var(--gold);margin:10px 0;overflow-wrap:anywhere}
+@media(max-width:640px){.modelGrid{grid-template-columns:1fr}#modelList{max-height:120px}}

@@ -70,6 +70,7 @@
         <button id="deleteMany">Excluir seleção · Del</button>
       </div>
       <div id="catalog" hidden>
+        <button id="manageModels" hidden>Gerenciar modelos</button>
         <div id="vegModes" class="choices">
           <button id="individual">Individual</button><button id="plant">Plantar</button><button id="erase">Apagar</button>
         </div>
@@ -206,6 +207,33 @@
         <button type="button" value="apply" class="primary">Aplicar</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="modelLibrary">
+    <h2>Gerenciar modelos</h2>
+    <div class="modelBar"><button id="addGLB">Importar GLB</button>
+      <input id="modelFiles" type="file" accept=".glb" multiple hidden>
+      <input id="modelSearch" type="search" placeholder="Pesquisar modelos">
+    </div>
+    <div class="modelGrid">
+      <section id="modelList"></section>
+      <form id="modelEdit" hidden>
+        <label>Nome<input name="title" required maxlength="160"></label>
+        <label>Categoria<select name="section"><option value="prop">Objetos</option><option value="rock">Rochas</option></select></label>
+        <label>Escala de referência ×<input name="factor" type="number" min="0.01" max="100" step="any" required></label>
+        <label>Orientação Y °<input name="yaw" type="number" min="0" max="360" step="any" required></label>
+        <label>Rotação X °<input name="pitch" type="number" min="-180" max="180" step="any" required></label>
+        <label>Rotação Z °<input name="roll" type="number" min="-180" max="180" step="any" required></label>
+        <label>Origem<input name="origin" maxlength="160"></label>
+        <label>Autoria<input name="author" maxlength="160"></label>
+        <label>Licença<input name="license" maxlength="160"></label>
+        <label><input type="checkbox" name="decorative"> Decorativo</label>
+        <label><input type="checkbox" name="share"> Redistribuição autorizada</label>
+        <span id="modelSize"></span>
+        <button>Aplicar</button><button type="button" id="removeModel">Remover</button>
+      </form>
+    </div>
+    <output id="modelStatus" role="status"></output>
+    <button id="modelClose">Fechar</button>
   </dialog>
   <dialog id="create">
     <form id="form">

@@ -301,6 +301,11 @@ export async function createPinavia(forge) {
       mesh.computeBoundingSphere();
       scene.add(mesh);
     }
+    for(const id of new Set(details.map(t=>t.id).filter(id=>id.startsWith('glb-')))){
+      const {customParts}=await import('./custom-model.ts');
+      const group=details.filter(t=>t.id===id);
+      for(const part of await customParts(id)) batch(id,part.geometry,part.material,group,0);
+    }
     const fences=details.filter(t=>t.id==='Fence');
     if(fences.length) for(const part of fenceParts(textures,assets.get('Fence')))
       batch('Fence',part.geometry,part.material,fences,0);

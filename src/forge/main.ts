@@ -1,4 +1,6 @@
 import './ui.css';
+import {usedModels} from './models.ts';
+import {manageModels} from './model-panel.ts';
 import './icons.ts';
 import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
 import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
@@ -427,7 +429,7 @@ function save() {
 function play() {
   try {
     const key=crypto.randomUUID();
-    const frame=Object.assign(document.createElement('iframe'),{forgeMap:serializeRegion(editor.map.source)});
+    const frame=Object.assign(document.createElement('iframe'),{forgeMap:serializeRegion(editor.map.source),forgeModels:usedModels(editor.map.source.objects)});
     frame.title='Teste jogável';
     frame.src='./index.html?forgeTest='+key;
     frame.onload=()=>frame.focus();
@@ -532,6 +534,7 @@ function setup() {
   button('in').onclick=()=>view.zoom(.8);
   button('out').onclick=()=>view.zoom(1.25);
   button('new').onclick=()=>dialog('create').showModal();
+  button('manageModels').onclick=()=>manageModels(panel.modelSection,view,editor,()=>panel.reloadModels());
   button('open').onclick=()=>dialog('load').showModal();
   for(const b of buttons('[data-close]')) b.onclick=()=>b.closest('dialog')!.close();
   el('form').onsubmit=e=>{

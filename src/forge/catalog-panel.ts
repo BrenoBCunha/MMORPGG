@@ -1,5 +1,6 @@
 import {PlacementGroup} from './group.ts';
 import {BrushPanel} from './brush-panel.ts';
+import {defaults} from './models.ts';
 import {allowsDetail,catalog,published,subgroupsOf,type Section} from './catalog.ts';
 import {footprint,placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
@@ -172,7 +173,7 @@ export class CatalogPanel {
   private location(p:Placement){
     const ground=this.map.field.height(p.x,p.z);
     const xyz='X '+p.x.toFixed(2)+' · Z '+p.z.toFixed(2)+' · '+ground.toFixed(2)+' m';
-    if(!allowsDetail(p.asset)) return xyz;
+    if(this.current.section!=='rock') return xyz;
     const boxes=footprint(p,{size:this.map.source.size,height:this.map.field.height}).boxes;
     return xyz+' · ΔY '+(p.offset??0).toFixed(2)+' m'+(!p.decorative && !boxes.length?' · Sem contato navegável':'');
   }
@@ -288,7 +289,7 @@ export class CatalogPanel {
     this.repeat=!p;
     this.copying=copy;
     this.selected=p && !copy?p.id:undefined;
-    this.draft={asset:this.current.id,x:0,z:0,scale:this.current.scale,yaw:this.current.orientation,...p,
+    this.draft={asset:this.current.id,x:0,z:0,scale:this.current.scale,yaw:this.current.orientation,...(p??defaults(this.current.id)),
       id:this.selected??crypto.randomUUID()};
     this.refresh();
   }
@@ -328,6 +329,13 @@ export class CatalogPanel {
     this.map=map;
     this.active=active;
     this.refresh();
+  }
+  get modelSection(){return this.section==='rock'?'rock' as const:'prop' as const;}
+  reloadModels(){
+    delete el('choicesAsset').dataset.key;
+    delete select('filterSubgroup').dataset.section;
+    this.current=catalog.find(m=>m.section===this.section)!;
+    this.select();
   }
   private syncSubgroups(){
     const filter=select('filterSubgroup');
@@ -402,6 +410,7 @@ export class CatalogPanel {
       return;
     }
     const mode=this.brush.mode;
+    el('manageModels').hidden=!['rock','prop'].includes(this.section);
     el('vegModes').hidden=this.section!=='tree';
     for(const name of ['individual','plant','erase']) el(name).setAttribute('aria-pressed',String(name===(mode??'individual')));
     el('singleAsset').hidden=!!mode;

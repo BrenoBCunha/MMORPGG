@@ -103,7 +103,7 @@ const props=[
   ['Stone','Pedra texturizada','Pedras'],['Moss','Pedra com musgo','Pedras'],
   ['Log','Tronco caído','Madeira natural'],['Stump','Toco','Madeira natural'],
 ] as const;
-export const allowsDetail=(id:string)=>id==='Stone' || id==='Moss';
+export const allowsDetail=(id:string)=>assets.get(id)?.category==='rock' || id.startsWith('glb-');
 
 export type Section = 'tree' | 'building' | 'prop' | 'rock';
 type Presentation = {
@@ -115,7 +115,7 @@ type Presentation = {
   dimensionsKey?: string; ppm?:number;
 };
 
-function publish(id: string, info: Presentation) {
+export function publish(id: string, info: Presentation) {
   const asset = assets.get(id)!;
   return {
     ...asset, ...info, orientation: 0, scale: 1, minScale: .1, maxScale: 5,
