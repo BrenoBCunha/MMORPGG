@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 02/01/2027. Consulte [[Migracao_Windows]] para recuperar o ambiente, conferir alterações locais e retomar a homologação da R3.1c.
+Atualizado em 02/01/2027. Consulte [[Migracao_Windows]] para recuperar o ambiente e [[M2.7.3e-R3.1d]] para abrir o Forge Asset Converter em qualquer computador preparado.
 
 - Manutenção preventiva do World Forge. [[M2.7.2-R2.2]] inclui 12 texturas CC0 recuperadas.
 - Integração do Antigravity validada após reconstrução do ambiente (descoberta nativa de `AGENTS.md` e das 10 skills em `.agents/skills/`, política compartilhada de delegação C1–C5 e continuidade multiagente em `AGENTS.md`; ver [[SKILLS]]).
@@ -25,7 +25,7 @@ Atualizado em 02/01/2027. Consulte [[Migracao_Windows]] para recuperar o ambient
 - **[[M2.7.3b]] homologada definitivamente pelo autor.**
 - **[[M2.7.3c]] homologada integralmente pelo autor.**
 - **[[M2.7.3d]] homologada integralmente pelo autor**, incluindo seleção múltipla e pincel de vegetação.
-- **[[M2.7.3e-R1]], [[M2.7.3e-R2]] e [[M2.7.3e-R3.1]] homologadas.** [[M2.7.3e-R3]] parcialmente homologada, com implantação especial aprovada. **[[M2.7.3e-R3.1c]] aguarda homologação** no [World Forge](https://brenobcunha.github.io/MMORPGG/forge.html?release=273e-r31c). Escolha **Abrir → Biblioteca · M2.7.3e-R3.1c**. Animpic restrita ao desenvolvimento privado. R3.2a e M2.7.3f não iniciadas.
+- **[[M2.7.3e-R1]], [[M2.7.3e-R2]], [[M2.7.3e-R3.1]] e [[M2.7.3e-R3.1c]] homologadas.** [[M2.7.3e-R3]] parcialmente homologada, com implantação especial aprovada. **[[M2.7.3e-R3.1d]] (Forge Asset Converter) implementada e aguarda homologação.** Animpic restrita ao desenvolvimento privado (conversão local em GLB individual permitida, exportação pública bloqueada). R3.1e, R3.2a e M2.7.3f não iniciadas.
 - O autor concedeu autorização explícita permanente para push das entregas validadas à main e publicação no GitHub Pages, até orientação em contrário. A homologação de cada etapa continua separada.
 - Planejado para depois da conclusão do protótipo do World Forge (sem alterar a numeração das etapas futuras): (1) pipeline externo de Depth Impostors com oito orientações e (2) laboratório de visibilidade comparando oclusão natural, X-Ray, Dither/Fade e sistema híbrido.
 - **[[M2.6.1-R]] aguarda homologação visual** após reprovação de [[M2.6.1]] no [laboratório de relevo](https://brenobcunha.github.io/MMORPGG/?mapa=relevo). Perfil B de 12 m, 35° e rio experimental. M2.6.2 aguarda aprovação. Biblioteca preservada conforme [[Armazenamento_M2511]]. Combate, progressão e multiplayer não foram antecipados.

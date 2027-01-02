@@ -17,7 +17,7 @@ function Report-Component($name,$value,[bool]$ok=$true) {
     Write-Host $line
 }
 function Find-Program($file,$locations) {
-    $command = Get-Command $file -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $command = try { Get-Command $file -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 } catch { $null }
     if ($command) {return $command.Source}
     foreach ($location in $locations) {
         $match = Get-Item -Path $location -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
@@ -114,7 +114,7 @@ try {
         } else {Report-Component 'Graphify' 'create isolated .graphify-venv with Python 3.12' $false}
     } else {Report-Component 'Python 3.12' 'install from python.org' $false}
     [array]$paths=foreach ($drive in Get-PSDrive -PSProvider FileSystem) {Join-Path $drive.Root 'Blender */blender.exe'}
-    $null=Check-Program blender.exe BlenderFoundation.Blender '^Blender 5\.3\.' ($paths+@("$pf\Blender Foundation\Blender *\blender.exe","$apps\Blender Foundation\Blender *\blender.exe")) 'Reference Blender 5.3.1'
+    $blender=Check-Program blender.exe BlenderFoundation.Blender '^Blender 5\.3\.' ($paths+@("$pf\Blender Foundation\Blender *\blender.exe","$apps\Blender Foundation\Blender *\blender.exe")) 'Reference Blender 5.3.1'
     $null=Check-Program rtk.exe rtk-ai.rtk 'rtk 1\.' @("$env:LOCALAPPDATA\Microsoft\WinGet\Links\rtk.exe") 'RTK 1.4.0'
     $codex=Check-Program codex.exe '' 'codex' @("$apps\OpenAI\Codex\bin\codex.exe") 'Official Codex CLI or Codex app'
     $cli=Join-Path $env:LOCALAPPDATA 'MMORPGG-CLI'
@@ -154,6 +154,25 @@ try {
         $null=Invoke-SetupStep '.\.graphify-venv\Scripts\graphify.exe' @('--version') 'Graphify CLI'
     }
     Report-Component 'Graphify index' 'SOURCE_COMMIT' (Test-Path graphify-out/SOURCE_COMMIT)
+    $converterPy=if ($python312) {$python312} else {$py}
+    $tkOk=$false
+    $pywOk=$false
+    if ($converterPy) {
+        $tkLines=@(& $converterPy -c 'import tkinter; print(tkinter.TkVersion)' 2>$null)
+        $tkExit=$LASTEXITCODE
+        $tkVer=($tkLines | Select-Object -First 1)
+        $tkOk=($tkExit -eq 0 -and !!$tkVer)
+        Report-Component 'Python Tkinter' "$(if ($tkOk) {"Tk $tkVer [$converterPy]"} else {'missing tcl/tk support'})" $tkOk
+        $pywPath=Join-Path (Split-Path $converterPy -Parent) 'pythonw.exe'
+        $pywOk=Test-Path $pywPath
+        Report-Component 'pythonw.exe' "$(if ($pywOk) {$pywPath} else {'missing beside Python'})" $pywOk
+    } else {
+        Report-Component 'Python Tkinter' 'Python 3.12+ required' $false
+    }
+    $converterFiles=@('ForgeAssetConverter.cmd','tools/forge_asset_converter.py','tools/forge_prepare.py','tools/forge_blender.py')
+    $missingConverter=$converterFiles | Where-Object { !(Test-Path (Join-Path $root $_)) }
+    $converterReady=($missingConverter.Count -eq 0) -and $tkOk -and $pywOk -and !!$blender
+    Report-Component 'Forge Asset Converter' "$(if ($converterReady) {'launcher, GUI, pipeline and Blender ready'} else {"review missing: $($missingConverter -join ', ')"})" $converterReady
     Write-Host "Log $Log / review $script:issues"
 } finally {
     Pop-Location

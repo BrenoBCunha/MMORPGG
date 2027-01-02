@@ -21,6 +21,17 @@
 - **C4 — Codex Astra Médio**: tarefas complexas de engenharia, mudanças transversais entre módulos, depuração difícil e revisão criteriosa.
 - **C5 — Codex Astra Alto**: decisões arquiteturais críticas, problemas de alto risco, impasses persistentes ou investigações profundas.
 
+### Contingência por baixa cota semanal do Codex
+
+- **C4 alternativa**: pode ser delegada a **Gemini Neon High** ou **Extra**, mediante avaliação explícita de risco. **Claude Sonnet** e **Claude Opus Thinking** podem ser usados como alternativas de implementação e revisão.
+- **Decomposição**: priorize subdividir em subtarefas **C1–C3** quando tecnicamente viável, preservando validação integrada. **Não reduza a classificação de risco apenas por subdividir uma tarefa.**
+- **Limiares da cota semanal do Codex**:
+  - **Abaixo de 50%**: priorize Antigravity para **C4** de risco controlado.
+  - **Abaixo de 25%**: reserve Codex para revisões críticas.
+  - **Abaixo de 10%**: adie alterações críticas até renovação da cota.
+- **C5**: preserve **C5** no **Codex Astra Alto** por padrão.
+- **Requisitos em contingência**: exija testes, documentação atualizada, revisão de regressões e escalonamento em caso de falhas.
+
 ### Escalonamento de tarefas complexas
 
 - Mantenha a execução no menor nível adequado ao escopo. Escale para o nível seguinte (ou recomende explicitamente o handoff ao usuário entre Antigravity e Codex) quando houver acoplamento imprevisto entre subsistemas, falhas persistentes após diagnóstico inicial, ambiguidade técnica relevante ou risco de regressão em sistemas centrais.
@@ -32,6 +43,36 @@
 - Ao encerrar uma tarefa ou transferir contexto entre agentes, reporte de forma objetiva: o que mudou, arquivos tocados, comandos de validação executados (com resultado), limitações/incompatibilidades encontradas e pendências abertas.
 - Atualize apenas a documentação canônica pertinente em `docs/`, preservando `docs/` como vault Obsidian (`[[wikilinks]]` e `docs/.obsidian/`) sem duplicar conteúdo.
 - Antes de configurar ou alterar integrações, ferramentas, APIs ou fluxos de trabalho (Antigravity, Three.js, Vite, TypeScript, RTK, Graphify), consulte a documentação oficial atualizada e confirme compatibilidade com as versões travadas do projeto.
+
+### Padrão de comunicação e fechamento de entregas (Codex e Antigravity)
+
+- Responder em português brasileiro, de forma técnica, direta e concisa, aplicando Caveman por padrão.
+- Evitar logs extensos, explicações redundantes, repetição de informações e afirmações não comprovadas.
+- Ao concluir uma implementação, utilizar exatamente esta estrutura:
+
+```markdown
+## [Etapa] — [Estado da implementação]
+
+### Entregas
+- Funcionalidades implementadas.
+
+### Validação
+- Testes automatizados e resultados.
+- Build e TypeScript.
+- Testes visuais ou operacionais efetivamente realizados.
+
+### Limitações
+- Problemas encontrados e pendências reais.
+
+### Publicação
+- Link para teste, quando aplicável.
+- Commit.
+- Graphify.
+- Economia RTK, quando mensurável.
+
+### Próxima etapa
+- Aguardando homologação ou instrução do autor.
+```
 
 ### Prevenção de conflitos Git, sandbox e permissões
 

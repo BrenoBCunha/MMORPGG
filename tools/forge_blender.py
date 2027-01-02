@@ -87,7 +87,7 @@ def root_group_key(obj, group_mode: str, single_file_stem: str) -> str:
     # Default 'auto': group meshes that share a non-armature parent hierarchy, else individual mesh
     cur = obj
     while cur.parent is not None:
-        if cur.parent.type in ('CAMERA', 'LIGHT'):
+        if cur.parent.type in ('CAMERA', 'LIGHT', 'ARMATURE'):
             break
         cur = cur.parent
     return cur.name
@@ -230,7 +230,9 @@ def process_job(job: dict):
             return
 
         exported_count = 0
-        for file_path in files_to_import:
+        used_filenames: set[str] = set()
+        total_files = len(files_to_import)
+        for file_idx, file_path in enumerate(files_to_import, start=1):
             if max_models and exported_count >= max_models:
                 break
             try:
@@ -260,11 +262,26 @@ def process_job(job: dict):
                 groups.setdefault(gkey, []).append(obj)
 
             tex_cache = {}
-            for gkey, group_objs in sorted(groups.items()):
+            sorted_groups = sorted(groups.items())
+            if include_names:
+                sorted_groups = [
+                    (gkey, gobjs) for gkey, gobjs in sorted_groups
+                    if gkey in include_names or sanitize_name(gkey) in include_names
+                ]
+            total_groups = len(sorted_groups)
+            for group_idx, (gkey, group_objs) in enumerate(sorted_groups, start=1):
                 if max_models and exported_count >= max_models:
                     break
-                if include_names and gkey not in include_names and sanitize_name(gkey) not in include_names:
-                    continue
+                print(
+                    'WF_PROGRESS ' + json.dumps({
+                        'fileIndex': file_idx,
+                        'fileTotal': total_files,
+                        'groupIndex': group_idx,
+                        'groupTotal': total_groups,
+                        'model': gkey,
+                    }, ensure_ascii=False),
+                    flush=True,
+                )
 
                 # Duplicate objects into a clean export collection without touching originals
                 clones = []
@@ -357,6 +374,12 @@ def process_job(job: dict):
                 safe_name = sanitize_name(gkey)
                 if len(files_to_import) > 1 and eff_mode != 'file':
                     safe_name = sanitize_name(f'{file_path.stem}_{gkey}')
+                base_safe = safe_name
+                suffix_n = 2
+                while safe_name.lower() in used_filenames:
+                    safe_name = f'{base_safe}_{suffix_n}'
+                    suffix_n += 1
+                used_filenames.add(safe_name.lower())
                 glb_path = out_dir / f'{safe_name}.glb'
 
                 bpy.ops.object.select_all(action='DESELECT')

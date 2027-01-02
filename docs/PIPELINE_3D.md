@@ -35,9 +35,9 @@ O adaptador Mixamo corrige a pose de referência e a orientação dos membros an
 - Os telhados vermelho e de palha usam uma área interna de 23 × 46 pixels do atlas. Ao substituir esses GLBs, confira o eixo da cumeeira, as dimensões locais, as normais e as coordenadas da faixa em `src/rendering/roof.ts`.
 - Para inspecionar o barril da casa oeste, aproxime-se de X −29, Z 17. Para conferir a sombra e a oclusão dos pinheiros, visite X −21, Z 51.
 
-## Pipeline automatizado de bibliotecas 3D ([[M2.7.3e-R3.1c]])
+## Pipeline automatizado de bibliotecas 3D ([[M2.7.3e-R3.1c]] e [[M2.7.3e-R3.1d]])
 
-Para preparar pacotes locais (`.blend`, `.glb`/`.gltf`, `.fbx`, `.obj`, `.zip`) em GLBs compatíveis com o importador R3.1 e gerar bibliotecas `world-forge-glb-v1` com deduplicação por hash, utilize `tools/forge_prepare.py` (orquestrador Python) e `tools/forge_blender.py` (worker Blender em background com `--disable-autoexec`). Perfis disponíveis: `objects` (até 256 px) e `rocks` (até 2048 px). Comandos completos, auditoria de licenças e bloqueio de pacotes privados constam em [[M2.7.3e-R3.1c]].
+Para preparar pacotes locais (`.blend`, `.glb`/`.gltf`, `.fbx`, `.obj`, `.zip`) em GLBs compatíveis com o importador R3.1 e gerar bibliotecas `world-forge-glb-v1` com deduplicação por hash, utilize a interface desktop `ForgeAssetConverter.cmd` ([[M2.7.3e-R3.1d]], [forge_asset_converter.py](../tools/forge_asset_converter.py)) ou a CLI [forge_prepare.py](../tools/forge_prepare.py) junto ao worker [forge_blender.py](../tools/forge_blender.py) (`blender -b --factory-startup --disable-autoexec`). Perfis disponíveis: `objects` (até 256 px) e `rocks` (até 2048 px). Comandos completos, auditoria de licenças e bloqueio de pacotes privados constam em [[M2.7.3e-R3.1c]] e [[M2.7.3e-R3.1d]].
 
 Voltar ao [[INDEX]].
 

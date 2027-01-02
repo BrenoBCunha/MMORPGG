@@ -13,16 +13,21 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import glob
 import hashlib
 import json
 import math
 import os
 import re
 import shutil
+import string
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import unicodedata
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 FORMAT_ID = 'world-forge-glb-v1'
@@ -294,12 +299,33 @@ def is_restricted_entry(author: str, origin: str, license_str: str, copyright_st
     return bool(PRIVATE_PATTERN.search(combined))
 
 
-def pack_world_forge_library(entries: list[dict], out_path: Path, allow_sharding: bool = True) -> list[dict]:
+def make_library_identity(library_name: str, fallback_stem: str = 'biblioteca') -> tuple[str, str]:
+    """Return a stable ASCII library ID and human display name (<= 160 chars)."""
+    display = (library_name or fallback_stem or 'biblioteca').strip()[:160]
+    normalized = unicodedata.normalize('NFKD', display).encode('ascii', 'ignore').decode('ascii')
+    slug = re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:80]
+    if not slug:
+        slug = 'lib-' + hashlib.sha256(display.encode('utf-8')).hexdigest()[:12]
+    return slug, display
+
+
+def pack_world_forge_library(
+    entries: list[dict],
+    out_path: Path,
+    allow_sharding: bool = True,
+    library_name: str = '',
+    max_models: int = MAX_LIBRARY_MODELS,
+    max_bytes: int = MAX_LIBRARY_BYTES,
+) -> list[dict]:
     """Pack validated shareable GLBs into one or more `world-forge-glb-v1` JSON archives.
 
-    Preserves exact R3.1 limits (128 models / 96 MiB raw GLBs per archive) and blocks
+    Preserves exact R3.1 limits (<= 128 models / <= 96 MiB raw GLBs per archive),
+    records backward-compatible library identity metadata for future R3.1e, and blocks
     any private or unconfirmed-license model from being exported.
     """
+    eff_max_models = max(1, min(int(max_models), MAX_LIBRARY_MODELS))
+    eff_max_bytes = max(1, min(int(max_bytes), MAX_LIBRARY_BYTES))
+
     shareable = []
     skipped_private = []
     for item in entries:
@@ -315,13 +341,26 @@ def pack_world_forge_library(entries: list[dict], out_path: Path, allow_sharding
     if not shareable:
         return []
 
-    # Partition into shards that strictly obey <= 128 models and <= 96 MiB raw GLBs
+    lib_id, lib_display_name = make_library_identity(library_name, out_path.stem)
+
+    # Deduplicate by GLB ID before sharding so shards accurately respect model/byte caps
+    unique_shareable: list[dict] = []
+    seen_before_shard: set[str] = set()
+    for item in shareable:
+        item_id = item.get('id')
+        if item_id and item_id in seen_before_shard:
+            continue
+        if item_id:
+            seen_before_shard.add(item_id)
+        unique_shareable.append(item)
+
+    # Partition into shards that strictly obey <= eff_max_models and <= eff_max_bytes
     shards: list[list[dict]] = []
     cur: list[dict] = []
     cur_bytes = 0
-    for item in shareable:
+    for item in unique_shareable:
         sz = item['bytes']
-        if cur and (len(cur) >= MAX_LIBRARY_MODELS or cur_bytes + sz > MAX_LIBRARY_BYTES):
+        if cur and (len(cur) >= eff_max_models or cur_bytes + sz > eff_max_bytes):
             if not allow_sharding:
                 raise ValueError('Biblioteca excede 128 modelos ou 96 MiB.')
             shards.append(cur)
@@ -333,8 +372,19 @@ def pack_world_forge_library(entries: list[dict], out_path: Path, allow_sharding
         shards.append(cur)
 
     written = []
+    total_parts = len(shards)
     for shard_idx, shard_items in enumerate(shards, start=1):
-        archive = {'format': FORMAT_ID, 'entries': [], 'blocks': {}}
+        archive = {
+            'format': FORMAT_ID,
+            'library': {
+                'id': lib_id,
+                'name': lib_display_name,
+                'part': shard_idx,
+                'parts': total_parts,
+            },
+            'entries': [],
+            'blocks': {},
+        }
         seen_ids = set()
         raw_total = 0
         for item in shard_items:
@@ -359,13 +409,17 @@ def pack_world_forge_library(entries: list[dict], out_path: Path, allow_sharding
                     pos = end
             archive['entries'].append({'id': gid, 'meta': item['meta'], 'parts': parts})
 
-        target = out_path if len(shards) == 1 else out_path.with_name(f'{out_path.stem}-part{shard_idx}{out_path.suffix}')
+        target = out_path if total_parts == 1 else out_path.with_name(f'{out_path.stem}-part{shard_idx}{out_path.suffix}')
         target.parent.mkdir(parents=True, exist_ok=True)
         encoded = json.dumps(archive, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
         target.write_bytes(encoded)
         dedup_bin = sum(len(base64.b64decode(b)) for b in archive['blocks'].values())
         written.append({
             'file': str(target),
+            'libraryId': lib_id,
+            'libraryName': lib_display_name,
+            'part': shard_idx,
+            'parts': total_parts,
             'models': len(archive['entries']),
             'rawGlbBytes': raw_total,
             'dedupBinaryBytes': dedup_bin,
@@ -382,29 +436,91 @@ def find_blender(explicit: str | None = None) -> str:
     env = os.environ.get('BLENDER_PATH')
     if env and Path(env).exists():
         return str(Path(env).resolve())
-    candidates = [
-        r'D:\Blender 5.3\blender.exe',
-        r'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe',
-        r'C:\Program Files\Blender Foundation\Blender 4.3\blender.exe',
-        r'C:\Program Files\Blender Foundation\Blender 4.2\blender.exe',
-    ]
-    for c in candidates:
-        if Path(c).exists():
-            return c
-    found = shutil.which('blender')
-    if found:
-        return found
+    found = shutil.which('blender') or shutil.which('blender.exe')
+    if found and Path(found).exists():
+        return str(Path(found).resolve())
+
+    patterns: list[str] = []
+    if os.name == 'nt':
+        pf = os.environ.get('ProgramFiles', r'C:\Program Files')
+        local_app = os.environ.get('LOCALAPPDATA', '')
+        patterns.append(os.path.join(pf, 'Blender Foundation', 'Blender *', 'blender.exe'))
+        if local_app:
+            patterns.append(os.path.join(local_app, 'Programs', 'Blender Foundation', 'Blender *', 'blender.exe'))
+        for letter in string.ascii_uppercase:
+            drive = f'{letter}:\\'
+            if os.path.exists(drive):
+                patterns.append(os.path.join(drive, 'Blender *', 'blender.exe'))
+    else:
+        patterns.extend(['/usr/bin/blender', '/usr/local/bin/blender', '/Applications/Blender.app/Contents/MacOS/Blender'])
+
+    matches: list[Path] = []
+    for pat in patterns:
+        for hit in glob.glob(pat):
+            p = Path(hit)
+            if p.is_file():
+                matches.append(p.resolve())
+    if matches:
+        # Prefer higher Blender version number if multiple installations exist
+        def _ver_key(p: Path) -> tuple[int, int, str]:
+            m = re.search(r'(\d+)\.(\d+)', str(p))
+            return (int(m.group(1)), int(m.group(2)), str(p)) if m else (0, 0, str(p))
+
+        matches.sort(key=_ver_key, reverse=True)
+        return str(matches[0])
+
     raise FileNotFoundError('Blender não encontrado. Informe --blender <caminho-para-blender.exe>.')
 
 
-def discover_inputs(input_path: Path) -> list[Path]:
-    if input_path.is_file():
-        return [input_path]
-    files = []
-    for p in sorted(input_path.rglob('*')):
-        if p.is_file() and p.suffix.lower() in SUPPORTED_INPUT_EXTS:
-            files.append(p)
+def detect_blender_version(blender_exe: str) -> str:
+    try:
+        kwargs: dict = {'capture_output': True, 'text': True, 'encoding': 'utf-8', 'errors': 'replace', 'timeout': 10}
+        if os.name == 'nt':
+            kwargs['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        proc = subprocess.run([blender_exe, '--version'], **kwargs)
+        if proc.returncode == 0:
+            first = (proc.stdout or '').splitlines()
+            if first:
+                return first[0].strip()
+    except Exception:
+        pass
+    return Path(blender_exe).parent.name
+
+
+def discover_inputs(input_path: Path | Sequence[Path]) -> list[Path]:
+    files, _ = collect_inputs([input_path] if isinstance(input_path, (str, Path)) else input_path)
     return files
+
+
+def collect_inputs(input_paths: Sequence[str | Path]) -> tuple[list[Path], list[dict]]:
+    files: list[Path] = []
+    rejected: list[dict] = []
+    seen: set[str] = set()
+    for raw_in in input_paths:
+        p = Path(raw_in).resolve()
+        if not p.exists():
+            rejected.append({'source': str(raw_in), 'error': f'Entrada não encontrada: {raw_in}'})
+            continue
+        if p.is_file():
+            if p.suffix.lower() not in SUPPORTED_INPUT_EXTS:
+                rejected.append({'source': str(p), 'error': f'Formato não suportado: {p.suffix or "(sem extensão)"}'})
+                continue
+            key = str(p).lower() if os.name == 'nt' else str(p)
+            if key not in seen:
+                seen.add(key)
+                files.append(p)
+        elif p.is_dir():
+            found_any = False
+            for child in sorted(p.rglob('*')):
+                if child.is_file() and child.suffix.lower() in SUPPORTED_INPUT_EXTS:
+                    key = str(child.resolve()).lower() if os.name == 'nt' else str(child.resolve())
+                    if key not in seen:
+                        seen.add(key)
+                        files.append(child.resolve())
+                    found_any = True
+            if not found_any:
+                rejected.append({'source': str(p), 'error': 'Nenhum arquivo 3D suportado encontrado na pasta.'})
+    return files, rejected
 
 
 def source_fingerprint(p: Path, options_key: dict) -> str:
@@ -418,10 +534,111 @@ def source_fingerprint(p: Path, options_key: dict) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def run_pipeline(args: argparse.Namespace) -> dict:
-    input_path = Path(args.input).resolve()
-    if not input_path.exists():
-        raise FileNotFoundError(f'Entrada não encontrada: {input_path}')
+def _emit(on_progress: Callable[[dict], None] | None, event: dict):
+    if on_progress is not None:
+        try:
+            on_progress(event)
+        except Exception:
+            pass
+
+
+def _allocate_glb_target(glb_dir: Path, staged_name: str, src_stem: str, glb_id: str, claimed: set[str]) -> Path:
+    stem = Path(staged_name).stem
+    cand = glb_dir / f'{stem}.glb'
+    key = cand.name.lower()
+    if key not in claimed:
+        claimed.add(key)
+        return cand
+    pref = re.sub(r'[^A-Za-z0-9._-]+', '_', src_stem.strip()).strip('._-') or 'src'
+    cand2 = glb_dir / f'{pref}_{stem}.glb'
+    key2 = cand2.name.lower()
+    if key2 not in claimed:
+        claimed.add(key2)
+        return cand2
+    short_hash = glb_id.replace('glb-', '')[:8]
+    cand3 = glb_dir / f'{stem}_{short_hash}.glb'
+    claimed.add(cand3.name.lower())
+    return cand3
+
+
+def _run_blender_job(
+    cmd: list[str],
+    cancel_event: threading.Event | None,
+    on_model_progress: Callable[[dict], None] | None,
+) -> tuple[int, str, bool]:
+    kwargs: dict = {
+        'stdout': subprocess.PIPE,
+        'stderr': subprocess.STDOUT,
+        'text': True,
+        'encoding': 'utf-8',
+        'errors': 'replace',
+        'bufsize': 1,
+    }
+    if os.name == 'nt':
+        kwargs['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+    proc = subprocess.Popen(cmd, **kwargs)
+    output_tail: list[str] = []
+
+    def _reader():
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            text = line.rstrip('\r\n')
+            if text.startswith('WF_PROGRESS '):
+                try:
+                    payload = json.loads(text[len('WF_PROGRESS '):])
+                    if on_model_progress is not None:
+                        on_model_progress(payload)
+                except Exception:
+                    pass
+                continue
+            output_tail.append(text)
+            if len(output_tail) > 40:
+                del output_tail[:-40]
+
+    reader_thread = threading.Thread(target=_reader, daemon=True)
+    reader_thread.start()
+
+    cancelled = False
+    while True:
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except Exception:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=2)
+                except Exception:
+                    pass
+            break
+        ret = proc.poll()
+        if ret is not None:
+            break
+        if cancel_event is not None:
+            cancel_event.wait(0.1)
+        else:
+            try:
+                proc.wait(timeout=0.1)
+            except subprocess.TimeoutExpired:
+                pass
+
+    reader_thread.join(timeout=2)
+    return (proc.returncode if proc.returncode is not None else -1), '\n'.join(output_tail), cancelled
+
+
+def run_pipeline(
+    args: argparse.Namespace,
+    on_progress: Callable[[dict], None] | None = None,
+    cancel_event: threading.Event | None = None,
+) -> dict:
+    raw_inputs = args.input if isinstance(args.input, (list, tuple)) else [args.input]
+    inputs, rejected = collect_inputs(raw_inputs)
+    if not inputs and not rejected:
+        raise FileNotFoundError('Nenhuma entrada válida informada.')
+    if not inputs and len(raw_inputs) == 1 and not Path(raw_inputs[0]).exists():
+        raise FileNotFoundError(f'Entrada não encontrada: {raw_inputs[0]}')
 
     prof = PROFILES[args.profile]
     section = prof['section']
@@ -429,11 +646,18 @@ def run_pipeline(args: argparse.Namespace) -> dict:
     image_format = args.image_format or prof['imageFormat']
     dense_threshold = args.dense_threshold if args.dense_threshold is not None else prof['denseThreshold']
     target_tris = args.target_tris if args.target_tris is not None else prof['targetTris']
+    library_name = str(getattr(args, 'library_name', '') or '').strip()
+    quiet = bool(getattr(args, 'quiet', False))
 
+    warnings_list: list[str] = []
     restricted = is_restricted_entry(args.author, args.origin, args.license, '', args.private)
     share = bool(args.share and not restricted and args.author.strip() and args.origin.strip() and args.license.strip())
     if args.share and not share:
-        print('AVISO: --share ignorado porque o pacote é privado ou faltam autoria/origem/licença.', file=sys.stderr)
+        msg = 'AVISO: --share ignorado porque o pacote é privado ou faltam autoria/origem/licença.'
+        warnings_list.append(msg)
+        _emit(on_progress, {'type': 'warning', 'message': msg})
+        if not quiet:
+            print(msg, file=sys.stderr)
 
     copyright_str = (
         f'{args.author or "Private"} - private only'
@@ -445,7 +669,15 @@ def run_pipeline(args: argparse.Namespace) -> dict:
     glb_dir = out_root / 'glb'
     glb_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_root / '.prepare-cache.json'
-    cache = json.loads(cache_path.read_text(encoding='utf-8')) if (cache_path.exists() and not args.force) else {}
+    cache = {}
+    if cache_path.exists() and not args.force:
+        try:
+            cache = json.loads(cache_path.read_text(encoding='utf-8'))
+        except Exception as exc:
+            msg = f'AVISO: cache incremental inválido ignorado ({exc}).'
+            warnings_list.append(msg)
+            _emit(on_progress, {'type': 'warning', 'message': msg})
+            cache = {}
 
     options_key = {
         'profile': args.profile,
@@ -461,33 +693,86 @@ def run_pipeline(args: argparse.Namespace) -> dict:
         'copyright': copyright_str,
     }
 
-    inputs = discover_inputs(input_path)
     if args.max_files:
         inputs = inputs[:args.max_files]
 
-    blender = find_blender(args.blender)
+    blender = find_blender(args.blender) if inputs else ''
     worker = Path(__file__).resolve().parent / 'forge_blender.py'
 
+    _emit(on_progress, {
+        'type': 'start',
+        'totalFiles': len(inputs),
+        'blender': blender,
+        'output': str(out_root),
+        'restricted': restricted,
+        'share': share,
+        'initialRejected': list(rejected),
+    })
+
     inventory: list[dict] = []
-    rejected: list[dict] = []
     reused_count = 0
     processed_count = 0
+    claimed_filenames: set[str] = set()
+    cancelled = False
 
-    for src_file in inputs:
+    for file_idx, src_file in enumerate(inputs, start=1):
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
+            break
+
+        _emit(on_progress, {
+            'type': 'file_start',
+            'index': file_idx,
+            'total': len(inputs),
+            'file': str(src_file),
+            'name': src_file.name,
+        })
+
         fp = source_fingerprint(src_file, options_key)
         cached = cache.get(str(src_file.resolve()))
-        if cached and cached.get('fingerprint') == fp and all(Path(it['glb']).exists() for it in cached.get('items', [])):
-            inventory.extend(cached['items'])
-            rejected.extend(cached.get('rejected', []))
-            reused_count += len(cached['items'])
+        if (
+            cached
+            and cached.get('fingerprint') == fp
+            and all(Path(it['glb']).exists() for it in cached.get('items', []))
+        ):
+            cached_items = []
+            for it in cached['items']:
+                item_copy = dict(it)
+                item_copy['meta'] = {
+                    **it['meta'],
+                    'section': section,
+                    'author': args.author[:160],
+                    'origin': args.origin[:160],
+                    'license': args.license[:160],
+                    'share': share,
+                }
+                item_copy['restricted'] = restricted
+                claimed_filenames.add(Path(item_copy['glb']).name.lower())
+                cached_items.append(item_copy)
+            cached_rejected = list(cached.get('rejected', []))
+            inventory.extend(cached_items)
+            rejected.extend(cached_rejected)
+            reused_count += len(cached_items)
+            _emit(on_progress, {
+                'type': 'file_cached',
+                'index': file_idx,
+                'total': len(inputs),
+                'file': str(src_file),
+                'name': src_file.name,
+                'items': cached_items,
+                'rejected': cached_rejected,
+            })
             continue
 
         with tempfile.TemporaryDirectory() as tmp:
-            job_file = Path(tmp) / 'job.json'
-            res_file = Path(tmp) / 'result.json'
+            tmp_path = Path(tmp)
+            staged_glb_dir = tmp_path / 'staged_glb'
+            staged_glb_dir.mkdir(parents=True, exist_ok=True)
+            job_file = tmp_path / 'job.json'
+            res_file = tmp_path / 'result.json'
             job = {
                 'source': str(src_file),
-                'outDir': str(glb_dir),
+                'outDir': str(staged_glb_dir),
                 'resultFile': str(res_file),
                 'profile': args.profile,
                 'maxTexture': max_tex,
@@ -507,69 +792,99 @@ def run_pipeline(args: argparse.Namespace) -> dict:
                 blender, '-b', '--factory-startup', '--disable-autoexec',
                 '--python-exit-code', '1', '-P', str(worker), '--', str(job_file),
             ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
-            if proc.returncode != 0 or not res_file.exists():
-                rejected.append({
+
+            def _forward_model(mp: dict):
+                _emit(on_progress, {
+                    'type': 'model_progress',
+                    'index': file_idx,
+                    'total': len(inputs),
+                    'file': str(src_file),
+                    'name': src_file.name,
+                    'fileIndex': mp.get('fileIndex', 1),
+                    'fileTotal': mp.get('fileTotal', 1),
+                    'groupIndex': mp.get('groupIndex', 1),
+                    'groupTotal': mp.get('groupTotal', 1),
+                    'model': mp.get('model', ''),
+                })
+
+            retcode, tail_out, was_cancelled = _run_blender_job(cmd, cancel_event, _forward_model)
+            if was_cancelled:
+                cancelled = True
+                break
+            if retcode != 0 or not res_file.exists():
+                err = {
                     'source': str(src_file),
-                    'error': f'Blender falhou (exit {proc.returncode}): {(proc.stderr or proc.stdout)[-400:]}',
+                    'error': f'Blender falhou (exit {retcode}): {tail_out[-400:]}',
+                }
+                rejected.append(err)
+                _emit(on_progress, {
+                    'type': 'file_done',
+                    'index': file_idx,
+                    'total': len(inputs),
+                    'file': str(src_file),
+                    'name': src_file.name,
+                    'items': [],
+                    'rejected': [err],
                 })
                 continue
             payload = json.loads(res_file.read_text(encoding='utf-8'))
 
-        file_items = []
-        file_rejected = list(payload.get('errors', []))
-        for row in payload.get('results', []):
-            glb_path = Path(row['file'])
-            raw = glb_path.read_bytes()
-            try:
-                info = inspect_glb_r31(raw)
-            except GlbValidationError as exc:
-                file_rejected.append({
-                    'source': str(src_file),
-                    'model': row['name'],
-                    'glb': str(glb_path),
-                    'error': str(exc),
-                })
-                glb_path.unlink(missing_ok=True)
-                continue
+            file_items = []
+            file_rejected = list(payload.get('errors', []))
+            for row in payload.get('results', []):
+                staged_path = Path(row['file'])
+                raw = staged_path.read_bytes()
+                try:
+                    info = inspect_glb_r31(raw)
+                except GlbValidationError as exc:
+                    file_rejected.append({
+                        'source': str(src_file),
+                        'model': row['name'],
+                        'glb': staged_path.name,
+                        'error': str(exc),
+                    })
+                    continue
 
-            item_meta = {
-                'name': row['name'][:160],
-                'section': section,
-                'author': args.author[:160],
-                'origin': args.origin[:160],
-                'license': args.license[:160],
-                'factor': 1,
-                'yaw': 0,
-                'pitch': 0,
-                'roll': 0,
-                'decorative': False,
-                'share': share,
-            }
-            entry = {
-                'id': info['id'],
-                'name': row['name'],
-                'glb': str(glb_path),
-                'source': str(src_file.name),
-                'profile': args.profile,
-                'section': section,
-                'dimensions': row['dimensions'],
-                'sourceTriangles': row['sourceTriangles'],
-                'triangles': info['triangles'],
-                'needsOptimization': row['needsOptimization'],
-                'optimized': row['optimized'],
-                'materials': info['materials'],
-                'images': info['images'],
-                'maxTextureDim': info['maxTextureDim'],
-                'resolutions': info['resolutions'],
-                'bytes': info['bytes'],
-                'copyright': info['copyright'],
-                'restricted': restricted,
-                'valid': True,
-                'meta': item_meta,
-            }
-            file_items.append(entry)
-            processed_count += 1
+                final_glb = _allocate_glb_target(glb_dir, staged_path.name, src_file.stem, info['id'], claimed_filenames)
+                shutil.copy2(staged_path, final_glb)
+
+                item_meta = {
+                    'name': row['name'][:160],
+                    'section': section,
+                    'author': args.author[:160],
+                    'origin': args.origin[:160],
+                    'license': args.license[:160],
+                    'factor': 1,
+                    'yaw': 0,
+                    'pitch': 0,
+                    'roll': 0,
+                    'decorative': False,
+                    'share': share,
+                }
+                entry = {
+                    'id': info['id'],
+                    'name': row['name'],
+                    'glb': str(final_glb),
+                    'source': str(src_file.name),
+                    'profile': args.profile,
+                    'section': section,
+                    'dimensions': row['dimensions'],
+                    'sourceTriangles': row['sourceTriangles'],
+                    'triangles': info['triangles'],
+                    'needsOptimization': row['needsOptimization'],
+                    'optimized': row['optimized'],
+                    'materials': info['materials'],
+                    'images': info['images'],
+                    'maxTextureDim': info['maxTextureDim'],
+                    'resolutions': info['resolutions'],
+                    'bytes': info['bytes'],
+                    'copyright': info['copyright'],
+                    'restricted': restricted,
+                    'valid': True,
+                    'meta': item_meta,
+                }
+                file_items.append(entry)
+                processed_count += 1
 
         inventory.extend(file_items)
         rejected.extend(file_rejected)
@@ -578,22 +893,40 @@ def run_pipeline(args: argparse.Namespace) -> dict:
             'items': file_items,
             'rejected': file_rejected,
         }
+        _emit(on_progress, {
+            'type': 'file_done',
+            'index': file_idx,
+            'total': len(inputs),
+            'file': str(src_file),
+            'name': src_file.name,
+            'items': file_items,
+            'rejected': file_rejected,
+        })
 
     cache_path.write_text(json.dumps(cache, indent=2, ensure_ascii=False), encoding='utf-8')
+
+    lib_id, lib_display = make_library_identity(
+        library_name,
+        Path(args.library).stem if args.library else out_root.name,
+    )
 
     # Write inventory JSON & CSV
     inv_json = out_root / 'inventory.json'
     inv_json.write_text(json.dumps({
+        'libraryId': lib_id,
+        'libraryName': lib_display,
         'profile': args.profile,
         'author': args.author,
         'origin': args.origin,
         'license': args.license,
         'restricted': restricted,
         'shareable': share,
+        'cancelled': cancelled,
         'processed': processed_count,
         'reusedFromCache': reused_count,
         'totalValid': len(inventory),
         'totalRejected': len(rejected),
+        'warnings': warnings_list,
         'models': inventory,
         'rejected': rejected,
     }, indent=2, ensure_ascii=False), encoding='utf-8')
@@ -612,23 +945,37 @@ def run_pipeline(args: argparse.Namespace) -> dict:
             ])
 
     libraries = []
-    if args.library:
+    if args.library and not cancelled:
         lib_path = Path(args.library).resolve()
         if restricted or not share:
-            print('BLOQUEIO: biblioteca pública não gerada (recursos privados ou licença sem redistribuição confirmada).', file=sys.stderr)
+            msg = 'BLOQUEIO: biblioteca pública não gerada (recursos privados ou licença sem redistribuição confirmada).'
+            warnings_list.append(msg)
+            _emit(on_progress, {'type': 'warning', 'message': msg})
+            if not quiet:
+                print(msg, file=sys.stderr)
         else:
-            libraries = pack_world_forge_library(inventory, lib_path)
+            _emit(on_progress, {'type': 'packing', 'message': f'Empacotando biblioteca "{lib_display}"...'})
+            libraries = pack_world_forge_library(inventory, lib_path, library_name=lib_display)
 
     summary = {
         'output': str(out_root),
+        'libraryId': lib_id,
+        'libraryName': lib_display,
+        'cancelled': cancelled,
         'processed': processed_count,
         'reused': reused_count,
         'valid': len(inventory),
         'rejected': len(rejected),
         'totalGlbBytes': sum(m['bytes'] for m in inventory),
+        'warnings': warnings_list,
         'libraries': libraries,
+        'models': inventory,
+        'rejectedItems': rejected,
     }
-    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    _emit(on_progress, {'type': 'cancelled' if cancelled else 'done', 'summary': summary})
+    if not quiet:
+        cli_summary = {k: v for k, v in summary.items() if k not in ('models', 'rejectedItems')}
+        print(json.dumps(cli_summary, indent=2, ensure_ascii=False))
     return summary
 
 
@@ -636,7 +983,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description='Prepara modelos 3D (.blend, .glb, .gltf, .fbx, .obj, .zip) e gera bibliotecas world-forge-glb-v1.',
     )
-    p.add_argument('input', help='Arquivo 3D, ZIP ou pasta de origem (somente leitura).')
+    p.add_argument('input', nargs='+', help='Um ou mais arquivos 3D, ZIPs ou pastas de origem (somente leitura).')
     p.add_argument('-o', '--output', required=True, help='Diretório de saída para GLBs, inventário e cache.')
     p.add_argument('-p', '--profile', choices=sorted(PROFILES.keys()), default='objects',
                    help='Perfil de processamento: objects (<=256 px) ou rocks (<=2048 px).')
@@ -646,6 +993,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--share', action='store_true', help='Autoriza exportação de biblioteca pública (bloqueado se privado).')
     p.add_argument('--private', action='store_true', help='Marca explicitamente como uso privado e bloqueia exportação.')
     p.add_argument('--library', default='', help='Caminho de saída para arquivo de biblioteca world-forge-glb-v1 (.json).')
+    p.add_argument('--library-name', default='', help='Nome amigável da biblioteca registrado no pacote world-forge-glb-v1.')
     p.add_argument('--scale', type=float, default=1.0, help='Fator adicional de escala métrica (padrão: 1.0).')
     p.add_argument('--max-texture', type=int, default=None, help='Sobrescreve limite máximo de textura em pixels.')
     p.add_argument('--image-format', choices=['AUTO', 'PNG', 'JPEG'], default=None, help='Formato das imagens no GLB.')
