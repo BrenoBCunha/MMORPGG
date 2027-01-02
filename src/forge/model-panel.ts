@@ -1,19 +1,215 @@
-import {portable,importLibrary,download,planImportedLibraries,storeModels,type Archive} from './model-package.ts';
+import {
+  formatMiB,MAX_STORAGE_BYTES,MAX_STORAGE_MODELS,prepareBatchImport,scopeLabel,summarizeBatch,
+  type BatchFocus,type BatchImportOptions,type BatchItem,type LibraryTargetMode,
+} from './batch-import.ts';
+import {portable,download,inspectLibraryArchive,storeModels,type Archive} from './model-package.ts';
 import type {Editor} from './edit.ts';
 import type {View} from './view.ts';
 import {published} from './catalog.ts';
 import {
   cloneLibraries,createLibraryIn,librariesForSection,librariesOfModel,modelLibraries,
-  removeLibraryIn,renameLibraryIn,setModelLibrariesIn,suggestLibraryNameFromFile,
+  removeLibraryIn,renameLibraryIn,setModelLibrariesIn,
   UNASSIGNED_SUBGROUP,type ModelLibrary,type ModelSection,
 } from './model-libraries.ts';
 import {readModel,register,resolveScope,models,unregister,metadata,type CustomModel,type Metadata} from './models.ts';
-import {limit,requireModel} from './glb.ts';
+import {inspectGlb,limit,requireModel} from './glb.ts';
 
 const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const UNASSIGNED_FILTER='__unassigned__';
 
-export function manageModels(section:Metadata['section'],view:View,editor:Editor,refresh:()=>void){
+function openBatchImportDialog(params:{
+  mode:'library'|'glbs';
+  items:BatchItem[];
+  used:Set<string>;
+  defaultSection:ModelSection;
+  archive?:Archive;
+  fileName?:string;
+  onConfirm:(opts:BatchImportOptions)=>Promise<void>;
+}){
+  const dlg=get<HTMLDialogElement>('batchImport');
+  const form=get<HTMLFormElement>('batchImportForm');
+  const title=get('batchImportTitle');
+  const overview=get('batchOverview');
+  const credits=get('batchCredits');
+  const licenseBadge=get('batchLicenseBadge');
+  const capacityEl=get('batchCapacity');
+  const targetWrap=get('batchTargetWrap');
+  const targetModeEl=get<HTMLSelectElement>('batchTargetMode');
+  const existingWrap=get('batchExistingWrap');
+  const existingLibEl=get<HTMLSelectElement>('batchExistingLib');
+  const nameWrap=get('batchNameWrap');
+  const nameInput=get<HTMLInputElement>('batchLibName');
+  const partNote=get('batchPartNote');
+  const statusEl=get('batchImportStatus');
+  const confirmBtn=get<HTMLButtonElement>('batchConfirm');
+
+  const applySection=get<HTMLInputElement>('batchApplySection');
+  const sectionEl=get<HTMLSelectElement>('batchSection');
+  const applyFactor=get<HTMLInputElement>('batchApplyFactor');
+  const factorEl=get<HTMLInputElement>('batchFactor');
+  const applyOrient=get<HTMLInputElement>('batchApplyOrientation');
+  const yawEl=get<HTMLInputElement>('batchYaw');
+  const pitchEl=get<HTMLInputElement>('batchPitch');
+  const rollEl=get<HTMLInputElement>('batchRoll');
+  const applyDeco=get<HTMLInputElement>('batchApplyDecorative');
+  const decoEl=get<HTMLSelectElement>('batchDecorative');
+  const applyAuthor=get<HTMLInputElement>('batchApplyAuthor');
+  const authorEl=get<HTMLInputElement>('batchAuthor');
+  const applyOrigin=get<HTMLInputElement>('batchApplyOrigin');
+  const originEl=get<HTMLInputElement>('batchOrigin');
+  const applyLicense=get<HTMLInputElement>('batchApplyLicense');
+  const licenseEl=get<HTMLInputElement>('batchLicense');
+  const applyShare=get<HTMLInputElement>('batchApplyShare');
+  const shareEl=get<HTMLSelectElement>('batchShare');
+
+  const summary=summarizeBatch(params.items,models,cloneLibraries(),{
+    archive:params.archive,
+    fileName:params.fileName,
+    defaultSection:params.defaultSection,
+  });
+
+  title.textContent=params.mode==='library'?'Importação coletiva de biblioteca':'Importação coletiva de GLBs';
+  confirmBtn.textContent=params.mode==='library'?'Importar biblioteca completa':'Importar modelos';
+
+  const catNames=summary.sections.map(s=>s==='rock'?'Rochas':'Objetos').join(' + ') || (params.defaultSection==='rock'?'Rochas':'Objetos');
+  overview.textContent=`Lote: ${summary.totalCount} modelo(s) (${summary.newCount} novo(s), ${summary.existingCount} já existente(s)) · ${formatMiB(summary.batchBytes)} · Categoria original: ${catNames}`;
+  credits.textContent=`Autoria: ${summary.authors.join(', ') || 'Não informada'} · Origem: ${summary.origins.join(', ') || 'Não informada'} · Licença: ${summary.licenses.join(', ') || 'Não informada'}`;
+  licenseBadge.textContent='Permissão reconhecida: '+scopeLabel(summary.strictestScope);
+  capacityEl.textContent=summary.capacityError
+    ?summary.capacityError
+    :`Armazenamento global após importação: ${summary.projectedCount} / ${MAX_STORAGE_MODELS} modelos · ${formatMiB(summary.projectedBytes)} / ${formatMiB(MAX_STORAGE_BYTES)}`;
+  capacityEl.classList.toggle('invalid',Boolean(summary.capacityError));
+
+  // Reset all collective override checkboxes (preserves original individual settings by default)
+  for(const cb of [applySection,applyFactor,applyOrient,applyDeco,applyAuthor,applyOrigin,applyLicense,applyShare]) cb.checked=false;
+  sectionEl.value=summary.defaultSection;
+  factorEl.value='1';
+  yawEl.value='0';
+  pitchEl.value='0';
+  rollEl.value='0';
+  decoEl.value='solid';
+  authorEl.value=summary.authors[0]??'';
+  originEl.value=summary.origins[0]??'';
+  licenseEl.value=summary.licenses[0]??'';
+  shareEl.value=summary.canShareAll?'true':'false';
+  shareEl.querySelector<HTMLOptionElement>('option[value="true"]')!.disabled=!summary.canShareAll;
+  applyShare.disabled=!summary.canShareAll;
+
+  nameInput.value=summary.matchedLibrary?.name??summary.suggestedName;
+  targetWrap.hidden=params.mode==='library';
+  targetModeEl.value='create';
+
+  function refreshExistingLibs(){
+    const sec:ModelSection=(applySection.checked?sectionEl.value:summary.defaultSection)==='rock'?'rock':'prop';
+    const libs=librariesForSection(sec);
+    existingLibEl.replaceChildren();
+    for(const lib of libs) existingLibEl.add(new Option(lib.name,lib.id));
+    const existingOpt=targetModeEl.querySelector<HTMLOptionElement>('option[value="existing"]')!;
+    existingOpt.disabled=libs.length===0;
+    if(targetModeEl.value==='existing' && !libs.length) targetModeEl.value='create';
+  }
+
+  function syncControls(){
+    refreshExistingLibs();
+    const isGlbs=params.mode==='glbs';
+    const mode:LibraryTargetMode=isGlbs?(targetModeEl.value as LibraryTargetMode):'create';
+    existingWrap.hidden=!isGlbs || mode!=='existing';
+    nameWrap.hidden=isGlbs && mode!=='create';
+    nameInput.required=mode==='create';
+
+    sectionEl.disabled=!applySection.checked;
+    factorEl.disabled=!applyFactor.checked;
+    yawEl.disabled=!applyOrient.checked;
+    const rockMode=(applySection.checked?sectionEl.value:summary.defaultSection)==='rock' || summary.sections.includes('rock');
+    for(const elAngle of form.querySelectorAll<HTMLElement>('.batchRockAngle')) elAngle.hidden=!rockMode;
+    pitchEl.disabled=!applyOrient.checked || !rockMode;
+    rollEl.disabled=!applyOrient.checked || !rockMode;
+    decoEl.disabled=!applyDeco.checked;
+    authorEl.disabled=!applyAuthor.checked;
+    originEl.disabled=!applyOrigin.checked;
+    licenseEl.disabled=!applyLicense.checked;
+    shareEl.disabled=!applyShare.checked || !summary.canShareAll;
+
+    if(params.mode==='library'){
+      const notes:string[]=[];
+      if(summary.partInfo) notes.push(`Biblioteca particionada: parte ${summary.partInfo.part} de ${summary.partInfo.parts}.`);
+      if(summary.matchedLibrary) notes.push(`Será agrupada na subcategoria existente "${summary.matchedLibrary.name}" sem duplicar categorias.`);
+      partNote.textContent=notes.join(' ');
+      partNote.hidden=notes.length===0;
+    }else{
+      partNote.hidden=true;
+    }
+    confirmBtn.disabled=Boolean(summary.capacityError);
+  }
+
+  for(const ctrl of [targetModeEl,applySection,sectionEl,applyFactor,applyOrient,applyDeco,applyAuthor,applyOrigin,applyLicense,applyShare]){
+    ctrl.onchange=syncControls;
+  }
+  statusEl.textContent='';
+  syncControls();
+
+  return new Promise<boolean>(resolve=>{
+    const cleanup=()=>{
+      form.onsubmit=null;
+      get('batchCancel').onclick=null;
+      dlg.oncancel=null;
+    };
+    const closeWith=(ok:boolean)=>{
+      cleanup();
+      if(dlg.open) dlg.close();
+      resolve(ok);
+    };
+    get('batchCancel').onclick=()=>closeWith(false);
+    dlg.oncancel=e=>{
+      e.preventDefault();
+      if(!dlg.inert) closeWith(false);
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const targetMode:LibraryTargetMode=params.mode==='glbs'?(targetModeEl.value as LibraryTargetMode):'create';
+      const opts:BatchImportOptions={
+        targetMode,
+        libraryName:nameInput.value.trim(),
+        existingLibraryId:targetMode==='existing'?existingLibEl.value:undefined,
+        applySection:applySection.checked,
+        section:sectionEl.value==='rock'?'rock':'prop',
+        applyFactor:applyFactor.checked,
+        factor:factorEl.valueAsNumber,
+        applyOrientation:applyOrient.checked,
+        yaw:yawEl.valueAsNumber,
+        pitch:pitchEl.valueAsNumber,
+        roll:rollEl.valueAsNumber,
+        applyDecorative:applyDeco.checked,
+        decorative:decoEl.value==='decorative',
+        applyAuthor:applyAuthor.checked,
+        author:authorEl.value,
+        applyOrigin:applyOrigin.checked,
+        origin:originEl.value,
+        applyLicense:applyLicense.checked,
+        license:licenseEl.value,
+        applyShare:applyShare.checked,
+        share:shareEl.value==='true',
+      };
+      dlg.inert=true;
+      statusEl.textContent='Validando e salvando lote completo…';
+      void params.onConfirm(opts).then(
+        ()=>{dlg.inert=false;closeWith(true);},
+        err=>{
+          dlg.inert=false;
+          statusEl.textContent=err instanceof Error?err.message:String(err);
+        },
+      );
+    };
+    dlg.showModal();
+  });
+}
+
+export function manageModels(
+  section:Metadata['section'],
+  view:View,
+  editor:Editor,
+  refresh:(focus?:BatchFocus)=>void,
+){
   const dialog=get<HTMLDialogElement>('modelLibrary'),form=get<HTMLFormElement>('modelEdit');
   const search=get<HTMLInputElement>('modelSearch'),files=get<HTMLInputElement>('modelFiles');
   const libFilter=get<HTMLSelectElement>('modelLibraryFilter');
@@ -135,7 +331,13 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     finally{dialog.inert=false;dialog.oncancel=null;}
   }
 
-  async function apply(next:CustomModel[],remove?:string,nextLibraries?:ModelLibrary[],keepFilter?:string){
+  async function apply(
+    next:CustomModel[],
+    remove?:string,
+    nextLibraries?:ModelLibrary[],
+    keepFilter?:string,
+    catalogFocus?:BatchFocus,
+  ){
     for(const model of next) requireModel(Math.max(...model.size)*model.meta.factor<=128,'Dimensão acima de 128 m.');
     if(next.length || remove || nextLibraries!==undefined) await storeModels(next,remove,nextLibraries);
     view.models.sync(editor.map,undefined);
@@ -147,7 +349,7 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     if(remove) view.models.thumbnails.delete(remove);
     search.value='';
     syncLibraryFilter(keepFilter);
-    refresh();
+    refresh(catalogFocus);
     list();
     select(next[0]??(current && models.has(current.id)?models.get(current.id):undefined));
   }
@@ -177,7 +379,7 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     const raw=prompt('Novo nome da biblioteca:',lib.name);
     if(raw===null || raw.trim()===lib.name) return;
     const {renamed,next}=renameLibraryIn(cloneLibraries(),lib.id,raw);
-    await apply([],undefined,next,renamed.id);
+    await apply([],undefined,next,renamed.id,{section:renamed.section,libraryId:renamed.id});
     status(`Biblioteca renomeada para "${renamed.name}".`);
   });
 
@@ -198,7 +400,7 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     const targetLib=modelLibraries.get(targetId);
     if(!targetLib) return;
     const nextLibs=setModelLibrariesIn(cloneLibraries(),current.id,current.meta.section,[targetId]);
-    await apply([],undefined,nextLibs);
+    await apply([],undefined,nextLibs,undefined,{section:targetLib.section,libraryId:targetLib.id});
     status(`"${current.meta.name}" transferido para "${targetLib.name}" sem duplicar o GLB.`);
   });
 
@@ -224,24 +426,38 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     const file=library.files?.[0];
     library.value='';
     requireModel(file && file.size<=140*1024*1024,'Biblioteca acima de 140 MiB.');
+    status(`Analisando ${file.name}…`);
     const archive=JSON.parse(await file.text()) as Archive;
-    let fallbackName:string|undefined;
-    if(!archive.library && !archive.libraries?.length){
-      const suggested=suggestLibraryNameFromFile(file.name);
-      const chosen=prompt('Biblioteca sem metadados de nome. Confirme o nome da subcategoria:',suggested);
-      if(chosen===null) return;
-      fallbackName=chosen.trim() || suggested;
-    }
-    const added=await importLibrary(archive);
-    const beforeIds=new Set(modelLibraries.keys());
-    const nextLibs=planImportedLibraries(archive,fallbackName);
-    const importedIds=new Set(archive.entries.map(e=>e.id));
-    const focusLib=nextLibs.find(l=>!beforeIds.has(l.id))
-      ??nextLibs.find(l=>l.modelIds.some(id=>importedIds.has(id)));
-    await apply(added,undefined,nextLibs,focusLib?.id);
-    const reused=archive.entries.length-added.length;
-    const libNote=focusLib?` Subcategoria "${focusLib.name}" pronta no catálogo.`:'';
-    status(`${added.length} modelo(s) adicionado(s), ${reused} já existente(s) preservado(s).${libNote}`);
+    const items=await inspectLibraryArchive(archive);
+    requireModel(items.length>0,'A biblioteca não contém modelos importáveis.');
+    let resultText='';
+    const confirmed=await openBatchImportDialog({
+      mode:'library',
+      items,
+      used,
+      defaultSection:section,
+      archive,
+      fileName:file.name,
+      onConfirm:async opts=>{
+        const plan=prepareBatchImport(items,opts,{
+          existingModels:models,
+          currentLibraries:cloneLibraries(),
+          usedModelIds:used,
+          archive,
+          fileName:file.name,
+        });
+        await apply(
+          plan.modelsToStore,
+          undefined,
+          plan.nextLibraries,
+          plan.focusLibrary?.id??(plan.focus.unassigned?UNASSIGNED_FILTER:''),
+          plan.focus,
+        );
+        resultText=plan.summaryText;
+      },
+    });
+    if(confirmed && resultText) status(resultText);
+    else if(!confirmed) status('Importação coletiva cancelada.');
   });
 
   form.oninput=update;
@@ -255,15 +471,53 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     files.value='';
     requireModel(batch.length && batch.every(f=>/\.glb$/i.test(f.name)&&f.size<=limit) &&
       batch.reduce((a,f)=>a+f.size,0)<=64*1024*1024,'Use GLBs de até 16 MiB e lotes de até 64 MiB.');
-    const incoming=new Map<string,CustomModel>();
+    const inspected:BatchItem[]=[];
+    const seen=new Set<string>();
     for(const f of batch){
       status('Verificando '+f.name+'…');
-      const model=await readModel(await f.arrayBuffer(),f.name.slice(0,-4),section);
-      if(!models.has(model.id)) incoming.set(model.id,model);
+      const raw=await f.arrayBuffer();
+      const {copyright}=inspectGlb(raw);
+      const model=await readModel(raw,f.name.slice(0,-4),section);
+      if(seen.has(model.id)) continue;
+      seen.add(model.id);
+      inspected.push({model,copyright,alreadyExists:models.has(model.id)});
     }
-    await apply([...incoming.values()]);
-    status(incoming.size+' modelo(s) importado(s) em '+UNASSIGNED_SUBGROUP+'. Duplicatas ignoradas.'+
-      (current?.restricted?' Uso privado/projeto. Redistribuição independente bloqueada.':''));
+    if(batch.length===1){
+      const single=inspected[0]!;
+      const summary=summarizeBatch(inspected,models,cloneLibraries(),{defaultSection:section});
+      requireModel(!summary.capacityError,summary.capacityError);
+      const additions=single.alreadyExists?[]:[single.model];
+      await apply(additions,undefined,undefined,UNASSIGNED_FILTER,{section:single.model.meta.section,unassigned:true});
+      status(additions.length+' modelo(s) importado(s) em '+UNASSIGNED_SUBGROUP+'. Duplicatas ignoradas.'+
+        (current?.restricted?' Uso privado/projeto. Redistribuição independente bloqueada.':''));
+      return;
+    }
+    let resultText='';
+    const confirmed=await openBatchImportDialog({
+      mode:'glbs',
+      items:inspected,
+      used,
+      defaultSection:section,
+      fileName:batch[0]!.name,
+      onConfirm:async opts=>{
+        const plan=prepareBatchImport(inspected,opts,{
+          existingModels:models,
+          currentLibraries:cloneLibraries(),
+          usedModelIds:used,
+          fileName:batch[0]!.name,
+        });
+        await apply(
+          plan.modelsToStore,
+          undefined,
+          plan.nextLibraries,
+          plan.focusLibrary?.id??(plan.focus.unassigned?UNASSIGNED_FILTER:''),
+          plan.focus,
+        );
+        resultText=plan.summaryText;
+      },
+    });
+    if(confirmed && resultText) status(resultText);
+    else if(!confirmed) status('Importação coletiva cancelada.');
   });
 
   form.onsubmit=e=>{

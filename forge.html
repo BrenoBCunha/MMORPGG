@@ -169,7 +169,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R3.1e</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R3.1e.1</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -253,6 +253,83 @@
     </div>
     <output id="modelStatus" role="status"></output>
     <button id="modelClose">Fechar</button>
+  </dialog>
+  <dialog id="batchImport" aria-labelledby="batchImportTitle">
+    <form id="batchImportForm">
+      <strong id="batchImportTitle">Importação coletiva de biblioteca</strong>
+      <div class="batchSummary">
+        <p id="batchOverview"></p>
+        <p id="batchCredits"></p>
+        <p id="batchLicenseBadge"></p>
+        <p id="batchCapacity"></p>
+      </div>
+      <div id="batchTargetWrap" hidden>
+        <label>Destino dos GLBs
+          <select id="batchTargetMode">
+            <option value="create">Criar nova biblioteca</option>
+            <option value="existing">Adicionar a biblioteca existente</option>
+            <option value="unassigned">Manter em Personalizado</option>
+          </select>
+        </label>
+        <label id="batchExistingWrap" hidden>Biblioteca existente
+          <select id="batchExistingLib"></select>
+        </label>
+      </div>
+      <label id="batchNameWrap">Nome da biblioteca
+        <input id="batchLibName" maxlength="120" placeholder="Nome da subcategoria no catálogo">
+      </label>
+      <p id="batchPartNote" class="batchHint" hidden></p>
+      <fieldset class="batchOverrides">
+        <legend>Configurações coletivas opcionais (desmarcadas preservam cada modelo original)</legend>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplySection"> Categoria</label>
+          <select id="batchSection" disabled><option value="prop">Objetos</option><option value="rock">Rochas</option></select>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyFactor"> Escala de referência ×</label>
+          <input type="number" id="batchFactor" min="0.01" max="100" step="any" value="1" disabled>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyOrientation"> Orientação inicial</label>
+          <div class="batchOrient">
+            <label>Y °<input type="number" id="batchYaw" min="0" max="360" step="any" value="0" disabled></label>
+            <label class="batchRockAngle">X °<input type="number" id="batchPitch" min="-180" max="180" step="any" value="0" disabled></label>
+            <label class="batchRockAngle">Z °<input type="number" id="batchRoll" min="-180" max="180" step="any" value="0" disabled></label>
+          </div>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyDecorative"> Decorativo / colisão</label>
+          <select id="batchDecorative" disabled>
+            <option value="solid">Sólido (com colisão)</option>
+            <option value="decorative">Decorativo (sem colisão)</option>
+          </select>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyAuthor"> Autoria</label>
+          <input type="text" id="batchAuthor" maxlength="160" disabled>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyOrigin"> Origem</label>
+          <input type="text" id="batchOrigin" maxlength="160" disabled>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyLicense"> Licença</label>
+          <input type="text" id="batchLicense" maxlength="160" disabled>
+        </div>
+        <div class="batchRow">
+          <label class="batchCheck"><input type="checkbox" id="batchApplyShare"> Redistribuição independente</label>
+          <select id="batchShare" disabled>
+            <option value="false">Restringir (não exportar avulso)</option>
+            <option value="true">Permitir (somente recursos CC0)</option>
+          </select>
+        </div>
+      </fieldset>
+      <output id="batchImportStatus" role="alert"></output>
+      <div class="actions">
+        <button type="button" id="batchCancel">Cancelar</button>
+        <button type="submit" id="batchConfirm" class="primary">Importar biblioteca completa</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="create">
     <form id="form">

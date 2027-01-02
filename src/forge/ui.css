@@ -186,4 +186,24 @@ dialog strong{display:block;margin-bottom:20px}
 #modelList button{white-space:normal;width:100%;margin-bottom:4px;overflow-wrap:anywhere;text-align:left}
 #modelList img{width:54px;height:54px}
 #modelStatus{display:block;color:var(--gold);margin:10px 0;overflow-wrap:anywhere}
-@media(max-width:640px){.modelGrid{grid-template-columns:1fr}#modelList{max-height:120px}}
+#batchImport{width:min(620px,95vw);max-height:92vh;overflow:auto;padding:20px}
+#batchImportForm{display:flex;flex-direction:column;gap:8px}
+#batchImportForm strong{margin-bottom:2px}
+#batchImportForm input:not([type=checkbox]),#batchImportForm select{margin:4px 0}
+.batchSummary{background:#12171d;border:1px solid var(--line);border-radius:6px;padding:9px 11px;display:flex;flex-direction:column;gap:4px}
+.batchSummary p{margin:0;font-size:12px;line-height:1.45}
+#batchLicenseBadge{color:var(--gold);font-weight:600}
+#batchCapacity.invalid,#batchImportStatus{color:#ff9683;font-size:12px}
+#batchCapacity:not(.invalid){color:#83dbc1}
+.batchHint{margin:0;font-size:11px;color:var(--gold)}
+.batchOverrides{border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin:2px 0;display:flex;flex-direction:column;gap:6px;background:#14191f}
+.batchOverrides legend{font-size:11px;color:var(--gold);padding:0 5px}
+.batchRow{display:grid;grid-template-columns:195px minmax(0,1fr);align-items:center;gap:8px}
+.batchCheck{font-size:12px;gap:6px;cursor:pointer}
+.batchCheck input[type=checkbox]{width:15px;height:15px;margin:0;flex:none}
+.batchOrient{display:flex;gap:6px}
+.batchOrient label{flex:1;gap:4px;font-size:11px;color:var(--muted)}
+.batchOrient input{min-width:0}
+#batchImportStatus{display:block;min-height:16px;overflow-wrap:anywhere}
+#batchImport .actions{margin-top:6px}
+@media(max-width:640px){.modelGrid{grid-template-columns:1fr}#modelList{max-height:120px}.batchRow{grid-template-columns:1fr}}

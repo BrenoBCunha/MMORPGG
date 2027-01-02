@@ -19,6 +19,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.7.3e-R3.1e.1]] — diagnóstico do Pages, auto-seleção de subcategorias e importação coletiva de bibliotecas e múltiplos GLBs.
 - [[M2.7.3e-R3.1e]] — organização de bibliotecas personalizadas no WorldForge, persistência de subcategorias e ajuste de janela/DPI do Forge Asset Converter.
 - [[M2.7.3e-R3.1d.1]] — licenciamento em 4 níveis (A–D), autorização Animpic POLY Medieval Camp, correção da troca de pacotes e migração segura de IDs.
 - [[M2.7.3e-R3.1d]] — Forge Asset Converter (interface desktop Python/Tkinter, launcher Windows e metadados de biblioteca).

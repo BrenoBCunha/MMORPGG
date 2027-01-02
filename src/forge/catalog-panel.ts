@@ -1,3 +1,4 @@
+import type {BatchFocus} from './batch-import.ts';
 import {PlacementGroup} from './group.ts';
 import {BrushPanel} from './brush-panel.ts';
 import {defaults} from './models.ts';
@@ -331,10 +332,22 @@ export class CatalogPanel {
     this.refresh();
   }
   get modelSection(){return this.section==='rock'?'rock' as const:'prop' as const;}
-  reloadModels(){
+  reloadModels(focus?:BatchFocus){
     delete el('choicesAsset').dataset.key;
     delete select('filterSubgroup').dataset.sig;
-    if(!published.has(this.current.id) || this.current.section!==this.section){
+    if(focus?.section) this.section=focus.section;
+    if(focus?.libraryId){
+      this.subgroup='lib:'+focus.libraryId;
+      input('findAsset').value='';
+    }else if(focus?.unassigned){
+      this.subgroup='unassigned';
+      input('findAsset').value='';
+    }
+    const buckets=catalogBuckets(this.section);
+    const activeBucket=this.subgroup?buckets.find(b=>b.key===this.subgroup):undefined;
+    if(activeBucket?.items.length){
+      this.current=activeBucket.items[0]!;
+    }else if(!published.has(this.current.id) || this.current.section!==this.section){
       this.current=catalog.find(m=>m.section===this.section)!;
     }
     this.select();

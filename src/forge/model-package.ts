@@ -153,6 +153,29 @@ export async function importLibrary(archive:Archive){
   validateStoredLibraries(archive.libraries);
   return read(archive);
 }
+export async function inspectLibraryArchive(archive:Archive){
+  requireModel(!archive.map,'Use Abrir para mapas portáteis.');
+  validateStoredLibraries(archive.libraries);
+  const bytes=await unpack(archive);
+  const items:{model:CustomModel;copyright:string;alreadyExists:boolean}[]=[];
+  for(const {id,meta} of archive.entries){
+    const raw=bytes.get(id)!;
+    const {copyright}=inspectGlb(raw);
+    const scope=resolveScope(meta,copyright,false);
+    const allowed=(scope==='cc0' && meta.share) ||
+      (scope==='project' && Boolean(meta.author.trim() && meta.origin.trim() && meta.license.trim()));
+    requireModel(allowed,'Pacote sem autorização de redistribuição ou integração ao projeto.');
+    const local=models.get(id);
+    if(local){
+      items.push({model:{...local,meta:{...meta}},copyright,alreadyExists:true});
+      continue;
+    }
+    const model=await readModel(raw,meta.name,meta.section,meta);
+    requireModel(Math.max(...model.size)*meta.factor<=128,'Dimensão acima de 128 m em '+meta.name+'.');
+    items.push({model,copyright,alreadyExists:false});
+  }
+  return items;
+}
 export async function openPackage(text:string,incoming:CustomModel[]){
   const data=JSON.parse(text);
   if(data.format!==format){

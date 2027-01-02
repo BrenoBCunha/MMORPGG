@@ -130,41 +130,46 @@ mixed_pend = fac.infer_defaults_from_inputs([
 assert mixed_pend['is_mixed'] is True
 assert mixed_pend['license_scope'] == 'pending'
 
-# 7. Seleção consecutiva na GUI Tkinter: nunca vaza metadados do pacote anterior
-import tkinter as tk
-root = tk.Tk()
-root.withdraw()
+# 7. Seleção consecutiva na GUI Tkinter (quando tkinter + display estão disponíveis)
 try:
-    app = fac.ForgeAssetConverterApp(root)
-    app._append_inputs(['local-assets/environment/sources/props/re-poly/Small Props Pack/Bag_1_A.glb'], interactive=False)
-    assert app.var_author.get() == 'RG Poly'
-    assert app.var_origin.get() == 'Small Props Pack'
-    assert app.var_license_scope.get() == 'cc0'
+    import tkinter as tk
+    root = tk.Tk()
+except Exception:
+    root = None
 
-    app._append_inputs(['local-assets/environment/sources/rocks/agentonair/Rocks_100_GLB_part1.zip'], interactive=False)
-    assert app.var_author.get() == 'Agent On Air'
-    assert app.var_origin.get() == '100 Stylized Low-Poly Rocks'
-    assert app.var_category.get() == 'Rochas'
-    assert app.var_license_scope.get() == 'cc0'
+if root is not None:
+    root.withdraw()
+    try:
+        app = fac.ForgeAssetConverterApp(root)
+        app._append_inputs(['local-assets/environment/sources/props/re-poly/Small Props Pack/Bag_1_A.glb'], interactive=False)
+        assert app.var_author.get() == 'RG Poly'
+        assert app.var_origin.get() == 'Small Props Pack'
+        assert app.var_license_scope.get() == 'cc0'
 
-    app._append_inputs(['local-assets/environment/sources/props/animpic-studio/POLY_MedievalCamp_Blender.blend'], interactive=False)
-    assert app.var_author.get() == 'Animpic Studio'
-    assert app.var_origin.get() == 'POLY Medieval Camp'
-    assert app.var_category.get() == 'Objetos'
-    assert app.var_license_scope.get() == 'project'
+        app._append_inputs(['local-assets/environment/sources/rocks/agentonair/Rocks_100_GLB_part1.zip'], interactive=False)
+        assert app.var_author.get() == 'Agent On Air'
+        assert app.var_origin.get() == '100 Stylized Low-Poly Rocks'
+        assert app.var_category.get() == 'Rochas'
+        assert app.var_license_scope.get() == 'cc0'
 
-    app._append_inputs(['local-assets/environment/sources/rocks/cosmo/low-poly-rocks-fbx.zip'], interactive=False)
-    assert app.var_author.get() == 'Cosmo'
-    assert app.var_license_scope.get() == 'pending'
-    assert app.var_output_mode.get() == 'glb'
+        app._append_inputs(['local-assets/environment/sources/props/animpic-studio/POLY_MedievalCamp_Blender.blend'], interactive=False)
+        assert app.var_author.get() == 'Animpic Studio'
+        assert app.var_origin.get() == 'POLY Medieval Camp'
+        assert app.var_category.get() == 'Objetos'
+        assert app.var_license_scope.get() == 'project'
 
-    app._clear_inputs()
-    assert app.var_author.get() == ''
-    assert app.var_origin.get() == ''
-    assert app.var_license.get() == ''
-    assert app.var_license_scope.get() == 'pending'
-finally:
-    root.destroy()
+        app._append_inputs(['local-assets/environment/sources/rocks/cosmo/low-poly-rocks-fbx.zip'], interactive=False)
+        assert app.var_author.get() == 'Cosmo'
+        assert app.var_license_scope.get() == 'pending'
+        assert app.var_output_mode.get() == 'glb'
+
+        app._clear_inputs()
+        assert app.var_author.get() == ''
+        assert app.var_origin.get() == ''
+        assert app.var_license.get() == ''
+        assert app.var_license_scope.get() == 'pending'
+    finally:
+        root.destroy()
 
 print('R31D1_GUI_AND_POLICY_OK')
 `;

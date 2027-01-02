@@ -544,7 +544,7 @@ function setup() {
   button('in').onclick=()=>view.zoom(.8);
   button('out').onclick=()=>view.zoom(1.25);
   button('new').onclick=()=>dialog('create').showModal();
-  button('manageModels').onclick=()=>manageModels(panel.modelSection,view,editor,()=>panel.reloadModels());
+  button('manageModels').onclick=()=>manageModels(panel.modelSection,view,editor,focus=>panel.reloadModels(focus));
   button('open').onclick=()=>dialog('load').showModal();
   for(const b of buttons('[data-close]')) b.onclick=()=>b.closest('dialog')!.close();
   el('form').onsubmit=e=>{
