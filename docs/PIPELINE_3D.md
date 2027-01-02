@@ -50,6 +50,10 @@ node tools/m258r/check.cjs
 
 Usar Playwright com Edge. Rodar separadamente com DPR=2 para alta densidade, OLD=1 para reproduzir o near original ou BENCH=1 para gerar results.json. Sem variáveis, inclui caminhada prolongada. Exclusão pelo .gitignore e .graphifyignore de local-assets deve ser mantida.
 
+## Modelos estáticos locais do World Forge
+
+Preparação de amostras, validação de GLB e transferência entre perfis em [[M2.7.3e-R3.1]]. Em [[Creditos]], conferir os direitos de cada fornecedor antes da distribuição. O script de amostras não aplica Decimate ou remesh.
+
 ## Manutenção de local-assets
 
 Em 28/12/2026, o inventário local passou de 1.741 arquivos (7.829.990.624 bytes) para 557 (4.566.472.369 bytes). Removidos 1.184 arquivos, 3.263.518.255 bytes (41,68%). O espaço livre do volume aumentou 3.266.203.648 bytes durante a operação. Essa medida inclui alocação do sistema de arquivos e possível atividade concorrente. O Git ignora a pasta inteira. Nenhum link ou junction encontrado.

@@ -149,7 +149,7 @@ O carregador valida versão, IDs, dimensões, limites e espaço para o personage
 - `OrthographicCamera`, acompanhando o jogador; câmera inicial a 45° de azimute e 35,3° de elevação; altura aparente e zoom controláveis via frustum.
 - Criar recursos reutilizáveis e catalogados por ID; compartilhar geometrias, materiais e texturas.
 - Definir `NearestFilter` para ampliação e testar `NearestMipmapNearestFilter` ou mipmaps mais suaves na redução. Marcar texturas de cor em sRGB.
-- Validar largura e altura de todas as texturas artísticas, inclusive as embutidas em GLB, no máximo 256. Mapas de sombra e framebuffer são recursos de renderização, não arte.
+- Validar largura e altura de todas as texturas artísticas, inclusive as embutidas em GLB, no máximo 256. Para modelos locais do World Forge, [[M2.7.3e-R3.1]] limita as texturas de Objetos a 256 px ao renderizar e admite experimentalmente até 2048 px em Rochas. Os bytes do GLB original são preservados para portabilidade. Mapas de sombra e framebuffer são recursos de renderização, não arte.
 - Luz hemisférica + direcional; sombras moderadas e configuração para reduzir custo.
 - Reutilizar objetos repetidos com `InstancedMesh` quando medição mostrar necessidade; limitar draw calls, descartar geometrias fora de uso e evitar alocações por frame.
 - HUD em HTML, atualizada sem reconstruir toda a interface a cada quadro.
@@ -197,7 +197,8 @@ Cada marco termina em uma versão testável, com commit e critérios de aceite. 
 | [[M2.7.3c]] — Vegetação individual | Homologada | Doze espécies em cinco subcategorias, colisões por tronco, vegetação baixa livre, agrupamento por setores e demonstração de 64 m |
 | [[M2.7.3d]] — Seleção múltipla e pincel de vegetação | Homologada | d.1 seleção por retângulo e exclusão coletiva · d.2 plantio e borracha por gesto |
 | [[M2.7.3e]] — Objetos, decoração e manipulação coletiva | R2 homologada | e.1 catálogo ambiental de Pinávia · e.2 movimentação e duplicação atômicas |
-| [[M2.7.3e-R3]] — Rochas | Aguarda homologação | Rotação XYZ, ajuste vertical e colisão recortada à região |
+| [[M2.7.3e-R3]] — Rochas | Implantação especial aprovada, homologação parcial | Rotação XYZ, ajuste vertical e colisão recortada à região |
+| [[M2.7.3e-R3.1]] — Modelos 3D | Aguarda homologação | a · importação de GLB estático em Objetos e Rochas, b · biblioteca IndexedDB e pacote portátil com controle de licença |
 | M2.7.3f — Integração e validação geral | Planejada | Após M2.7.3e |
 | M3 — Tab target | M2 | Inimigos, seleção Tab/clique, realce, vida, alcance, cooldown e AI básica |
 | M4 — Loop RPG | M3 | Combate completo, XP, nível, moedas, morte/retorno, respawn e HUD |

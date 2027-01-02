@@ -16,7 +16,7 @@ export function metadata(m:Metadata,restricted:boolean):Metadata{
   const {name,section,author,origin,license,factor,yaw,pitch,roll,decorative,share}=m;
   requireModel([name,author,origin,license].every(s=>typeof s==='string' && s.length<=160) && name.trim() &&
     (section==='rock'||section==='prop') && typeof decorative==='boolean' && typeof share==='boolean' &&
-    Number.isFinite(factor) && factor>=.01 && factor<=100 && [yaw,pitch,roll].every(n=>Number.isFinite(n)&&Math.abs(n)<=360) &&
+    Number.isFinite(factor) && factor>=.01 && factor<=100 && Number.isFinite(yaw) && yaw>=0 && yaw<=360 && [pitch,roll].every(n=>Number.isFinite(n)&&Math.abs(n)<=180) &&
     (section==='rock'||(!pitch&&!roll)),'Revise nome, categoria, escala e orientação.');
   requireModel(!share || (!restricted && [author,origin,license].every(s=>s.trim())),'Confirme a licença, autoria e origem antes de autorizar a exportação.');
   return {name,section,author,origin,license,factor,yaw,pitch,roll,decorative,share};

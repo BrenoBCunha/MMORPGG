@@ -174,7 +174,7 @@ dialog strong{display:block;margin-bottom:20px}
 #modelEdit label{font-size:12px;align-content:start}
 #modelEdit input:not([type=checkbox]),#modelEdit select{width:100%;margin:0}
 #modelList{max-height:370px;overflow:auto}
-#modelList button{width:100%;margin-bottom:4px;overflow-wrap:anywhere;text-align:left}
+#modelList button{white-space:normal;width:100%;margin-bottom:4px;overflow-wrap:anywhere;text-align:left}
 #modelList img{width:54px;height:54px}
 #modelStatus{display:block;color:var(--gold);margin:10px 0;overflow-wrap:anywhere}
 @media(max-width:640px){.modelGrid{grid-template-columns:1fr}#modelList{max-height:120px}}

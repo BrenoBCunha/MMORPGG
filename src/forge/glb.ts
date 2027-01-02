@@ -67,7 +67,7 @@ export function inspectGlb(bytes:ArrayBuffer){
       requireModel(Number.isFinite(data.getFloat32(base+i*stride+j*4,true)));
     return {base,stride,unit};
   });
-  let triangles=0,parts=0;
+  let triangles=0,parts=0,vertices=0;
   const visited=new Set<number>();
   function visit(n:number){
     requireModel(index(n,nodes) && !visited.has(n));
@@ -81,8 +81,13 @@ export function inspectGlb(bytes:ArrayBuffer){
         const pos=accessors[p.attributes.POSITION];
         requireModel(++parts<=128 && (p.mode??4)===4 && pos?.type==='VEC3' && pos.componentType===5126 &&
           (p.material===undefined || index(p.material,materials)));
+        vertices+=pos.count;
+        requireModel(vertices<=600000);
         for(const [key,a] of Object.entries(p.attributes)){
           requireModel(/^(POSITION|NORMAL|TANGENT|TEXCOORD_[01]|COLOR_0)$/.test(key) && index(a as number,accessors) && accessors[a as number].count===pos.count);
+          const type=accessors[a as number].type;
+          requireModel(key==='COLOR_0'?['VEC3','VEC4'].includes(type):
+            type===(key.startsWith('TEXCOORD')?'VEC2':key==='TANGENT'?'VEC4':'VEC3'));
         }
         const count=p.indices===undefined?pos.count:accessors[p.indices].count;
         triangles+=count/3;
@@ -104,7 +109,10 @@ export function inspectGlb(bytes:ArrayBuffer){
   for(const t of textures) requireModel(index(t.source,images) && (t.sampler===undefined || index(t.sampler,samplers)));
   for(const m of materials){
     requireModel(m && typeof m==='object' && ['OPAQUE','MASK','BLEND'].includes(m.alphaMode??'OPAQUE'));
+    for(const [arr,n] of [[m.emissiveFactor,3],[m.pbrMetallicRoughness?.baseColorFactor,4]] as const)
+      if(arr!==undefined) requireModel(Array.isArray(arr) && arr.length===n);
     for(const group of [m,m.pbrMetallicRoughness??{},m.extensions?.KHR_materials_specular??{}]){
+      requireModel(group && typeof group==='object' && !Array.isArray(group));
       for(const [k,v] of Object.entries(group)){
         if(k.endsWith('Texture')) requireModel(index((v as {index:number}).index,textures));
         if(k.endsWith('Factor')) requireModel((Array.isArray(v)?v:[v]).every(x=>Number.isFinite(x)&&x>=0&&x<=1));

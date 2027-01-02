@@ -1,3 +1,4 @@
+import {portable,importLibrary,download,storeModels} from './model-package.ts';
 import type {Editor} from './edit.ts';
 import type {View} from './view.ts';
 import {published} from './catalog.ts';
@@ -57,6 +58,7 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
   }
   async function apply(next:CustomModel[],remove?:string){
     for(const model of next) requireModel(Math.max(...model.size)*model.meta.factor<=128,'Dimensão acima de 128 m.');
+    if(next.length || remove) await storeModels(next,remove);
     view.models.sync(editor.map,undefined);
     if(remove) unregister(remove);
     for(const model of next){
@@ -71,6 +73,22 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
   }
   search.value='';
   search.oninput=list;
+  get('exportModels').onclick=()=>void run(async()=>{
+    const allowed=[...models.values()].filter(m=>m.meta.share && !m.restricted);
+    requireModel(allowed.length,'Nenhum modelo com redistribuição autorizada.');
+    download(await portable(allowed),'biblioteca-modelos');
+    status(allowed.length+' modelo(s) exportado(s). '+(models.size-allowed.length)+' privado(s) omitido(s).');
+  });
+  const library=get<HTMLInputElement>('libraryFile');
+  get('importModels').onclick=()=>library.click();
+  library.onchange=()=>void run(async()=>{
+    const file=library.files?.[0];
+    library.value='';
+    requireModel(file && file.size<=140*1024*1024,'Biblioteca acima de 140 MiB.');
+    const added=await importLibrary(JSON.parse(await file.text()));
+    await apply(added);
+    status(added.length+' modelo(s) adicionado(s). Modelos locais preservados.');
+  });
   form.oninput=update;
   get('addGLB').onclick=()=>files.click();
   files.onchange=()=>void run(async()=>{
@@ -85,7 +103,8 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
       if(!models.has(model.id)) incoming.set(model.id,model);
     }
     await apply([...incoming.values()]);
-    status(incoming.size+' modelo(s) importado(s). Duplicatas ignoradas.');
+    status(incoming.size+' modelo(s) importado(s). Duplicatas ignoradas.'+
+      (current?.restricted?' Uso privado. Redistribuição bloqueada.':''));
   });
   form.onsubmit=e=>{
     e.preventDefault();

@@ -14,6 +14,7 @@
     <button id="open" data-icon="open">Abrir</button>
     <button id="save" data-icon="save" title="Ctrl + S">Salvar</button>
     <i></i>
+    <button id="portable" title="Salvar mapa com modelos autorizados">Mapa portátil</button>
     <button id="undo" data-icon="undo" title="Ctrl + Z">Desfazer</button>
     <button id="redo" data-icon="redo" title="Ctrl + Y">Refazer</button>
     <button id="play" class="primary" data-icon="play">Testar mapa</button>
@@ -212,6 +213,9 @@
     <h2>Gerenciar modelos</h2>
     <div class="modelBar"><button id="addGLB">Importar GLB</button>
       <input id="modelFiles" type="file" accept=".glb" multiple hidden>
+      <button id="importModels">Importar biblioteca</button>
+      <button id="exportModels">Exportar biblioteca</button>
+      <input id="libraryFile" type="file" accept=".json" hidden>
       <input id="modelSearch" type="search" placeholder="Pesquisar modelos">
     </div>
     <div class="modelGrid">
@@ -250,6 +254,7 @@
     <input hidden type="file" id="input" accept=".json,application/json">
     <button id="vale" data-icon="iso">Vale das Três Alturas</button>
     <button id="diagonals" data-icon="iso">Rampas diagonais · R3.3</button>
+    <button id="demoModels" data-icon="cube">Modelos · M2.7.3e-R3.1</button>
     <button id="rocks" data-icon="cube">Rochas · M2.7.3e-R3</button>
     <button id="decor" data-icon="cube">Objetos · M2.7.3e</button>
     <button id="grove" data-icon="tree">Bosque · M2.7.3d</button>

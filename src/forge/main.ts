@@ -1,9 +1,10 @@
 import './ui.css';
-import {usedModels} from './models.ts';
+import {restoreModels,openPackage,storeModels,portableMap,download} from './model-package.ts';
+import {usedModels,register,type CustomModel} from './models.ts';
 import {manageModels} from './model-panel.ts';
 import './icons.ts';
 import { Editor, Stroke, brushMeters, type BrushShape, paintBox, cell, rampAt, snapRamp, withRamp, type Point, type Tool } from './edit.ts';
-import { compileRegion, createRegion, parseRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
+import { compileRegion, createRegion, serializeRegion, sizes, type CompiledRegion } from './region.ts';
 import { snapDiagonal, defaultTransitions, type Transitions, levels, materialAt, names, palettes, wallAt, type Surface } from './terrain.ts';
 import { capacity, compact, textureCanvas, verifyTextures, type Custom } from './custom.ts';
 import { manageLibrary, restoreLibrary, readSnapshot, database, includeCatalog, loadCatalog } from './library.ts';
@@ -58,7 +59,10 @@ async function initialize(){
     for(const item of catalog) catalogIds.add(item.id);
     includeCatalog(library,imported,catalog,configured);
   } catch {notice('Catálogo CC0 indisponível.');}
+  let failure='';
+  try {await restoreModels();} catch(e){failure='Biblioteca de modelos indisponível. '+String(e);}
   await replace(example);
+  if(failure) notice(failure,true);
 }
 const choices={ground:'grass',cliff:'a',ramp:'earth'};
 let selected: Point|undefined;
@@ -179,12 +183,12 @@ function properties() {
   panel.sync(editor.map,tool==='catalog');
 }
 
-async function example(file='experimental') {
+async function example(file='experimental',incoming:CustomModel[]=[]) {
   const response=await fetch(import.meta.env.BASE_URL+'regions/'+file+'.json');
   if(!response.ok) throw Error('Não foi possível abrir o mapa de exemplo.');
-  return parseRegion(await response.text());
+  return openPackage(await response.text(),incoming);
 }
-async function replace(read:()=>Promise<CompiledRegion>) {
+async function replace(read:()=>Promise<CompiledRegion>,incoming:CustomModel[]=[]) {
   if(busy()) return;
   loading=true;
   document.body.inert=true;
@@ -197,9 +201,15 @@ async function replace(read:()=>Promise<CompiledRegion>) {
       return;
     }
     await verifyTextures(next.source.custom);
+    if(incoming.length) await storeModels(incoming);
+    for(const model of incoming) register(model);
     await view.load(next);
     mergeItems(next.source.custom??[]);
     editor=new Editor(next);
+    if(incoming.length){
+      delete el('choicesAsset').dataset.key;
+      delete el('filterSubgroup').dataset.section;
+    }
     if(!thumbnails.grass) {
       Object.assign(thumbnails,await view.previews());
     }
@@ -558,10 +568,19 @@ function setup() {
     if(!f) return;
     dialog('load').close();
     file.value='';
-    void replace(async()=>parseRegion(await f.text()));
+    const incoming:CustomModel[]=[];
+    void replace(async()=>{
+      if(f.size>160*1024*1024) throw Error('Mapa acima de 160 MiB.');
+      return openPackage(await f.text(),incoming);
+    },incoming);
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('demoModels').onclick=()=>{
+    dialog('load').close();
+    const incoming:CustomModel[]=[];
+    void replace(()=>example('modelos-273e-r31',incoming),incoming);
+  };
   button('rocks').onclick=()=>{dialog('load').close();void replace(()=>example('rochas-273e-r3'));};
   button('decor').onclick=()=>{dialog('load').close();void replace(()=>example('objetos-273e'));};
   button('grove').onclick=()=>{dialog('load').close();void replace(()=>example('bosque-273d'));};
@@ -569,6 +588,15 @@ function setup() {
   button('structures').onclick=()=>{dialog('load').close();void replace(()=>example('estruturas-273b'));};
   button('implantation').onclick=()=>{dialog('load').close();void replace(()=>example('implantacao-273a'));};
   button('save').onclick=save;
+  button('portable').onclick=async()=>{
+    const source=editor.map.source;
+    try{
+      download(await portableMap(source),source.id+'-portatil');
+      editor.saved=source;
+      info();
+      notice('Mapa portátil exportado.');
+    }catch(e){error(e);}
+  };
   button('undo').onclick=()=>change(()=>editor.history(false));
   button('redo').onclick=()=>change(()=>editor.history(true));
   button('play').onclick=play;

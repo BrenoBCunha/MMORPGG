@@ -61,8 +61,11 @@ export async function loadCatalog(url:string):Promise<Custom[]> {
 }
 
 export function database(save?:Snapshot):Promise<Snapshot|undefined>{
+  return snapshot<Snapshot>('world-forge-materials',save);
+}
+export function snapshot<T>(name:string,save?:T):Promise<T|undefined>{
   return new Promise((resolve,reject)=>{
-    const request=indexedDB.open('world-forge-materials',1);
+    const request=indexedDB.open(name,1);
     request.onupgradeneeded=()=>request.result.createObjectStore('library');
     request.onerror=()=>reject(request.error);
     request.onsuccess=()=>{

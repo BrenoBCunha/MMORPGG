@@ -18,6 +18,7 @@ Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documen
 - [[M2.5.10-Revisao]] — correção de sRGB e oclusão arquitetônica no mesmo laboratório.
 - [[M2.5.10-Revisao2]] — calibração de cor A/B/C e contato com o terreno por seções da malha.
 - [[M2.5.11]] — Pinávia padrão aprovada.
+- [[M2.7.3e-R3.1]] — importação de GLB estático, biblioteca persistente e mapas portáteis.
 - [[M2.7.3e-R3]] — Rochas 3D, formações em escarpas e colisão local.
 - [[M2.7.3e-R2]] — auditoria dos 9 Depth Impostors e liberdade de orientação em 3D instanciado para seis objetos.
 - [[M2.7.3e-R1]] — controles deslizantes de escala e orientação, atalho Ctrl+C e histórico atômico.
