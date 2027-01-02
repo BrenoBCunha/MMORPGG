@@ -17,6 +17,11 @@
       const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
       if (model.id !== 'glb-' + hex) throw Error('GLB corrompido.')
     }
+    if (item.libraries !== undefined) {
+      if (!Array.isArray(item.libraries) || !item.libraries.every(l => l && typeof l.id === 'string' && typeof l.name === 'string' && (l.section === 'prop' || l.section === 'rock') && Array.isArray(l.modelIds))) {
+        throw Error('Organização de bibliotecas inválida.')
+      }
+    }
   } else if (!Array.isArray(item.items) || !item.config?.visible) {
     throw Error('Biblioteca de materiais inválida.')
   }

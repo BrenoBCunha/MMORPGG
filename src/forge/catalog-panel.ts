@@ -1,7 +1,7 @@
 import {PlacementGroup} from './group.ts';
 import {BrushPanel} from './brush-panel.ts';
 import {defaults} from './models.ts';
-import {allowsDetail,catalog,published,subgroupsOf,type Section} from './catalog.ts';
+import {allowsDetail,catalog,catalogBuckets,published,type Section} from './catalog.ts';
 import {footprint,placeObject,placementError,removeObject,type Placement} from './placement.ts';
 import type {CompiledRegion,ForgeSource} from './region.ts';
 import type {Point} from './terrain.ts';
@@ -333,52 +333,62 @@ export class CatalogPanel {
   get modelSection(){return this.section==='rock'?'rock' as const:'prop' as const;}
   reloadModels(){
     delete el('choicesAsset').dataset.key;
-    delete select('filterSubgroup').dataset.section;
-    this.current=catalog.find(m=>m.section===this.section)!;
+    delete select('filterSubgroup').dataset.sig;
+    if(!published.has(this.current.id) || this.current.section!==this.section){
+      this.current=catalog.find(m=>m.section===this.section)!;
+    }
     this.select();
   }
   private syncSubgroups(){
     const filter=select('filterSubgroup');
-    const groups=subgroupsOf(this.section);
-    filter.hidden=groups.length<=1;
-    if(filter.dataset.section!==this.section){
-      filter.dataset.section=this.section;
+    const buckets=catalogBuckets(this.section);
+    filter.hidden=buckets.length<=1;
+    const sig=JSON.stringify([this.section,buckets.map(b=>[b.key,b.label])]);
+    if(filter.dataset.sig!==sig){
+      filter.dataset.sig=sig;
       filter.replaceChildren(new Option('Todas as subcategorias',''));
-      for(const group of groups) filter.add(new Option(group,group));
+      for(const bucket of buckets) filter.add(new Option(bucket.label,bucket.key));
     }
-    if(this.subgroup && !groups.includes(this.subgroup)) this.subgroup='';
+    if(this.subgroup && !buckets.some(b=>b.key===this.subgroup)) this.subgroup='';
     filter.value=this.subgroup;
-    return groups.length>1;
+    return buckets;
   }
   private list(){
-    const grouped=this.syncSubgroups();
+    const buckets=this.syncSubgroups();
+    const grouped=buckets.length>1;
     const results=el('choicesAsset');
     const query=input('findAsset').value.trim().toLocaleLowerCase();
-    const key=JSON.stringify([this.section,this.subgroup,query,this.current.id]);
+    const visibleBuckets=this.subgroup?buckets.filter(b=>b.key===this.subgroup):buckets;
+    const key=JSON.stringify([
+      this.section,this.subgroup,query,this.current.id,
+      visibleBuckets.map(b=>[b.key,b.label,b.items.map(i=>i.id)]),
+    ]);
     if(results.childElementCount && results.dataset.key===key) return;
     results.dataset.key=key;
     results.replaceChildren();
-    let lastGroup='';
-    for(const item of catalog){
-      if(item.section!==this.section) continue;
-      if(this.subgroup && item.subgroup!==this.subgroup) continue;
-      const haystack=(item.name+' '+item.id+' '+item.subgroup+' '+item.species+' '+item.author+' '+item.origin).toLocaleLowerCase();
-      if(query && !haystack.includes(query)) continue;
-      if(grouped && !this.subgroup && item.subgroup!==lastGroup){
-        lastGroup=item.subgroup;
+    for(const bucket of visibleBuckets){
+      const matched=bucket.items.filter(item=>{
+        if(!query) return true;
+        const haystack=(item.name+' '+item.id+' '+bucket.label+' '+item.species+' '+item.author+' '+item.origin).toLocaleLowerCase();
+        return haystack.includes(query);
+      });
+      if(!matched.length) continue;
+      if(grouped && !this.subgroup){
         const heading=document.createElement('h4');
         heading.className='subgroup';
-        heading.textContent=item.subgroup;
+        heading.textContent=bucket.label;
         results.append(heading);
       }
-      const b=document.createElement('button'),img=document.createElement('img');
-      b.setAttribute('aria-pressed',String(item===this.current));
-      b.title=item.subgroup+' · '+item.author+' · '+item.license;
-      img.alt='';
-      b.append(img,item.name);
-      b.onclick=()=>{this.current=item;this.start();};
-      results.append(b);
-      void this.view.models.thumbnail(item).then((url:string|undefined)=>{if(url && b.isConnected) img.src=url;});
+      for(const item of matched){
+        const b=document.createElement('button'),img=document.createElement('img');
+        b.setAttribute('aria-pressed',String(item===this.current));
+        b.title=bucket.label+' · '+item.author+' · '+item.license;
+        img.alt='';
+        b.append(img,item.name);
+        b.onclick=()=>{this.current=item;this.start();};
+        results.append(b);
+        void this.view.models.thumbnail(item).then((url:string|undefined)=>{if(url && b.isConnected) img.src=url;});
+      }
     }
     if(!results.childElementCount) results.textContent='Nenhum resultado.';
   }

@@ -10,6 +10,7 @@ No absolute machine-specific paths; resolves repo root, Python, and Blender dyna
 from __future__ import annotations
 
 import argparse
+import ctypes
 import os
 import queue
 import re
@@ -529,6 +530,166 @@ def open_folder_in_os(path: Path) -> bool:
         return False
 
 
+def enable_windows_dpi_awareness() -> str:
+    """Enable Per-Monitor DPI awareness on Windows before creating the Tk root."""
+    if os.name != 'nt':
+        return 'non-windows'
+    try:
+        user32 = ctypes.windll.user32
+        # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+        if hasattr(user32, 'SetProcessDpiAwarenessContext'):
+            if user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+                return 'per-monitor-v2'
+    except Exception:
+        pass
+    try:
+        shcore = ctypes.windll.shcore
+        if hasattr(shcore, 'SetProcessDpiAwareness'):
+            # 2 = PROCESS_PER_MONITOR_DPI_AWARE, 1 = PROCESS_SYSTEM_DPI_AWARE
+            for mode, label in ((2, 'per-monitor'), (1, 'system')):
+                rc = shcore.SetProcessDpiAwareness(mode)
+                if rc in (0, -2147024891):  # S_OK or E_ACCESSDENIED (already set)
+                    return label
+    except Exception:
+        pass
+    try:
+        if ctypes.windll.user32.SetProcessDPIAware():
+            return 'legacy-system'
+    except Exception:
+        pass
+    return 'unaware'
+
+
+def get_monitor_work_area(root) -> dict:
+    """Return active monitor work area (excluding taskbar) and DPI scale, multi-monitor aware."""
+    work_x = 0
+    work_y = 0
+    work_w = max(800, int(root.winfo_screenwidth()))
+    work_h = max(600, int(root.winfo_screenheight()))
+    dpi = 96.0
+    monitor_source = 'tk-screen'
+
+    if os.name == 'nt':
+        try:
+            class POINT(ctypes.Structure):
+                _fields_ = [('x', ctypes.c_long), ('y', ctypes.c_long)]
+
+            class RECT(ctypes.Structure):
+                _fields_ = [('left', ctypes.c_long), ('top', ctypes.c_long),
+                            ('right', ctypes.c_long), ('bottom', ctypes.c_long)]
+
+            class MONITORINFO(ctypes.Structure):
+                _fields_ = [('cbSize', ctypes.c_ulong), ('rcMonitor', RECT),
+                            ('rcWork', RECT), ('dwFlags', ctypes.c_ulong)]
+
+            user32 = ctypes.windll.user32
+            pt = POINT()
+            hmon = None
+            if user32.GetCursorPos(ctypes.byref(pt)):
+                # MONITOR_DEFAULTTONEAREST = 2
+                hmon = user32.MonitorFromPoint(pt, 2)
+            if not hmon:
+                hmon = user32.MonitorFromPoint(POINT(0, 0), 1)
+            if hmon:
+                mi = MONITORINFO()
+                mi.cbSize = ctypes.sizeof(MONITORINFO)
+                if user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+                    rc = mi.rcWork
+                    w = int(rc.right - rc.left)
+                    h = int(rc.bottom - rc.top)
+                    if w >= 640 and h >= 420:
+                        work_x, work_y, work_w, work_h = int(rc.left), int(rc.top), w, h
+                        monitor_source = 'win32-monitor'
+                try:
+                    dpi_x = ctypes.c_uint(96)
+                    dpi_y = ctypes.c_uint(96)
+                    # MDT_EFFECTIVE_DPI = 0
+                    if ctypes.windll.shcore.GetDpiForMonitor(hmon, 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)) == 0:
+                        if 72 <= dpi_x.value <= 384:
+                            dpi = float(dpi_x.value)
+                except Exception:
+                    pass
+            if monitor_source == 'tk-screen':
+                rc = RECT()
+                # SPI_GETWORKAREA = 0x0030
+                if user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rc), 0):
+                    w = int(rc.right - rc.left)
+                    h = int(rc.bottom - rc.top)
+                    if w >= 640 and h >= 420:
+                        work_x, work_y, work_w, work_h = int(rc.left), int(rc.top), w, h
+                        monitor_source = 'win32-workarea'
+        except Exception:
+            pass
+
+    if dpi == 96.0:
+        try:
+            fpix = float(root.winfo_fpixels('1i'))
+            if 72.0 <= fpix <= 384.0:
+                dpi = fpix
+        except Exception:
+            pass
+
+    dpi_scale = max(1.0, round(dpi / 96.0, 3))
+    return {
+        'workX': work_x,
+        'workY': work_y,
+        'workW': work_w,
+        'workH': work_h,
+        'dpi': round(dpi, 1),
+        'dpiScale': dpi_scale,
+        'source': monitor_source,
+    }
+
+
+def compute_window_layout(
+    work_w: int,
+    work_h: int,
+    dpi_scale: float = 1.0,
+    work_x: int = 0,
+    work_y: int = 0,
+    is_windows: bool | None = None,
+) -> dict:
+    """Compute DPI- and work-area-aware window geometry, minsize, and responsive split metrics."""
+    win_platform = (os.name == 'nt') if is_windows is None else bool(is_windows)
+    scale = max(1.0, min(2.5, float(dpi_scale)))
+    safe_w = max(640, int(work_w))
+    safe_h = max(480, int(work_h))
+
+    margin_x = max(16, int(round(24 * scale)))
+    margin_y = max(16, int(round(24 * scale)))
+    normal_w = max(640, min(int(round(safe_w * 0.90)), safe_w - margin_x))
+    normal_h = max(480, min(int(round(safe_h * 0.90)), safe_h - margin_y))
+    pos_x = int(work_x) + max(0, (safe_w - normal_w) // 2)
+    pos_y = int(work_y) + max(0, (safe_h - normal_h) // 2)
+
+    target_min_w = int(round(780 * min(scale, 1.4)))
+    target_min_h = int(round(560 * min(scale, 1.4)))
+    min_w = min(target_min_w, max(560, normal_w - 20))
+    min_h = min(target_min_h, max(420, normal_h - 20))
+
+    col_min = max(260, min(int(round(360 * min(scale, 1.35))), int(min_w * 0.46)))
+    header_h = max(50, int(round(56 * min(scale, 1.5))))
+    footer_h = max(26, int(round(28 * min(scale, 1.5))))
+    row_h = max(22, int(round(24 * scale)))
+
+    return {
+        'geometry': f'{normal_w}x{normal_h}+{pos_x}+{pos_y}',
+        'normalW': normal_w,
+        'normalH': normal_h,
+        'posX': pos_x,
+        'posY': pos_y,
+        'minW': min_w,
+        'minH': min_h,
+        'leftMin': col_min,
+        'rightMin': col_min,
+        'headerHeight': header_h,
+        'footerHeight': footer_h,
+        'rowHeight': row_h,
+        'dpiScale': scale,
+        'startMaximized': win_platform,
+    }
+
+
 def run_environment_check() -> dict:
     info: dict = {
         'python': sys.executable,
@@ -542,9 +703,11 @@ def run_environment_check() -> dict:
         'blenderVersion': '',
     }
     try:
+        dpi_mode = enable_windows_dpi_awareness()
         import tkinter as tk
         info['tkinter'] = True
         info['tkVersion'] = str(tk.TkVersion)
+        info['dpiAwareness'] = dpi_mode
     except Exception as exc:
         info['tkinterError'] = str(exc)
     try:
@@ -559,7 +722,7 @@ def run_environment_check() -> dict:
 class ForgeAssetConverterApp:
     """Tkinter desktop interface for Forge Asset Converter."""
 
-    def __init__(self, root):
+    def __init__(self, root, start_maximized: bool | None = None):
         import tkinter as tk
         from tkinter import ttk
 
@@ -568,8 +731,25 @@ class ForgeAssetConverterApp:
         self.root = root
         self.root.title(APP_TITLE)
         self.root.configure(bg=COLORS['canvas'])
-        self.root.geometry('1200x790')
-        self.root.minsize(980, 680)
+        self.root.resizable(True, True)
+
+        self.monitor_info = get_monitor_work_area(self.root)
+        try:
+            self.root.tk.call('tk', 'scaling', self.monitor_info['dpi'] / 72.0)
+        except Exception:
+            pass
+        self.layout_metrics = compute_window_layout(
+            self.monitor_info['workW'],
+            self.monitor_info['workH'],
+            dpi_scale=self.monitor_info['dpiScale'],
+            work_x=self.monitor_info['workX'],
+            work_y=self.monitor_info['workY'],
+        )
+        self.root.geometry(self.layout_metrics['geometry'])
+        self.root.minsize(self.layout_metrics['minW'], self.layout_metrics['minH'])
+        self._start_maximized = (
+            self.layout_metrics['startMaximized'] if start_maximized is None else bool(start_maximized)
+        )
 
         self.inputs: list[str] = []
         self.user_edited_lib_name = False
@@ -615,8 +795,21 @@ class ForgeAssetConverterApp:
         self._refresh_license_state()
         self._refresh_mode_ui()
         self._toggle_optimize_entry()
+        self._apply_initial_window_state()
         self.root.protocol('WM_DELETE_WINDOW', self._on_close)
         self.root.after(80, self._poll_queue)
+
+    def _apply_initial_window_state(self):
+        self.root.update_idletasks()
+        if not self._start_maximized:
+            return
+        try:
+            if os.name == 'nt':
+                self.root.state('zoomed')
+            else:
+                self.root.attributes('-zoomed', True)
+        except Exception:
+            pass
 
     def _setup_styles(self):
         style = self.ttk.Style(self.root)
@@ -676,7 +869,8 @@ class ForgeAssetConverterApp:
         style.map('TNotebook.Tab', background=[('selected', COLORS['gold_bg'])],
                   foreground=[('selected', COLORS['gold'])])
         style.configure('Treeview', background=COLORS['input'], fieldbackground=COLORS['input'],
-                        foreground=COLORS['ink'], bordercolor=COLORS['line'], rowheight=24)
+                        foreground=COLORS['ink'], bordercolor=COLORS['line'],
+                        rowheight=self.layout_metrics['rowHeight'])
         style.configure('Treeview.Heading', background=COLORS['panel_alt'], foreground=COLORS['gold'],
                         bordercolor=COLORS['line'], font=('Segoe UI', 8, 'bold'))
         style.map('Treeview', background=[('selected', COLORS['gold_bg'])],
@@ -692,8 +886,8 @@ class ForgeAssetConverterApp:
         ttk = self.ttk
 
         # Header
-        header = tk.Frame(self.root, bg=COLORS['panel'], height=56, highlightthickness=1,
-                          highlightbackground=COLORS['line'])
+        header = tk.Frame(self.root, bg=COLORS['panel'], height=self.layout_metrics['headerHeight'],
+                          highlightthickness=1, highlightbackground=COLORS['line'])
         header.pack(fill='x', side='top')
         header.pack_propagate(False)
 
@@ -703,7 +897,7 @@ class ForgeAssetConverterApp:
                  font=('Georgia', 16, 'bold')).pack(side='left', padx=(0, 8))
         tk.Label(brand_wrap, text=APP_TITLE, bg=COLORS['panel'], fg=COLORS['gold_title'],
                  font=('Georgia', 14, 'bold')).pack(side='left')
-        tk.Label(brand_wrap, text='  ·  WorldForge R3.1d.1', bg=COLORS['panel'], fg=COLORS['muted'],
+        tk.Label(brand_wrap, text='  ·  WorldForge R3.1e', bg=COLORS['panel'], fg=COLORS['muted'],
                  font=('Segoe UI', 9)).pack(side='left', pady=(3, 0))
 
         blender_wrap = tk.Frame(header, bg=COLORS['panel'])
@@ -717,8 +911,8 @@ class ForgeAssetConverterApp:
         # Main split body
         body = ttk.Frame(self.root, style='Canvas.TFrame')
         body.pack(fill='both', expand=True, padx=12, pady=10)
-        body.columnconfigure(0, weight=5, minsize=470)
-        body.columnconfigure(1, weight=6, minsize=470)
+        body.columnconfigure(0, weight=5, minsize=self.layout_metrics['leftMin'])
+        body.columnconfigure(1, weight=6, minsize=self.layout_metrics['rightMin'])
         body.rowconfigure(0, weight=1)
 
         # Left column with vertical scrollbar for smaller displays
@@ -736,7 +930,9 @@ class ForgeAssetConverterApp:
         left = ttk.Frame(self.left_canvas, style='Canvas.TFrame')
         self.left_window = self.left_canvas.create_window((0, 0), window=left, anchor='nw')
         left.bind('<Configure>', lambda _e: self.left_canvas.configure(scrollregion=self.left_canvas.bbox('all')))
-        self.left_canvas.bind('<Configure>', lambda e: self.left_canvas.itemconfigure(self.left_window, width=e.width))
+        self.left_canvas.bind('<Configure>', self._on_left_canvas_resize)
+        self.left_canvas.bind('<Enter>', lambda _e: self.root.bind_all('<MouseWheel>', self._on_left_mousewheel))
+        self.left_canvas.bind('<Leave>', lambda _e: self.root.unbind_all('<MouseWheel>'))
 
         # 1. Output mode
         mode_card = ttk.LabelFrame(left, text='1. Modo de saída', style='Card.TLabelframe', padding=10)
@@ -866,7 +1062,7 @@ class ForgeAssetConverterApp:
             textvariable=self.var_license_banner,
             bg=COLORS['panel'],
             fg=COLORS['muted'],
-            wraplength=440,
+            wraplength=max(240, self.layout_metrics['leftMin'] - 36),
             justify='left',
             font=('Segoe UI', 8),
         )
@@ -1027,8 +1223,8 @@ class ForgeAssetConverterApp:
         self.notebook.add(tab_log, text='Avisos e Log')
 
         # Footer
-        footer = tk.Frame(self.root, bg=COLORS['panel'], height=28, highlightthickness=1,
-                          highlightbackground=COLORS['line'])
+        footer = tk.Frame(self.root, bg=COLORS['panel'], height=self.layout_metrics['footerHeight'],
+                          highlightthickness=1, highlightbackground=COLORS['line'])
         footer.pack(fill='x', side='bottom')
         footer.pack_propagate(False)
         tk.Label(
@@ -1038,6 +1234,22 @@ class ForgeAssetConverterApp:
             fg=COLORS['muted'],
             font=('Segoe UI', 8),
         ).pack(side='left', padx=14)
+
+    def _on_left_canvas_resize(self, event):
+        self.left_canvas.itemconfigure(self.left_window, width=event.width)
+        wrap = max(220, event.width - 36)
+        if hasattr(self, 'lbl_lic_banner'):
+            self.lbl_lic_banner.configure(wraplength=wrap)
+
+    def _on_left_mousewheel(self, event):
+        bbox = self.left_canvas.bbox('all')
+        if not bbox:
+            return
+        content_h = bbox[3] - bbox[1]
+        if content_h <= self.left_canvas.winfo_height():
+            return
+        step = -1 if event.delta > 0 else 1
+        self.left_canvas.yview_scroll(step * 2, 'units')
 
     def _bind_events(self):
         self.cmb_category.bind('<<ComboboxSelected>>', self._on_category_changed)
@@ -1655,16 +1867,24 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(info, indent=2, ensure_ascii=False))
         return 0 if (info['tkinter'] and info['prepareScript'] and info['blenderWorker'] and info['blender']) else 1
 
+    enable_windows_dpi_awareness()
     import tkinter as tk
     root = tk.Tk()
     app = ForgeAssetConverterApp(root)
     if args.smoke_ui:
         root.update_idletasks()
         root.update()
-        # Verify title and key widgets are alive
+        # Verify title, defaults, maximized state on Windows, and manual resize support
         assert root.title() == APP_TITLE
         assert app.var_optimize_dense.get() is False
         assert app.var_use_cache.get() is True
+        if os.name == 'nt':
+            assert root.state() == 'zoomed', f'Esperava janela maximizada no Windows, obteve {root.state()}'
+            root.state('normal')
+            root.update_idletasks()
+            root.geometry(f'{app.layout_metrics["minW"]}x{app.layout_metrics["minH"]}')
+            root.update_idletasks()
+            assert root.winfo_width() >= app.layout_metrics['minW'] - 8
         root.destroy()
         print('SMOKE_UI_OK')
         return 0

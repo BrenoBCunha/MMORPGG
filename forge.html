@@ -169,7 +169,7 @@
       <div class="legend"><span>Início</span><span>Rampa</span></div>
     </section>
   </aside>
-  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R3.1c</b></footer>
+  <footer><span id="material">Terreno</span><i></i><span id="coords">X —　 Z —</span><span id="alt">Altitude —</span><span id="walk"></span><b>WORLD FORGE　/　M2.7.3e-R3.1e</b></footer>
   <dialog id="importTexture">
     <form>
       <strong>Importar textura</strong>
@@ -218,6 +218,12 @@
       <input id="libraryFile" type="file" accept=".json" hidden>
       <input id="modelSearch" type="search" placeholder="Pesquisar modelos">
     </div>
+    <div class="libraryBar">
+      <select id="modelLibraryFilter" aria-label="Filtrar por biblioteca"></select>
+      <button type="button" id="newLibrary">Nova biblioteca</button>
+      <button type="button" id="renameLibrary" disabled>Renomear</button>
+      <button type="button" id="removeLibrary" disabled>Remover biblioteca</button>
+    </div>
     <div class="modelGrid">
       <section id="modelList"></section>
       <form id="modelEdit" hidden>
@@ -232,6 +238,15 @@
         <label>Licença<input name="license" maxlength="160"></label>
         <label><input type="checkbox" name="decorative"> Decorativo</label>
         <label><input type="checkbox" name="share"> Redistribuição autorizada</label>
+        <fieldset id="modelLibrariesBox">
+          <legend>Bibliotecas desta categoria</legend>
+          <div id="modelLibraryChecks"></div>
+          <div id="modelTransferRow" hidden>
+            <select id="transferLibrary" aria-label="Transferir para biblioteca"></select>
+            <button type="button" id="transferModelBtn">Transferir</button>
+          </div>
+          <small id="modelLibraryHint">Marque uma ou mais bibliotecas para atribuir sem duplicar o GLB.</small>
+        </fieldset>
         <span id="modelSize"></span>
         <button>Aplicar</button><button type="button" id="removeModel">Remover</button>
       </form>

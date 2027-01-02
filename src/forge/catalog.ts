@@ -1,4 +1,5 @@
 import village from '../data/regions/village.json' with { type: 'json' };
+import {librariesForSection,librariesOfModel,UNASSIGNED_SUBGROUP} from './model-libraries.ts';
 
 export const cliffs = [
   ['a','Rock 030'], ['c','Rock Face'], ['027','Rock 027'], ['058','Rock 058'],
@@ -171,6 +172,39 @@ export const catalog = [
 export type CatalogItem = typeof catalog[number];
 export const published = new Map(catalog.map(item => [item.id, item]));
 export const vegetationCatalog = catalog.filter(item => item.section === 'tree');
+export type CatalogBucket={
+  key:string;
+  label:string;
+  items:CatalogItem[];
+  libraryId?:string;
+};
+export function catalogBuckets(section:Section):CatalogBucket[]{
+  const buckets:CatalogBucket[]=[];
+  const byBuiltin=new Map<string,CatalogBucket>();
+  for(const item of catalog){
+    if(item.section!==section || item.id.startsWith('glb-')) continue;
+    let bucket=byBuiltin.get(item.subgroup);
+    if(!bucket){
+      bucket={key:'builtin:'+item.subgroup,label:item.subgroup,items:[]};
+      byBuiltin.set(item.subgroup,bucket);
+      buckets.push(bucket);
+    }
+    bucket.items.push(item);
+  }
+  if(section==='prop' || section==='rock'){
+    for(const lib of librariesForSection(section)){
+      const items=lib.modelIds
+        .map(id=>published.get(id))
+        .filter((item):item is CatalogItem=>Boolean(item && item.section===section));
+      if(items.length) buckets.push({key:'lib:'+lib.id,label:lib.name,items,libraryId:lib.id});
+    }
+    const unassigned=catalog.filter(
+      item=>item.section===section && item.id.startsWith('glb-') && librariesOfModel(item.id,section).length===0,
+    );
+    if(unassigned.length) buckets.push({key:'unassigned',label:UNASSIGNED_SUBGROUP,items:unassigned});
+  }
+  return buckets;
+}
 export function subgroupsOf(section: Section) {
-  return [...new Set(catalog.filter(item => item.section === section).map(item => item.subgroup))];
+  return catalogBuckets(section).map(b=>b.label);
 }

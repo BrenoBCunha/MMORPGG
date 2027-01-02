@@ -1,5 +1,6 @@
 import {assets,catalog,publish,published} from './catalog.ts';
 import {inspectGlb,requireModel} from './glb.ts';
+import {removeModelFromLibraries,UNASSIGNED_SUBGROUP} from './model-libraries.ts';
 
 export type LicenseScope='cc0'|'project'|'private'|'pending';
 export type Metadata={
@@ -78,23 +79,26 @@ export async function readModel(bytes:ArrayBuffer,name:string,section:Metadata['
   const size=await measure(bytes);
   return {id:'glb-'+await digest(bytes),bytes,meta,size,restricted};
 }
-export function unregister(id:string){
+export function unregister(id:string,preserveLibraries=false){
   if(!models.delete(id)) return;
   catalog.splice(catalog.findIndex(c=>c.id===id),1);
   published.delete(id);
   assets.delete(id);
+  if(!preserveLibraries) removeModelFromLibraries(id);
 }
 export function register(model:CustomModel){
   const {id,size,meta}=model;
   const {section,name,origin,author,license,factor}=meta;
   const xyz=size.map(n=>n*factor);
   requireModel(Math.max(...xyz)<=128 && Math.min(...xyz)>0,'Dimensões fora dos limites de 0 a 128 m.');
-  unregister(id);
+  const existingIndex=catalog.findIndex(c=>c.id===id);
+  removeModelFromLibraries(id,section);
   models.set(id,model);
   assets.set(id,{id,file:id+'.glb',category:section,rotation:'free',pivot:[0,0,0],xyz,boxes:[[0,0,xyz[0]!,xyz[2]!]]});
-  const item=publish(id,{name,section,origin,author,license,species:id,subgroup:'Personalizados',render:'3D',sink:0,preview:'3D',shadow:'Malha',ao:'Contato'});
+  const item=publish(id,{name,section,origin,author,license,species:id,subgroup:UNASSIGNED_SUBGROUP,render:'3D',sink:0,preview:'3D',shadow:'Malha',ao:'Contato'});
   item.orientation=meta.yaw*Math.PI/180;
-  catalog.push(item);
+  if(existingIndex>=0) catalog[existingIndex]=item;
+  else catalog.push(item);
   published.set(id,item);
 }
 export function defaults(id:string){

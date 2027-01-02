@@ -1,5 +1,9 @@
 import {snapshot} from './library.ts';
 import {digest,metadata,models,readModel,register,resolveScope,unregister,usedModels,type CustomModel,type LicenseScope,type Metadata} from './models.ts';
+import {
+  cloneLibraries,mergeImportedOrganization,replaceLibraries,serializeLibraries,
+  validateStoredLibraries,type ModelLibrary,
+} from './model-libraries.ts';
 import {inspectGlb,limit,requireModel} from './glb.ts';
 import {compileRegion,serializeRegion,type ForgeSource} from './region.ts';
 
@@ -8,6 +12,7 @@ const format='world-forge-glb-v1';
 export type Archive={
   format:typeof format;entries:Entry[];blocks:Record<string,string>;map?:ForgeSource;
   scope?:LicenseScope;library?:{id:string;name:string;part:number;parts:number};
+  libraries?:ModelLibrary[];
 };
 const maxLibrary=96*1024*1024;
 const key=/^[a-f0-9]{64}$/;
@@ -56,9 +61,21 @@ async function pack(items:CustomModel[],storage:boolean,allowProject=false){
   }
   return archive;
 }
-export async function portable(items:CustomModel[],source?:ForgeSource){
+export async function portable(
+  items:CustomModel[],
+  source?:ForgeSource,
+  options?:{libraries?:ModelLibrary[];singleLibrary?:{id:string;name:string}},
+){
   const archive=await pack(items,false,Boolean(source));
   if(source) archive.map=JSON.parse(serializeRegion(source));
+  else if(options){
+    const exportedIds=new Set(archive.entries.map(e=>e.id));
+    if(options.singleLibrary){
+      archive.library={id:options.singleLibrary.id,name:options.singleLibrary.name,part:1,parts:1};
+    }
+    const libs=options.libraries?serializeLibraries(options.libraries,exportedIds,false):[];
+    if(libs.length) archive.libraries=libs;
+  }
   return archive;
 }
 export function portableMap(source:ForgeSource){
@@ -122,8 +139,18 @@ async function read(archive:Archive,storage=false){
   }
   return incoming;
 }
+export function planImportedLibraries(archive:Archive,fallbackName?:string,current?:ModelLibrary[]){
+  const incomingLibs=validateStoredLibraries(archive.libraries);
+  const entries=archive.entries.map(({id,meta})=>({id,section:meta.section}));
+  return mergeImportedOrganization(current??cloneLibraries(),entries,{
+    libraryMeta:archive.library,
+    libraries:incomingLibs.length?incomingLibs:undefined,
+    fallbackName,
+  });
+}
 export async function importLibrary(archive:Archive){
   requireModel(!archive.map,'Use Abrir para mapas portáteis.');
+  validateStoredLibraries(archive.libraries);
   return read(archive);
 }
 export async function openPackage(text:string,incoming:CustomModel[]){
@@ -150,15 +177,37 @@ export async function openPackage(text:string,incoming:CustomModel[]){
 let writable=false;
 export async function restoreModels(){
   const library=await snapshot<Archive>('world-forge-models');
-  if(library) for(const item of await read(library,true)) register(item);
+  if(library){
+    const storedLibraries=validateStoredLibraries(library.libraries);
+    for(const item of await read(library,true)) register(item);
+    const validIds=new Set(models.keys());
+    const cleaned=storedLibraries.map(lib=>({
+      ...lib,
+      modelIds:lib.modelIds.filter(id=>validIds.has(id) && models.get(id)?.meta.section===lib.section),
+    }));
+    replaceLibraries(cleaned);
+  }
   writable=true;
 }
-export async function storeModels(next:CustomModel[],remove?:string){
+export async function storeModels(next:CustomModel[],remove?:string,nextLibraries?:ModelLibrary[]){
   requireModel(writable,'A biblioteca local não pôde ser lida. Recarregue antes de salvar.');
   const state=new Map(models);
   if(remove) state.delete(remove);
   for(const model of next) state.set(model.id,model);
-  await snapshot('world-forge-models',await pack([...state.values()],true));
+  const archive=await pack([...state.values()],true);
+  const validIds=new Set(state.keys());
+  const rawLibs=nextLibraries??cloneLibraries();
+  const libs=serializeLibraries(
+    rawLibs.map(lib=>({
+      ...lib,
+      modelIds:lib.modelIds.filter(id=>validIds.has(id) && state.get(id)?.meta.section===lib.section),
+    })),
+    validIds,
+    true,
+  );
+  if(libs.length) archive.libraries=libs;
+  await snapshot('world-forge-models',archive);
+  if(nextLibraries!==undefined) replaceLibraries(libs);
 }
 export function download(archive:Archive,name:string){
   const a=document.createElement('a');

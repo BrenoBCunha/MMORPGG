@@ -208,7 +208,7 @@ async function replace(read:()=>Promise<CompiledRegion>,incoming:CustomModel[]=[
     editor=new Editor(next);
     if(incoming.length){
       delete el('choicesAsset').dataset.key;
-      delete el('filterSubgroup').dataset.section;
+      delete el('filterSubgroup').dataset.sig;
     }
     if(!thumbnails.grass) {
       Object.assign(thumbnails,await view.previews());

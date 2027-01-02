@@ -116,6 +116,14 @@ def browser(temp):
                     h.update(block)
                 if model['id']!='glb-'+h.hexdigest():
                     raise ValueError('GLB inválido')
+            if 'libraries' in value:
+                libs=value['libraries']
+                if not isinstance(libs,list) or not all(
+                    isinstance(l,dict) and isinstance(l.get('id'),str) and isinstance(l.get('name'),str)
+                    and l.get('section') in ('prop','rock') and isinstance(l.get('modelIds'),list)
+                    for l in libs
+                ):
+                    raise ValueError('Metadados de bibliotecas inválidos')
         path=temp/'WorldForge'/origin.parents[2].name/origin.name/(name+'.json')
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')),'utf8')

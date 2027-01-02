@@ -166,14 +166,23 @@ dialog strong{display:block;margin-bottom:20px}
 #forest{width:100%;margin:10px 0 5px;font-size:12px}
 #brushStatus{color:var(--gold)}
 
-#modelLibrary{width:min(780px,94vw);max-height:92vh;overflow:auto}
-.modelBar,#modelEdit label,#modelList button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.modelBar input{flex:1;min-width:150px}
+#modelLibrary{width:min(820px,95vw);max-height:92vh;overflow:auto}
+.modelBar,.libraryBar,#modelEdit label,#modelList button,#modelTransferRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.modelBar input,.libraryBar select,#modelTransferRow select{flex:1;min-width:150px;margin:0}
+.libraryBar{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.libraryBar button,#modelTransferRow button{border-color:var(--line);padding:7px 10px;font-size:12px}
 .modelGrid,#modelEdit{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.modelGrid{margin:14px 0;grid-template-columns:minmax(165px,1fr) 2fr}
+.modelGrid{margin:14px 0;grid-template-columns:minmax(185px,1fr) 2fr}
 #modelEdit label{font-size:12px;align-content:start}
 #modelEdit input:not([type=checkbox]),#modelEdit select{width:100%;margin:0}
-#modelList{max-height:370px;overflow:auto}
+#modelLibrariesBox{grid-column:1/-1;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:2px 0;background:#14191f}
+#modelLibrariesBox legend{font-size:11px;color:var(--gold);padding:0 5px;letter-spacing:.4px}
+#modelLibraryChecks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 6px}
+#modelLibraryChecks label{display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer}
+#modelLibraryChecks input[type=checkbox]{width:15px;height:15px;margin:0}
+#modelTransferRow{margin:6px 0 4px}
+#modelLibraryHint{display:block;color:var(--muted);font-size:11px}
+#modelList{max-height:400px;overflow:auto}
 #modelList button{white-space:normal;width:100%;margin-bottom:4px;overflow-wrap:anywhere;text-align:left}
 #modelList img{width:54px;height:54px}
 #modelStatus{display:block;color:var(--gold);margin:10px 0;overflow-wrap:anywhere}
