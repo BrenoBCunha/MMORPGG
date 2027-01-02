@@ -9,7 +9,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4ee758d6`
+- Built from commit: `ee3006a3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -321,7 +321,7 @@ Nodes (3): corridors(), available(), nearby()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `three` connect `Community 12` to `Community 0`, `Community 2`, `Community 3`, `Community 6`, `Community 16`, `Community 18`, `Community 20`, `Community 21`, `Community 24`, `Community 39`, `Community 40`, `Community 42`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `createPinavia()` (e.g. with `draw()` and `init()`) actually correct?**
   _`createPinavia()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Community 0` be split into smaller, more focused modules?**
