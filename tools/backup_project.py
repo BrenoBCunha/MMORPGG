@@ -65,7 +65,7 @@ def sources(extra):
     for folder in [HOME/'Downloads',HOME/'Documents',HOME/'Desktop']:
         if folder.is_dir():
             for file in folder.iterdir():
-                if file.is_file() and (file.suffix.lower() in ('.glb','.blend','.gltf') or
+                if file.is_file() and file.suffix.lower() in ('.json','.jpg','.png','.zip','.rar','.7z','.blend','.glb','.gltf','.fbx','.obj','.pdf','.webp','.txt') and (file.suffix.lower() in ('.glb','.blend','.gltf') or
                     re.search(r'grass00|mmorpg|forge|pinavia|animpic|medieval|rocks?|props?',file.name,re.I)):
                     yield file,mirror(file)
                 elif file.suffix.lower()=='.json' and file.stat().st_size<=160*1024**2:
@@ -238,6 +238,13 @@ def backup(args):
                     dest=alias/relative
                 plan[str(dest)]=f
         plan['incremental\\history.bundle']=source
+        # Biblioteca lógica de materiais do procedimento de 31/12, se já presente.
+        materials=base/'WorldForge-Pages.json'
+        if materials.is_file():
+            data=json.loads(materials.read_text('utf-8-sig'))
+            if not isinstance(data.get('items'),list) or 'config' not in data:
+                raise ValueError('Biblioteca anterior de materiais inválida')
+            plan[materials.name]=materials
         rows=[]
         changes=[]
         for i,(rel,f) in enumerate(sorted(plan.items())):

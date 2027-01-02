@@ -124,7 +124,7 @@ try {
     if ($Install -and !$codex -and $npm -and !(Test-Path $cli)) {
         $null=Invoke-SetupStep $npm @('install','--prefix',"$env:LOCALAPPDATA\MMORPGG-CLI",'@openai/codex') 'Codex CLI (local)'
     }
-    $null=Check-Program Antigravity.exe '' '\d' @("$apps\Antigravity\Antigravity.exe","$pf\Antigravity\Antigravity.exe") 'antigravity.google/download'
+    $null=Check-Program Antigravity.exe Google.Antigravity '\d' @("$apps\Antigravity\Antigravity.exe","$pf\Antigravity\Antigravity.exe") 'antigravity.google/download'
     $null=Check-Program Obsidian.exe Obsidian.Obsidian '\d' @("$apps\Obsidian\Obsidian.exe","$pf\Obsidian\Obsidian.exe") 'obsidian.md/download'
     $null=Check-Program gh.exe GitHub.cli 'gh version' @("$pf\GitHub CLI\gh.exe") 'GitHub CLI'
     $null=Check-Program 7z.exe 7zip.7zip '7-Zip' @("$pf\7-Zip\7z.exe") '7-Zip'
