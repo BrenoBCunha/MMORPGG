@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 01/01/2027 a partir do código, dos ensaios e da homologação do autor.
+Atualizado em 02/01/2027. Consulte [[Migracao_Windows]] para recuperar o ambiente, conferir alterações locais e retomar a homologação da R3.1c.
 
 - Manutenção preventiva do World Forge. [[M2.7.2-R2.2]] inclui 12 texturas CC0 recuperadas.
 - Integração do Antigravity validada após reconstrução do ambiente (descoberta nativa de `AGENTS.md` e das 10 skills em `.agents/skills/`, política compartilhada de delegação C1–C5 e continuidade multiagente em `AGENTS.md`; ver [[SKILLS]]).

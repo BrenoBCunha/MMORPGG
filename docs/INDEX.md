@@ -2,6 +2,7 @@
 
 Ponto de entrada do vault Obsidian e de agentes. As notas abaixo são os documentos canônicos; não crie cópias de seu conteúdo.
 
+- [[Migracao_Windows]] — backup privado incremental, bibliotecas do World Forge e recuperação do ambiente.
 - [[STATUS]] — estado atual do protótipo e próxima etapa.
 - [[GDD_v0.1]] — visão, mundo, combate, progressão, direção artística e escopo (seções 1–10).
 - [[Plano_Tecnico_v0.1]] — stack, arquitetura, regras técnicas, roadmap, testes e registros M2 (seções 2–8).
