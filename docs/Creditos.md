@@ -22,6 +22,8 @@ As nove primeiras são da [Poly Haven](https://polyhaven.com/license). As três 
 Amostras estáticas do World Forge em [[M2.7.3e-R3.1]]
 
 - **RG Poly, Small Props Pack** — CC0 confirmada pelo autor do MMORPG. Saco e balde com geometria original, pivô na base e atlas incorporado reduzido para 256 px. Redistribuição permitida.
+- **Agent On Air, 100 Stylized Low-Poly Rocks** — CC0 1.0 (`Rocks_100/README.txt`). Amostra `Rock_001` preparada via [[M2.7.3e-R3.1c]] na região demonstrativa `biblioteca-273e-r31c.json`.
+- **MistyStormRain, Low Poly Rock Sampler** — CC0 (`Rock_Sampler/LICENSE.txt`). Amostra `Rock_Boulder_M_02` preparada via [[M2.7.3e-R3.1c]] na região demonstrativa `biblioteca-273e-r31c.json`.
 - **Animpic Studio, POLY Medieval Camp** — comentário público do criador permite uso comercial, conforme evidência informada pelo autor do MMORPG. Uso no desenvolvimento autorizado pelo autor do projeto. A redistribuição pública permanece pendente. Barril, caixa, texturas e fontes restritos ao ambiente privado, excluídos do Git e do Pages.
 
 Modelos 3D otimizados do World Forge em `public/forge/props/` ([[M2.7.3e-R2]], texturas 256 × 256):

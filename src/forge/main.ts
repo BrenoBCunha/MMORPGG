@@ -576,6 +576,11 @@ function setup() {
   };
   button('vale').onclick=()=>{ dialog('load').close(); void replace(example); };
   button('diagonals').onclick=()=>{ dialog('load').close(); void replace(()=>example('rampas-r33')); };
+  button('demoPipeline').onclick=()=>{
+    dialog('load').close();
+    const incoming:CustomModel[]=[];
+    void replace(()=>example('biblioteca-273e-r31c',incoming),incoming);
+  };
   button('demoModels').onclick=()=>{
     dialog('load').close();
     const incoming:CustomModel[]=[];
