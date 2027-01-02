@@ -1,11 +1,14 @@
 import {snapshot} from './library.ts';
-import {digest,metadata,models,readModel,register,unregister,usedModels,type CustomModel,type Metadata} from './models.ts';
+import {digest,metadata,models,readModel,register,resolveScope,unregister,usedModels,type CustomModel,type LicenseScope,type Metadata} from './models.ts';
 import {inspectGlb,limit,requireModel} from './glb.ts';
 import {compileRegion,serializeRegion,type ForgeSource} from './region.ts';
 
 type Entry={id:string;meta:Metadata;parts:string[]};
 const format='world-forge-glb-v1';
-export type Archive={format:typeof format;entries:Entry[];blocks:Record<string,string>;map?:ForgeSource};
+export type Archive={
+  format:typeof format;entries:Entry[];blocks:Record<string,string>;map?:ForgeSource;
+  scope?:LicenseScope;library?:{id:string;name:string;part:number;parts:number};
+};
 const maxLibrary=96*1024*1024;
 const key=/^[a-f0-9]{64}$/;
 
@@ -24,15 +27,20 @@ function decode(value:string){
 }
 
 // A ordem dos segmentos preserva o GLB byte a byte. Atlas iguais compartilham uma chave.
-async function pack(items:CustomModel[],storage:boolean){
+async function pack(items:CustomModel[],storage:boolean,allowProject=false){
   const archive:Archive={format,entries:[],blocks:{}};
   const unique=new Map(items.map(m=>[m.id,m]));
   requireModel(unique.size<=128 && [...unique.values()].reduce((n,m)=>n+m.bytes.byteLength,0)<=maxLibrary,
     'Limite da biblioteca de 128 modelos ou 96 MiB.');
   for(const {id,bytes,meta,restricted} of unique.values()){
     const {ranges,copyright}=inspectGlb(bytes);
-    requireModel(storage || (meta.share && !restricted && !/animpic|private only/i.test(copyright)),
-      'Exportação bloqueada por licença de '+meta.name+'. Salve o JSON de referências para uso privado.');
+    const scope=resolveScope(meta,copyright,restricted);
+    const okStandalone=scope==='cc0' && meta.share && !restricted;
+    const okProject=allowProject && scope==='project' && Boolean(meta.author.trim() && meta.origin.trim() && meta.license.trim());
+    requireModel(storage || okStandalone || okProject,
+      scope==='project'
+        ?'Exportação como biblioteca independente bloqueada pela licença de '+meta.name+'. Use mapa do projeto MMORPG ou biblioteca local.'
+        :'Exportação bloqueada por licença de '+meta.name+'. Salve o JSON de referências para uso privado.');
     const entry={id,meta:metadata(meta,restricted),parts:[] as string[]};
     let from=0;
     for(const {offset,length} of [...ranges,{offset:bytes.byteLength,length:0}]){
@@ -49,7 +57,7 @@ async function pack(items:CustomModel[],storage:boolean){
   return archive;
 }
 export async function portable(items:CustomModel[],source?:ForgeSource){
-  const archive=await pack(items,false);
+  const archive=await pack(items,false,Boolean(source));
   if(source) archive.map=JSON.parse(serializeRegion(source));
   return archive;
 }
@@ -96,14 +104,19 @@ async function read(archive:Archive,storage=false){
   const bytes=await unpack(archive);
   const incoming:CustomModel[]=[];
   for(const {id,meta} of archive.entries){
-    requireModel(storage || meta.share,'Pacote sem autorização de redistribuição.');
+    const raw=bytes.get(id)!;
+    const {copyright}=inspectGlb(raw);
+    const scope=resolveScope(meta,copyright,false);
+    const allowed=storage || (scope==='cc0' && meta.share) ||
+      (scope==='project' && Boolean(meta.author.trim() && meta.origin.trim() && meta.license.trim()));
+    requireModel(allowed,'Pacote sem autorização de redistribuição ou integração ao projeto.');
     const local=models.get(id);
     if(local){
       requireModel(local.meta.section===meta.section && local.meta.factor===meta.factor,
         'Categoria ou escala local conflitante em '+local.meta.name+'. Confira a biblioteca antes de abrir.');
       continue;
     }
-    const model=await readModel(bytes.get(id)!,meta.name,meta.section,meta);
+    const model=await readModel(raw,meta.name,meta.section,meta);
     requireModel(Math.max(...model.size)*meta.factor<=128);
     incoming.push(model);
   }

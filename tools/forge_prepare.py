@@ -26,11 +26,21 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unicodedata
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 FORMAT_ID = 'world-forge-glb-v1'
+LICENSE_POLICY_VERSION = 2
+LICENSE_SCOPES = ('cc0', 'project', 'private', 'pending')
+SCOPE_RANK = {'cc0': 0, 'project': 1, 'private': 2, 'pending': 3}
+ANIMPIC_MEDIEVAL_CAMP_URL = 'https://animpicstudio.itch.io/poly-medieval-camp-unity-unreal-godot-blender'
+ANIMPIC_LICENSE_URL = 'https://animpic.store/license/'
+ANIMPIC_MEDIEVAL_CAMP_COPYRIGHT = (
+    'Animpic Studio - POLY Medieval Camp (MMORPG project only; no standalone redistribution; '
+    'excluded from repo license; https://animpicstudio.itch.io/poly-medieval-camp-unity-unreal-godot-blender)'
+)
 MAX_GLB_BYTES = 16 * 1024 * 1024
 MAX_LIBRARY_MODELS = 128
 MAX_LIBRARY_BYTES = 96 * 1024 * 1024
@@ -52,7 +62,16 @@ ALLOWED_EXTENSIONS = {
     'KHR_materials_ior',
 }
 FORBIDDEN_KEYS = {'__proto__', 'prototype', 'constructor', 'uri', 'sparse', 'skin', 'weights', 'targets', 'camera'}
-PRIVATE_PATTERN = re.compile(r'animpic|private only|pendente', re.IGNORECASE)
+PRIVATE_ONLY_PATTERN = re.compile(r'private only|apenas desenvolvimento privado|uso privado|paid pack', re.IGNORECASE)
+PENDING_PATTERN = re.compile(r'\bpendente\b|\bpending\b', re.IGNORECASE)
+ANIMPIC_PATTERN = re.compile(r'\banimpic\b', re.IGNORECASE)
+MEDIEVAL_CAMP_PATTERN = re.compile(r'medieval[\s_-]*camp', re.IGNORECASE)
+PROJECT_ONLY_PATTERN = re.compile(
+    r'mmorpg project only|no standalone redistribution|integra[cç][aã]o ao mmorpg|autoriza[cç][aã]o.*mmorpg',
+    re.IGNORECASE,
+)
+PRIVATE_PATTERN = re.compile(r'animpic|private only|pendente|pending|uso privado|paid pack', re.IGNORECASE)
+GLB_ID_PATTERN = re.compile(r'^glb-[a-f0-9]{64}$')
 SUPPORTED_INPUT_EXTS = {'.blend', '.glb', '.gltf', '.fbx', '.obj', '.zip'}
 
 PROFILES = {
@@ -292,11 +311,120 @@ def inspect_glb_r31(raw: bytes) -> dict:
     }
 
 
-def is_restricted_entry(author: str, origin: str, license_str: str, copyright_str: str, private_flag: bool) -> bool:
+def strictest_scope(*scopes: str) -> str:
+    valid = [s for s in scopes if s in SCOPE_RANK]
+    if not valid:
+        return 'pending'
+    return max(valid, key=lambda s: SCOPE_RANK[s])
+
+
+def classify_license_policy(
+    author: str,
+    origin: str,
+    license_str: str,
+    copyright_str: str = '',
+    source_hint: str = '',
+    requested_scope: str | None = None,
+    private_flag: bool = False,
+) -> dict:
+    """Classify resource into 4 license scopes:
+      A. 'cc0'     — CC0 / standalone redistribution authorized
+      B. 'project' — Licensed for MMORPG integration/repo, NO standalone redistribution (e.g. Animpic Medieval Camp free pack)
+      C. 'private' — Private development only (e.g. Animpic paid packs, legacy 'private only')
+      D. 'pending' — Pending license confirmation (e.g. Cosmo, ShareTextures)
+    """
     if private_flag:
-        return True
-    combined = f'{author} {origin} {license_str} {copyright_str}'
-    return bool(PRIVATE_PATTERN.search(combined))
+        return {
+            'scope': 'private',
+            'maxAllowedScope': 'private',
+            'allowStandaloneLibrary': False,
+            'allowProjectLibrary': False,
+            'animpicMedievalCamp': False,
+            'reason': 'Marcado explicitamente como uso privado.',
+        }
+
+    meta_text = f'{author} {origin} {license_str}'
+    all_text = f'{meta_text} {copyright_str} {source_hint}'
+
+    if PRIVATE_ONLY_PATTERN.search(meta_text) or PRIVATE_ONLY_PATTERN.search(copyright_str):
+        return {
+            'scope': 'private',
+            'maxAllowedScope': 'private',
+            'allowStandaloneLibrary': False,
+            'allowProjectLibrary': False,
+            'animpicMedievalCamp': False,
+            'reason': 'Recurso restrito ao desenvolvimento privado.',
+        }
+
+    if PENDING_PATTERN.search(meta_text) or PENDING_PATTERN.search(copyright_str):
+        return {
+            'scope': 'pending',
+            'maxAllowedScope': 'pending',
+            'allowStandaloneLibrary': False,
+            'allowProjectLibrary': False,
+            'animpicMedievalCamp': False,
+            'reason': 'Licença pendente de confirmação.',
+        }
+
+    is_animpic = bool(ANIMPIC_PATTERN.search(all_text))
+    is_medieval_camp = is_animpic and bool(MEDIEVAL_CAMP_PATTERN.search(all_text))
+    if is_animpic and not is_medieval_camp:
+        return {
+            'scope': 'private',
+            'maxAllowedScope': 'private',
+            'allowStandaloneLibrary': False,
+            'allowProjectLibrary': False,
+            'animpicMedievalCamp': False,
+            'reason': 'Outros pacotes Animpic (incluindo pacotes pagos) permanecem restritos ao desenvolvimento privado.',
+        }
+
+    if is_medieval_camp or PROJECT_ONLY_PATTERN.search(meta_text) or PROJECT_ONLY_PATTERN.search(copyright_str):
+        max_scope = 'project'
+        eff_scope = requested_scope if requested_scope in ('project', 'private', 'pending') else 'project'
+        return {
+            'scope': eff_scope,
+            'maxAllowedScope': max_scope,
+            'allowStandaloneLibrary': False,
+            'allowProjectLibrary': eff_scope == 'project',
+            'animpicMedievalCamp': is_medieval_camp,
+            'reason': (
+                'Animpic Studio (POLY Medieval Camp gratuito): autorizado para integração ao MMORPG e repositório '
+                'do projeto; redistribuição independente bloqueada (não CC0).'
+                if is_medieval_camp
+                else 'Licenciado apenas para integração ao MMORPG; redistribuição independente bloqueada.'
+            ),
+        }
+
+    # Unrecognized pending vendor folders when no confirmed license is provided
+    if re.search(r'\b(cosmo|sharetextures)\b', source_hint, re.IGNORECASE) and not re.search(r'\bcc0\b|\bcc[\s-]*by\b', license_str, re.IGNORECASE):
+        return {
+            'scope': 'pending',
+            'maxAllowedScope': 'pending',
+            'allowStandaloneLibrary': False,
+            'allowProjectLibrary': False,
+            'animpicMedievalCamp': False,
+            'reason': 'Pacote sem licença confirmada (pendente).',
+        }
+
+    eff_scope = requested_scope if requested_scope in LICENSE_SCOPES else 'cc0'
+    return {
+        'scope': eff_scope,
+        'maxAllowedScope': 'cc0',
+        'allowStandaloneLibrary': eff_scope == 'cc0',
+        'allowProjectLibrary': eff_scope in ('cc0', 'project'),
+        'animpicMedievalCamp': False,
+        'reason': (
+            'CC0 / redistribuição pública autorizada.'
+            if eff_scope == 'cc0'
+            else 'Permissão restringida manualmente pelo desenvolvedor.'
+        ),
+    }
+
+
+def is_restricted_entry(author: str, origin: str, license_str: str, copyright_str: str, private_flag: bool) -> bool:
+    """Return True whenever standalone public CC0 redistribution is blocked."""
+    policy = classify_license_policy(author, origin, license_str, copyright_str, private_flag=private_flag)
+    return not policy['allowStandaloneLibrary']
 
 
 def make_library_identity(library_name: str, fallback_stem: str = 'biblioteca') -> tuple[str, str]:
@@ -316,49 +444,72 @@ def pack_world_forge_library(
     library_name: str = '',
     max_models: int = MAX_LIBRARY_MODELS,
     max_bytes: int = MAX_LIBRARY_BYTES,
+    allow_project: bool = False,
 ) -> list[dict]:
-    """Pack validated shareable GLBs into one or more `world-forge-glb-v1` JSON archives.
+    """Pack validated GLBs into one or more `world-forge-glb-v1` JSON archives.
 
     Preserves exact R3.1 limits (<= 128 models / <= 96 MiB raw GLBs per archive),
-    records backward-compatible library identity metadata for future R3.1e, and blocks
-    any private or unconfirmed-license model from being exported.
+    records backward-compatible library identity metadata for future R3.1e, and enforces
+    4-tier licensing:
+      - 'cc0': always packable into shareable libraries (share=True)
+      - 'project': packable ONLY when allow_project=True (MMORPG local/project library; share=False)
+      - 'private' / 'pending': ALWAYS blocked from library packing
     """
     eff_max_models = max(1, min(int(max_models), MAX_LIBRARY_MODELS))
     eff_max_bytes = max(1, min(int(max_bytes), MAX_LIBRARY_BYTES))
 
-    shareable = []
+    packable = []
     skipped_private = []
+    included_scopes: set[str] = set()
     for item in entries:
         if not item.get('valid'):
             continue
-        meta = item['meta']
-        restricted = item.get('restricted', False)
-        if not meta.get('share') or restricted or PRIVATE_PATTERN.search(item.get('copyright', '')):
+        meta = dict(item['meta'])
+        item_copy = str(item.get('copyright', ''))
+        policy = classify_license_policy(
+            str(meta.get('author', '')),
+            str(meta.get('origin', '')),
+            str(meta.get('license', '')),
+            item_copy,
+            requested_scope=meta.get('scope') or item.get('licenseScope'),
+            private_flag=bool(item.get('restricted') and meta.get('scope') != 'project' and item.get('licenseScope') != 'project'),
+        )
+        scope = policy['scope']
+        has_credits = bool(str(meta.get('author', '')).strip() and str(meta.get('origin', '')).strip() and str(meta.get('license', '')).strip())
+        if scope == 'cc0' and meta.get('share') and has_credits:
+            meta['scope'] = 'cc0'
+            included_scopes.add('cc0')
+            packable.append({**item, 'meta': meta, '_scope': 'cc0'})
+        elif allow_project and scope == 'project' and has_credits:
+            meta['share'] = False
+            meta['scope'] = 'project'
+            included_scopes.add('project')
+            packable.append({**item, 'meta': meta, '_scope': 'project'})
+        else:
             skipped_private.append(item['name'])
-            continue
-        shareable.append(item)
 
-    if not shareable:
+    if not packable:
         return []
 
+    archive_scope = 'project' if 'project' in included_scopes else 'cc0'
     lib_id, lib_display_name = make_library_identity(library_name, out_path.stem)
 
     # Deduplicate by GLB ID before sharding so shards accurately respect model/byte caps
-    unique_shareable: list[dict] = []
+    unique_packable: list[dict] = []
     seen_before_shard: set[str] = set()
-    for item in shareable:
+    for item in packable:
         item_id = item.get('id')
         if item_id and item_id in seen_before_shard:
             continue
         if item_id:
             seen_before_shard.add(item_id)
-        unique_shareable.append(item)
+        unique_packable.append(item)
 
     # Partition into shards that strictly obey <= eff_max_models and <= eff_max_bytes
     shards: list[list[dict]] = []
     cur: list[dict] = []
     cur_bytes = 0
-    for item in unique_shareable:
+    for item in unique_packable:
         sz = item['bytes']
         if cur and (len(cur) >= eff_max_models or cur_bytes + sz > eff_max_bytes):
             if not allow_sharding:
@@ -376,6 +527,7 @@ def pack_world_forge_library(
     for shard_idx, shard_items in enumerate(shards, start=1):
         archive = {
             'format': FORMAT_ID,
+            'scope': archive_scope,
             'library': {
                 'id': lib_id,
                 'name': lib_display_name,
@@ -418,6 +570,7 @@ def pack_world_forge_library(
             'file': str(target),
             'libraryId': lib_id,
             'libraryName': lib_display_name,
+            'scope': archive_scope,
             'part': shard_idx,
             'parts': total_parts,
             'models': len(archive['entries']),
@@ -428,6 +581,120 @@ def pack_world_forge_library(
             'skippedPrivate': len(skipped_private),
         })
     return written
+
+
+def build_id_migration_map(old_models: list[dict], new_models: list[dict]) -> dict:
+    """Safely map old GLB SHA-256 IDs to new IDs when license reprocessing changes hashes.
+
+    Only maps entries whose name and triangle count match unambiguously, preventing wrong substitutions.
+    """
+    old_by_name: dict[str, dict[str, dict]] = {}
+    for m in old_models:
+        name = str(m.get('name', '')).strip()
+        oid = str(m.get('id', '')).strip()
+        if name and GLB_ID_PATTERN.match(oid):
+            old_by_name.setdefault(name, {})[oid] = m
+
+    mappings: list[dict] = []
+    skipped_ambiguous: list[dict] = []
+    for nm in new_models:
+        name = str(nm.get('name', '')).strip()
+        nid = str(nm.get('id', '')).strip()
+        if not name or not GLB_ID_PATTERN.match(nid):
+            continue
+        candidates = list(old_by_name.get(name, {}).values())
+        if not candidates:
+            continue
+        # Match by triangle count when available
+        n_tris = nm.get('triangles')
+        exact = [c for c in candidates if c.get('triangles') == n_tris] if n_tris is not None else candidates
+        if len(exact) != 1:
+            skipped_ambiguous.append({'name': name, 'newId': nid, 'candidateCount': len(exact)})
+            continue
+        oid = str(exact[0]['id'])
+        if oid != nid:
+            mappings.append({
+                'name': name,
+                'oldId': oid,
+                'newId': nid,
+                'triangles': n_tris,
+                'oldCopyright': exact[0].get('copyright', ''),
+                'newCopyright': nm.get('copyright', ''),
+            })
+
+    return {
+        'format': 'world-forge-id-migration-v1',
+        'licensePolicyVersion': LICENSE_POLICY_VERSION,
+        'count': len(mappings),
+        'mappings': mappings,
+        'idMap': {m['oldId']: m['newId'] for m in mappings},
+        'skippedAmbiguous': skipped_ambiguous,
+    }
+
+
+def migrate_map_references(
+    map_path: Path,
+    migration_data: dict,
+    out_path: Path | None = None,
+    dry_run: bool = True,
+) -> dict:
+    """Explicitly and safely migrate old glb-<sha256> references in a WorldForge JSON map."""
+    id_map_raw = migration_data.get('idMap') if isinstance(migration_data, dict) else None
+    if not isinstance(id_map_raw, dict):
+        raise ValueError('Arquivo de migração inválido: campo idMap ausente.')
+    id_map: dict[str, str] = {}
+    for k, v in id_map_raw.items():
+        if not (isinstance(k, str) and isinstance(v, str) and GLB_ID_PATTERN.match(k) and GLB_ID_PATTERN.match(v)):
+            raise ValueError(f'Mapeamento de ID inválido: {k} -> {v}')
+        if k != v:
+            id_map[k] = v
+
+    raw_text = map_path.read_text(encoding='utf-8')
+    doc = json.loads(raw_text)
+    is_portable = isinstance(doc, dict) and doc.get('format') == FORMAT_ID and isinstance(doc.get('map'), dict)
+    target_map = doc['map'] if is_portable else doc
+    if not isinstance(target_map, dict) or not isinstance(target_map.get('objects'), list):
+        raise ValueError('Arquivo de mapa WorldForge inválido (lista objects ausente).')
+
+    replaced = []
+    for idx, obj in enumerate(target_map['objects']):
+        if not isinstance(obj, dict):
+            continue
+        asset_id = obj.get('asset')
+        if isinstance(asset_id, str) and asset_id in id_map:
+            new_id = id_map[asset_id]
+            replaced.append({'index': idx, 'objectId': obj.get('id', ''), 'oldId': asset_id, 'newId': new_id})
+            if not dry_run:
+                obj['asset'] = new_id
+
+    # Portable maps embed GLB entries; migrating references requires re-exporting from WorldForge or replacing entries safely
+    if is_portable and replaced and not dry_run:
+        raise ValueError(
+            'Mapa portátil contém blocos GLB embutidos. Importe a nova biblioteca no WorldForge ou aplique a migração no JSON de referências.'
+        )
+
+    backup_file = ''
+    written_file = ''
+    if not dry_run and replaced:
+        dest = out_path or map_path
+        if dest.resolve() == map_path.resolve():
+            stamp = time.strftime('%Y%m%d-%H%M%S')
+            bak = map_path.with_name(f'{map_path.stem}.bak-{stamp}{map_path.suffix}')
+            shutil.copy2(map_path, bak)
+            backup_file = str(bak)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding='utf-8')
+        written_file = str(dest)
+
+    return {
+        'mapFile': str(map_path),
+        'isPortable': is_portable,
+        'dryRun': dry_run,
+        'replacedCount': len(replaced),
+        'replaced': replaced,
+        'backupFile': backup_file,
+        'writtenFile': written_file,
+    }
 
 
 def find_blender(explicit: str | None = None) -> str:
@@ -650,36 +917,105 @@ def run_pipeline(
     quiet = bool(getattr(args, 'quiet', False))
 
     warnings_list: list[str] = []
-    restricted = is_restricted_entry(args.author, args.origin, args.license, '', args.private)
-    share = bool(args.share and not restricted and args.author.strip() and args.origin.strip() and args.license.strip())
+    requested_scope = getattr(args, 'license_scope', None)
+    if not requested_scope:
+        if args.private:
+            requested_scope = 'private'
+        elif args.share:
+            requested_scope = 'cc0'
+
+    source_hint = ' '.join(str(p) for p in inputs)
+    policy = classify_license_policy(
+        args.author,
+        args.origin,
+        args.license,
+        '',
+        source_hint=source_hint,
+        requested_scope=requested_scope,
+        private_flag=bool(args.private),
+    )
+    license_scope = policy['scope']
+    has_credits = bool(args.author.strip() and args.origin.strip() and args.license.strip())
+    restricted = not policy['allowStandaloneLibrary']
+    share = bool(license_scope == 'cc0' and (args.share or requested_scope == 'cc0') and has_credits)
+    allow_project_library = bool(license_scope == 'project' and policy['allowProjectLibrary'] and has_credits)
+
     if args.share and not share:
-        msg = 'AVISO: --share ignorado porque o pacote é privado ou faltam autoria/origem/licença.'
+        if allow_project_library:
+            msg = 'AVISO: redistribuição independente (CC0) não aplicável; biblioteca gerada com escopo de integração ao MMORPG.'
+        else:
+            msg = 'AVISO: --share ignorado porque o pacote é privado/pendente ou faltam autoria/origem/licença.'
         warnings_list.append(msg)
         _emit(on_progress, {'type': 'warning', 'message': msg})
         if not quiet:
             print(msg, file=sys.stderr)
 
-    copyright_str = (
-        f'{args.author or "Private"} - private only'
-        if restricted
-        else f'{args.author} - {args.origin} - {args.license}'.strip(' -')
-    )
+    if license_scope == 'private':
+        copyright_str = f'{args.author or "Private"} - private only'
+    elif license_scope == 'pending':
+        copyright_str = f'{args.author or "Pending"} - {args.origin or "Unknown"} - pendente'.strip(' -')
+    elif license_scope == 'project':
+        if policy.get('animpicMedievalCamp'):
+            copyright_str = ANIMPIC_MEDIEVAL_CAMP_COPYRIGHT
+        else:
+            copyright_str = f'{args.author} - {args.origin} (MMORPG project only; no standalone redistribution)'.strip(' -')
+    else:
+        copyright_str = f'{args.author} - {args.origin} - {args.license}'.strip(' -')
 
     out_root = Path(args.output).resolve()
     glb_dir = out_root / 'glb'
     glb_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_root / '.prepare-cache.json'
+    previous_models: list[dict] = []
+    prev_inv_arg = getattr(args, 'previous_inventory', '') or ''
+    for prev_path in [Path(prev_inv_arg) if prev_inv_arg else None, out_root / 'inventory.json']:
+        if prev_path and prev_path.exists():
+            try:
+                prev_doc = json.loads(prev_path.read_text(encoding='utf-8'))
+                if isinstance(prev_doc.get('models'), list):
+                    previous_models.extend(prev_doc['models'])
+            except Exception:
+                pass
+
     cache = {}
+    invalidated_cache_count = 0
     if cache_path.exists() and not args.force:
         try:
-            cache = json.loads(cache_path.read_text(encoding='utf-8'))
+            raw_cache = json.loads(cache_path.read_text(encoding='utf-8'))
+            if isinstance(raw_cache, dict):
+                for ck, cv in raw_cache.items():
+                    if not isinstance(cv, dict):
+                        invalidated_cache_count += 1
+                        continue
+                    has_legacy_policy = cv.get('licensePolicyVersion') != LICENSE_POLICY_VERSION
+                    has_legacy_private = any(
+                        'private only' in str(it.get('copyright', '')).lower()
+                        for it in cv.get('items', [])
+                    )
+                    if has_legacy_policy or (has_legacy_private and license_scope == 'project'):
+                        invalidated_cache_count += 1
+                        previous_models.extend(cv.get('items', []))
+                        continue
+                    cache[ck] = cv
         except Exception as exc:
             msg = f'AVISO: cache incremental inválido ignorado ({exc}).'
             warnings_list.append(msg)
             _emit(on_progress, {'type': 'warning', 'message': msg})
             cache = {}
 
+    if invalidated_cache_count:
+        msg = (
+            f'AVISO: {invalidated_cache_count} entrada(s) obsoleta(s) do cache foram invalidadas '
+            f'pela atualização da política de licença (v{LICENSE_POLICY_VERSION}).'
+        )
+        warnings_list.append(msg)
+        _emit(on_progress, {'type': 'warning', 'message': msg})
+        if not quiet:
+            print(msg, file=sys.stderr)
+
     options_key = {
+        'licensePolicyVersion': LICENSE_POLICY_VERSION,
+        'licenseScope': license_scope,
         'profile': args.profile,
         'maxTexture': max_tex,
         'scale': args.scale,
@@ -704,8 +1040,11 @@ def run_pipeline(
         'totalFiles': len(inputs),
         'blender': blender,
         'output': str(out_root),
+        'licenseScope': license_scope,
         'restricted': restricted,
         'share': share,
+        'allowProjectLibrary': allow_project_library,
+        'invalidatedCacheCount': invalidated_cache_count,
         'initialRejected': list(rejected),
     })
 
@@ -745,8 +1084,10 @@ def run_pipeline(
                     'origin': args.origin[:160],
                     'license': args.license[:160],
                     'share': share,
+                    'scope': license_scope,
                 }
                 item_copy['restricted'] = restricted
+                item_copy['licenseScope'] = license_scope
                 claimed_filenames.add(Path(item_copy['glb']).name.lower())
                 cached_items.append(item_copy)
             cached_rejected = list(cached.get('rejected', []))
@@ -860,6 +1201,7 @@ def run_pipeline(
                     'roll': 0,
                     'decorative': False,
                     'share': share,
+                    'scope': license_scope,
                 }
                 entry = {
                     'id': info['id'],
@@ -879,6 +1221,7 @@ def run_pipeline(
                     'resolutions': info['resolutions'],
                     'bytes': info['bytes'],
                     'copyright': info['copyright'],
+                    'licenseScope': license_scope,
                     'restricted': restricted,
                     'valid': True,
                     'meta': item_meta,
@@ -889,6 +1232,8 @@ def run_pipeline(
         inventory.extend(file_items)
         rejected.extend(file_rejected)
         cache[str(src_file.resolve())] = {
+            'licensePolicyVersion': LICENSE_POLICY_VERSION,
+            'licenseScope': license_scope,
             'fingerprint': fp,
             'items': file_items,
             'rejected': file_rejected,
@@ -910,17 +1255,40 @@ def run_pipeline(
         Path(args.library).stem if args.library else out_root.name,
     )
 
+    # Build explicit ID migration file if reprocessing changed any existing hashes
+    migration_file = ''
+    migration_count = 0
+    if previous_models and inventory:
+        mig = build_id_migration_map(previous_models, inventory)
+        if mig['count'] > 0:
+            mig_path = out_root / 'id-migration.json'
+            mig_path.write_text(json.dumps(mig, indent=2, ensure_ascii=False), encoding='utf-8')
+            migration_file = str(mig_path)
+            migration_count = mig['count']
+            msg = (
+                f'MIGRAÇÃO: {migration_count} hash(es) de modelo mudaram no reprocessamento. '
+                f'Mapa de migração salvo em {mig_path.name} (use --migrate-map para atualizar mapas existentes com segurança).'
+            )
+            warnings_list.append(msg)
+            _emit(on_progress, {'type': 'warning', 'message': msg})
+
     # Write inventory JSON & CSV
     inv_json = out_root / 'inventory.json'
     inv_json.write_text(json.dumps({
         'libraryId': lib_id,
         'libraryName': lib_display,
+        'licensePolicyVersion': LICENSE_POLICY_VERSION,
+        'licenseScope': license_scope,
         'profile': args.profile,
         'author': args.author,
         'origin': args.origin,
         'license': args.license,
         'restricted': restricted,
         'shareable': share,
+        'allowProjectLibrary': allow_project_library,
+        'invalidatedCacheCount': invalidated_cache_count,
+        'migrationFile': migration_file,
+        'migrationCount': migration_count,
         'cancelled': cancelled,
         'processed': processed_count,
         'reusedFromCache': reused_count,
@@ -934,33 +1302,44 @@ def run_pipeline(
     inv_csv = out_root / 'inventory.csv'
     with inv_csv.open('w', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
-        writer.writerow(['id', 'name', 'section', 'dims_m', 'src_tris', 'tris', 'materials', 'max_tex_px', 'bytes', 'needs_opt', 'optimized', 'author', 'origin', 'license', 'share'])
+        writer.writerow(['id', 'name', 'section', 'dims_m', 'src_tris', 'tris', 'materials', 'max_tex_px', 'bytes', 'needs_opt', 'optimized', 'author', 'origin', 'license', 'scope', 'share'])
         for m in inventory:
             writer.writerow([
                 m['id'], m['name'], m['section'],
                 'x'.join(f'{d:.2f}' for d in m['dimensions']),
                 m['sourceTriangles'], m['triangles'], m['materials'],
                 m['maxTextureDim'], m['bytes'], m['needsOptimization'], m['optimized'],
-                m['meta']['author'], m['meta']['origin'], m['meta']['license'], m['meta']['share'],
+                m['meta']['author'], m['meta']['origin'], m['meta']['license'],
+                m['meta'].get('scope', license_scope), m['meta']['share'],
             ])
 
     libraries = []
     if args.library and not cancelled:
         lib_path = Path(args.library).resolve()
-        if restricted or not share:
-            msg = 'BLOQUEIO: biblioteca pública não gerada (recursos privados ou licença sem redistribuição confirmada).'
+        if not share and not allow_project_library:
+            msg = 'BLOQUEIO: biblioteca não gerada (recursos privados ou licença pendente de confirmação).'
             warnings_list.append(msg)
             _emit(on_progress, {'type': 'warning', 'message': msg})
             if not quiet:
                 print(msg, file=sys.stderr)
         else:
-            _emit(on_progress, {'type': 'packing', 'message': f'Empacotando biblioteca "{lib_display}"...'})
-            libraries = pack_world_forge_library(inventory, lib_path, library_name=lib_display)
+            scope_note = 'projeto MMORPG (sem redistribuição independente)' if allow_project_library and not share else 'CC0'
+            _emit(on_progress, {'type': 'packing', 'message': f'Empacotando biblioteca "{lib_display}" ({scope_note})...'})
+            libraries = pack_world_forge_library(
+                inventory,
+                lib_path,
+                library_name=lib_display,
+                allow_project=allow_project_library,
+            )
 
     summary = {
         'output': str(out_root),
         'libraryId': lib_id,
         'libraryName': lib_display,
+        'licenseScope': license_scope,
+        'invalidatedCacheCount': invalidated_cache_count,
+        'migrationFile': migration_file,
+        'migrationCount': migration_count,
         'cancelled': cancelled,
         'processed': processed_count,
         'reused': reused_count,
@@ -983,17 +1362,24 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description='Prepara modelos 3D (.blend, .glb, .gltf, .fbx, .obj, .zip) e gera bibliotecas world-forge-glb-v1.',
     )
-    p.add_argument('input', nargs='+', help='Um ou mais arquivos 3D, ZIPs ou pastas de origem (somente leitura).')
-    p.add_argument('-o', '--output', required=True, help='Diretório de saída para GLBs, inventário e cache.')
+    p.add_argument('input', nargs='*', help='Um ou mais arquivos 3D, ZIPs ou pastas de origem (somente leitura).')
+    p.add_argument('-o', '--output', default='', help='Diretório de saída para GLBs, inventário e cache.')
     p.add_argument('-p', '--profile', choices=sorted(PROFILES.keys()), default='objects',
                    help='Perfil de processamento: objects (<=256 px) ou rocks (<=2048 px).')
-    p.add_argument('--author', default='', help='Autoria do pacote (obrigatória para --share).')
-    p.add_argument('--origin', default='', help='Origem/nome do pacote (obrigatória para --share).')
-    p.add_argument('--license', default='', help='Licença confirmada (ex.: CC0 1.0, CC BY 4.0).')
-    p.add_argument('--share', action='store_true', help='Autoriza exportação de biblioteca pública (bloqueado se privado).')
-    p.add_argument('--private', action='store_true', help='Marca explicitamente como uso privado e bloqueia exportação.')
+    p.add_argument('--author', default='', help='Autoria do pacote.')
+    p.add_argument('--origin', default='', help='Origem/nome do pacote.')
+    p.add_argument('--license', default='', help='Licença confirmada (ex.: CC0 1.0, Animpic EULA + autorização MMORPG).')
+    p.add_argument('--license-scope', choices=list(LICENSE_SCOPES), default=None,
+                   help='Escopo de permissão: cc0 (A), project (B), private (C) ou pending (D).')
+    p.add_argument('--share', action='store_true', help='Autoriza biblioteca pública CC0 (bloqueado se não-CC0).')
+    p.add_argument('--private', action='store_true', help='Marca explicitamente como uso privado e bloqueia bibliotecas.')
     p.add_argument('--library', default='', help='Caminho de saída para arquivo de biblioteca world-forge-glb-v1 (.json).')
     p.add_argument('--library-name', default='', help='Nome amigável da biblioteca registrado no pacote world-forge-glb-v1.')
+    p.add_argument('--previous-inventory', default='', help='Inventário anterior (inventory.json) para gerar id-migration.json caso hashes mudem.')
+    p.add_argument('--migrate-map', default='', help='Caminho de um mapa JSON v1 para migração explícita de IDs glb-<sha256>.')
+    p.add_argument('--mapping', default='', help='Arquivo id-migration.json usado com --migrate-map.')
+    p.add_argument('--apply', action='store_true', help='Aplica a migração em --migrate-map (sem --apply executa dry-run).')
+    p.add_argument('--out', default='', help='Caminho opcional de saída para --migrate-map --apply.')
     p.add_argument('--scale', type=float, default=1.0, help='Fator adicional de escala métrica (padrão: 1.0).')
     p.add_argument('--max-texture', type=int, default=None, help='Sobrescreve limite máximo de textura em pixels.')
     p.add_argument('--image-format', choices=['AUTO', 'PNG', 'JPEG'], default=None, help='Formato das imagens no GLB.')
@@ -1014,6 +1400,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.migrate_map:
+        if not args.mapping:
+            parser.error('--migrate-map exige --mapping <id-migration.json>.')
+        mig_data = json.loads(Path(args.mapping).read_text(encoding='utf-8'))
+        report = migrate_map_references(
+            Path(args.migrate_map).resolve(),
+            mig_data,
+            out_path=Path(args.out).resolve() if args.out else None,
+            dry_run=not args.apply,
+        )
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    if not args.input or not args.output:
+        parser.error('Informe <input> e -o/--output (ou use --migrate-map).')
     run_pipeline(args)
 
 

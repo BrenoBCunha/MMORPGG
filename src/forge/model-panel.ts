@@ -2,7 +2,7 @@ import {portable,importLibrary,download,storeModels} from './model-package.ts';
 import type {Editor} from './edit.ts';
 import type {View} from './view.ts';
 import {published} from './catalog.ts';
-import {readModel,register,models,unregister,metadata,type CustomModel,type Metadata} from './models.ts';
+import {readModel,register,resolveScope,models,unregister,metadata,type CustomModel,type Metadata} from './models.ts';
 import {limit,requireModel} from './glb.ts';
 
 const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -24,14 +24,18 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
     if(!model) return;
     for(const [k,value] of Object.entries(model.meta)){
       const input=field(k==='name'?'title':k);
+      if(!input) continue;
       if(typeof value==='boolean') input.checked=value;
       else input.value=String(value);
     }
     const locked=used.has(model.id);
+    const scope=resolveScope(model.meta,'',model.restricted);
     field('section').disabled=field('factor').disabled=get<HTMLButtonElement>('removeModel').disabled=locked;
-    field('share').disabled=model.restricted;
-    status([locked?'Categoria, escala e remoção protegidas pelo mapa ou histórico.':'',
-      model.restricted?'Uso privado. Redistribuição bloqueada.':''].join(' '));
+    field('share').disabled=model.restricted || scope!=='cc0';
+    const licenseMsg=scope==='project'
+      ?'Integrado ao MMORPG (sem redistribuição independente para terceiros).'
+      :model.restricted?'Uso privado ou licença pendente. Redistribuição bloqueada.':'';
+    status([locked?'Categoria, escala e remoção protegidas pelo mapa ou histórico.':'',licenseMsg].filter(Boolean).join(' '));
     update();
   }
   function list(){
@@ -74,10 +78,10 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
   search.value='';
   search.oninput=list;
   get('exportModels').onclick=()=>void run(async()=>{
-    const allowed=[...models.values()].filter(m=>m.meta.share && !m.restricted);
-    requireModel(allowed.length,'Nenhum modelo com redistribuição autorizada.');
+    const allowed=[...models.values()].filter(m=>m.meta.share && !m.restricted && resolveScope(m.meta,'',m.restricted)==='cc0');
+    requireModel(allowed.length,'Nenhum modelo CC0 com redistribuição independente autorizada.');
     download(await portable(allowed),'biblioteca-modelos');
-    status(allowed.length+' modelo(s) exportado(s). '+(models.size-allowed.length)+' privado(s) omitido(s).');
+    status(allowed.length+' modelo(s) CC0 exportado(s). '+(models.size-allowed.length)+' restrito(s)/projeto omitido(s).');
   });
   const library=get<HTMLInputElement>('libraryFile');
   get('importModels').onclick=()=>library.click();
@@ -114,7 +118,8 @@ export function manageModels(section:Metadata['section'],view:View,editor:Editor
       const meta=metadata({section:rock?'rock':'prop',name:field('title').value.trim(),origin:field('origin').value.trim(),
         license:field('license').value.trim(),author:field('author').value.trim(),factor:field('factor').valueAsNumber,
         yaw:field('yaw').valueAsNumber,pitch:rock?field('pitch').valueAsNumber:0,roll:rock?field('roll').valueAsNumber:0,
-        decorative:field('decorative').checked,share:field('share').checked},current.restricted);
+        decorative:field('decorative').checked,share:field('share').checked,
+        ...(current.meta.scope?{scope:current.meta.scope}:{})},current.restricted);
       await apply([{...current,meta}]);
       status('Propriedades salvas. Orientação e colisão iniciais valem para novas implantações.');
     });

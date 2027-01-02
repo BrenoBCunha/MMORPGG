@@ -27,7 +27,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import forge_prepare as fp  # noqa: E402
 
 APP_TITLE = 'Forge Asset Converter'
-APP_SUBTITLE = 'WorldForge · Conversor de Modelos 3D (R3.1d)'
+APP_SUBTITLE = 'WorldForge · Conversor de Modelos 3D (R3.1d.1)'
 
 # Palette aligned with src/forge/ui.css
 COLORS = {
@@ -61,85 +61,134 @@ PROFILE_LABELS = {
 }
 TEXTURE_CHOICES = [64, 128, 256, 512, 1024, 2048]
 
+PERMISSION_LABELS = {
+    'cc0': 'A — CC0 (redistribuição pública autorizada)',
+    'project': 'B — Integração ao MMORPG (sem redistribuição independente)',
+    'private': 'C — Somente desenvolvimento privado',
+    'pending': 'D — Licença pendente de confirmação',
+}
+LABEL_TO_PERMISSION = {v: k for k, v in PERMISSION_LABELS.items()}
+PERMISSION_ORDER = ['cc0', 'project', 'private', 'pending']
+
 KNOWN_SOURCE_HINTS = [
     (
-        re.compile(r'animpic|medieval[\s_-]*camp', re.IGNORECASE),
+        re.compile(r'animpic.*medieval[\s_-]*camp|medieval[\s_-]*camp.*animpic|poly[\s_-]*medieval[\s_-]*camp', re.IGNORECASE),
         {
+            'packageKey': 'animpic-medieval-camp',
+            'label': 'Animpic Studio — POLY Medieval Camp (gratuito)',
             'author': 'Animpic Studio',
             'origin': 'POLY Medieval Camp',
-            'license': 'Apenas desenvolvimento privado',
+            'license': 'Animpic EULA + autorização MMORPG/repo (não CC0; fora da licença do repo)',
             'category': 'Objetos',
-            'restricted': True,
+            'scope': 'project',
+        },
+    ),
+    (
+        re.compile(r'animpic', re.IGNORECASE),
+        {
+            'packageKey': 'animpic-other',
+            'label': 'Animpic Studio — pacote pago ou não confirmado',
+            'author': 'Animpic Studio',
+            'origin': 'Pacote Animpic (uso privado)',
+            'license': 'Animpic EULA — apenas desenvolvimento privado',
+            'category': 'Objetos',
+            'scope': 'private',
         },
     ),
     (
         re.compile(r're-poly|rg[\s_-]*poly|small[\s_-]*props[\s_-]*pack', re.IGNORECASE),
         {
+            'packageKey': 'rg-poly',
+            'label': 'RG Poly — Small Props Pack (CC0)',
             'author': 'RG Poly',
             'origin': 'Small Props Pack',
             'license': 'CC0 1.0',
             'category': 'Objetos',
-            'restricted': False,
+            'scope': 'cc0',
         },
     ),
     (
         re.compile(r'agentonair|rocks_100|100[\s_-]*stylized', re.IGNORECASE),
         {
+            'packageKey': 'agentonair-rocks',
+            'label': 'Agent On Air — 100 Stylized Low-Poly Rocks (CC0)',
             'author': 'Agent On Air',
             'origin': '100 Stylized Low-Poly Rocks',
             'license': 'CC0 1.0',
             'category': 'Rochas',
-            'restricted': False,
+            'scope': 'cc0',
+        },
+    ),
+    (
+        re.compile(r'medieval_50_glb|50[\s_-]*medieval', re.IGNORECASE),
+        {
+            'packageKey': 'agentonair-medieval',
+            'label': 'Agent On Air — 50 Medieval Props (CC0)',
+            'author': 'Agent On Air',
+            'origin': '50 Medieval Props',
+            'license': 'CC0 1.0',
+            'category': 'Objetos',
+            'scope': 'cc0',
         },
     ),
     (
         re.compile(r'kyle[\s_-]*fuji|kyle', re.IGNORECASE),
         {
+            'packageKey': 'kyle-fuji',
+            'label': "Kyle Fuji — Kyle's Rock Pack (CC0)",
             'author': 'Kyle Fuji',
             'origin': "Kyle's Rock Pack",
             'license': 'CC0 1.0',
             'category': 'Rochas',
-            'restricted': False,
+            'scope': 'cc0',
         },
     ),
     (
         re.compile(r'mistystormrain|rock_sampler', re.IGNORECASE),
         {
+            'packageKey': 'mistystormrain',
+            'label': 'MistyStormRain — Low Poly Rock Sampler (CC0)',
             'author': 'MistyStormRain',
             'origin': 'Low Poly Rock Sampler',
             'license': 'CC0 1.0',
             'category': 'Rochas',
-            'restricted': False,
+            'scope': 'cc0',
         },
     ),
     (
-        re.compile(r'polyhaven|boulder_01|rock_09|cliff', re.IGNORECASE),
+        re.compile(r'polyhaven|boulder_01|rock_09|coastal_cliff|rock_moss_set', re.IGNORECASE),
         {
+            'packageKey': 'polyhaven',
+            'label': 'Poly Haven (CC0)',
             'author': 'Poly Haven',
             'origin': 'Poly Haven Rocks',
             'license': 'CC0 1.0',
             'category': 'Rochas',
-            'restricted': False,
+            'scope': 'cc0',
         },
     ),
     (
         re.compile(r'cosmo', re.IGNORECASE),
         {
+            'packageKey': 'cosmo',
+            'label': 'Cosmo — Low Poly Rocks (Pendente)',
             'author': 'Cosmo',
             'origin': 'Low Poly Rocks',
             'license': 'Pendente de confirmação',
             'category': 'Rochas',
-            'restricted': True,
+            'scope': 'pending',
         },
     ),
     (
         re.compile(r'sharetextures', re.IGNORECASE),
         {
+            'packageKey': 'sharetextures',
+            'label': 'ShareTextures — 3D Rocks (Pendente)',
             'author': 'ShareTextures',
             'origin': '3D Rocks',
             'license': 'Pendente de confirmação',
             'category': 'Rochas',
-            'restricted': True,
+            'scope': 'pending',
         },
     ),
 ]
@@ -157,11 +206,22 @@ class ConverterConfig:
     author: str
     origin: str
     license: str
-    allow_share: bool
+    license_scope: str = 'pending'  # 'cc0' | 'project' | 'private' | 'pending'
+    allow_share: bool | None = None
     optimize_dense: bool = False
     target_tris: int = 12000
     use_cache: bool = True
     blender_path: str = ''
+    previous_inventory: str = ''
+
+    def __post_init__(self):
+        if self.allow_share is not None:
+            if self.allow_share and self.license_scope == 'pending':
+                self.license_scope = 'cc0'
+        elif self.license_scope == 'cc0':
+            self.allow_share = True
+        else:
+            self.allow_share = False
 
 
 def default_output_root(library_name: str = '') -> Path:
@@ -183,8 +243,54 @@ def clean_display_name(raw_name: str) -> str:
     return cleaned[:160] or 'Biblioteca WorldForge'
 
 
+def detect_package_for_path(raw_path: str) -> dict:
+    """Identify package metadata and permission scope for a single input path."""
+    text = str(raw_path)
+    for pat, info in KNOWN_SOURCE_HINTS:
+        if pat.search(text):
+            return dict(info)
+
+    p = Path(raw_path)
+    category = 'Rochas' if re.search(r'(^|[\\/_ -])(rock|rocha|boulder|cliff|stone|pedra)', text, re.IGNORECASE) else 'Objetos'
+    pkg_key = f'custom:{p.parent.name.lower() if p.suffix else p.name.lower()}'
+    return {
+        'packageKey': pkg_key,
+        'label': f'Pacote não identificado ({clean_display_name(p.name)})',
+        'author': '',
+        'origin': '',
+        'license': '',
+        'category': category,
+        'scope': 'pending',
+    }
+
+
+def analyze_inputs(input_paths: list[str]) -> dict:
+    """Analyze selected inputs to detect homogeneous vs mixed packages and strictest permission."""
+    if not input_paths:
+        return {
+            'packages': [],
+            'packageKeys': [],
+            'isMixed': False,
+            'primary': None,
+            'strictestScope': 'pending',
+        }
+    detected = [detect_package_for_path(p) for p in input_paths]
+    unique_pkgs: dict[str, dict] = {}
+    for item in detected:
+        unique_pkgs.setdefault(item['packageKey'], item)
+    pkg_list = list(unique_pkgs.values())
+    scopes = [pkg['scope'] for pkg in pkg_list]
+    return {
+        'packages': pkg_list,
+        'packageKeys': list(unique_pkgs.keys()),
+        'isMixed': len(pkg_list) > 1,
+        'primary': pkg_list[0],
+        'strictestScope': fp.strictest_scope(*scopes),
+    }
+
+
 def infer_defaults_from_inputs(input_paths: list[str]) -> dict:
-    """Infer sensible library name, category, license hints, and default output path."""
+    """Infer sensible library name, category, license metadata, and permission scope."""
     if not input_paths:
         return {
             'library_name': '',
@@ -196,36 +302,39 @@ def infer_defaults_from_inputs(input_paths: list[str]) -> dict:
             'author': '',
             'origin': '',
             'license': '',
+            'license_scope': 'pending',
             'restricted': False,
+            'is_mixed': False,
+            'packages': [],
         }
 
+    analysis = analyze_inputs(input_paths)
+    primary = analysis['primary']
+    is_mixed = analysis['isMixed']
+    scope = analysis['strictestScope']
+
     first = Path(input_paths[0])
-    if len(input_paths) == 1:
-        raw_title = first.name
+    if is_mixed:
+        lib_name = 'Pacote Misto'
+        author = 'Múltiplos autores (revisar)'
+        origin = ' + '.join(pkg['origin'] or pkg['label'] for pkg in analysis['packages'])[:160]
+        license_str = (
+            'Recursos misturados — revisar licenças'
+            if scope in ('private', 'pending')
+            else 'Recursos misturados (escopo mais restritivo aplicado)'
+        )
+        category = primary['category']
     else:
-        parents = {Path(p).resolve().parent for p in input_paths}
-        raw_title = next(iter(parents)).name if len(parents) == 1 else first.stem
-    lib_name = clean_display_name(raw_title)
-
-    joined = ' '.join(str(p) for p in input_paths)
-    matched = None
-    for pat, info in KNOWN_SOURCE_HINTS:
-        if pat.search(joined):
-            matched = info
-            break
-
-    if matched:
-        category = matched['category']
-        author = matched['author']
-        origin = matched['origin']
-        license_str = matched['license']
-        restricted = bool(matched['restricted'])
-    else:
-        category = 'Rochas' if re.search(r'(^|[\\/_ -])(rock|rocha|boulder|cliff|stone|pedra)', joined, re.IGNORECASE) else 'Objetos'
-        author = ''
-        origin = ''
-        license_str = ''
-        restricted = fp.is_restricted_entry('', joined, '', '', False)
+        if len(input_paths) == 1:
+            raw_title = first.name
+        else:
+            parents = {Path(p).resolve().parent for p in input_paths}
+            raw_title = next(iter(parents)).name if len(parents) == 1 else (primary['origin'] or first.stem)
+        lib_name = clean_display_name(raw_title)
+        category = primary['category']
+        author = primary['author']
+        origin = primary['origin']
+        license_str = primary['license']
 
     profile = CATEGORY_TO_PROFILE[category]
     prof_cfg = fp.PROFILES[profile]
@@ -239,19 +348,76 @@ def infer_defaults_from_inputs(input_paths: list[str]) -> dict:
         'author': author,
         'origin': origin,
         'license': license_str,
-        'restricted': restricted,
+        'license_scope': scope,
+        'restricted': scope != 'cc0',
+        'is_mixed': is_mixed,
+        'packages': analysis['packages'],
+    }
+
+
+def evaluate_license_state(cfg: ConverterConfig) -> dict:
+    """Evaluate effective 4-tier permission policy and guardrails for the current form config."""
+    analysis = analyze_inputs(cfg.inputs)
+    joined_inputs = ' '.join(cfg.inputs)
+    policy = fp.classify_license_policy(
+        cfg.author,
+        cfg.origin,
+        cfg.license,
+        '',
+        source_hint=joined_inputs,
+        requested_scope=cfg.license_scope,
+        private_flag=(cfg.license_scope == 'private'),
+    )
+    max_allowed = policy['maxAllowedScope']
+    if analysis['isMixed']:
+        # Mixed batch cannot exceed the strictest recognized package scope
+        known_scopes = [p['scope'] for p in analysis['packages'] if not p['packageKey'].startswith('custom:')]
+        if known_scopes:
+            max_allowed = fp.strictest_scope(max_allowed, *known_scopes)
+    effective = fp.strictest_scope(cfg.license_scope, max_allowed)
+    exceeds_limit = fp.SCOPE_RANK.get(cfg.license_scope, 3) < fp.SCOPE_RANK.get(max_allowed, 3)
+
+    if effective == 'cc0':
+        summary = 'A — CC0: redistribuição pública e biblioteca independente WorldForge autorizadas.'
+        tone = 'ok'
+    elif effective == 'project':
+        summary = (
+            'B — Integração ao MMORPG: biblioteca local/projeto e integração ao jogo/repositório autorizadas; '
+            'exportação independente para terceiros bloqueada (não CC0).'
+        )
+        tone = 'gold'
+    elif effective == 'private':
+        summary = (
+            'C — Somente desenvolvimento privado: biblioteca bloqueada; conversão local em GLB individual '
+            '(Modo A) permanece permitida.'
+        )
+        tone = 'warn'
+    else:
+        summary = (
+            'D — Licença pendente: biblioteca bloqueada até confirmação da licença; conversão local em GLB '
+            'individual (Modo A) permanece permitida.'
+        )
+        tone = 'warn'
+
+    if analysis['isMixed']:
+        summary = f'Recursos misturados ({len(analysis["packages"])} pacotes). {summary}'
+
+    return {
+        'effectiveScope': effective,
+        'maxAllowedScope': max_allowed,
+        'exceedsLimit': exceeds_limit,
+        'isMixed': analysis['isMixed'],
+        'packages': analysis['packages'],
+        'policy': policy,
+        'summary': summary,
+        'tone': tone,
     }
 
 
 def detect_restriction(cfg: ConverterConfig) -> tuple[bool, str]:
-    joined_inputs = ' '.join(cfg.inputs)
-    if fp.is_restricted_entry(cfg.author, cfg.origin, cfg.license, joined_inputs, False):
-        return (
-            True,
-            'Recurso privado ou licença pendente detectada. Exportação de biblioteca pública bloqueada; '
-            'conversão local em GLB individual (Modo A) permanece permitida.',
-        )
-    return False, ''
+    state = evaluate_license_state(cfg)
+    eff = state['effectiveScope']
+    return (eff != 'cc0'), state['summary']
 
 
 def validate_config(cfg: ConverterConfig) -> tuple[list[str], list[str]]:
@@ -270,36 +436,44 @@ def validate_config(cfg: ConverterConfig) -> tuple[list[str], list[str]]:
     if cfg.optimize_dense and not (100 <= int(cfg.target_tris) <= fp.MAX_TRIANGLES):
         errors.append(f'Triângulos alvo deve ficar entre 100 e {fp.MAX_TRIANGLES}.')
 
-    restricted, reason = detect_restriction(cfg)
+    state = evaluate_license_state(cfg)
+    eff = state['effectiveScope']
+    if state['exceedsLimit']:
+        errors.append(
+            f'A permissão selecionada ({PERMISSION_LABELS.get(cfg.license_scope, cfg.license_scope)}) '
+            f'excede o limite permitido para este recurso ({PERMISSION_LABELS.get(state["maxAllowedScope"], state["maxAllowedScope"])}).'
+        )
+    if state['isMixed']:
+        warnings.append(
+            f'Lote com recursos misturados ({len(state["packages"])} pacotes). Escopo efetivo limitado a {PERMISSION_LABELS[eff]}.'
+        )
+
     if cfg.output_mode == 'library':
         if not cfg.library_name.strip():
             errors.append('Informe o nome da biblioteca para o Modo B (Biblioteca).')
-        if restricted:
+        if eff in ('private', 'pending'):
             errors.append(
-                'Exportação de biblioteca bloqueada para recursos privados ou com licença pendente (ex.: Animpic). '
+                'Geração de biblioteca bloqueada para recursos privados ou com licença pendente. '
                 'Use o Modo A — GLB individual para conversão local.'
             )
-        elif not cfg.allow_share:
-            errors.append(
-                'Marque "Permitir redistribuição pública" para gerar biblioteca importável no WorldForge, '
-                'ou selecione o Modo A — GLB individual.'
-            )
         elif not (cfg.author.strip() and cfg.origin.strip() and cfg.license.strip()):
-            errors.append('Preencha Autor, Origem e Licença confirmada para gerar biblioteca pública.')
+            errors.append('Preencha Autor, Origem e Licença confirmada para gerar biblioteca.')
+        elif eff == 'project':
+            warnings.append(state['summary'])
     else:
-        if restricted:
-            warnings.append(reason)
+        if eff in ('private', 'pending', 'project'):
+            warnings.append(state['summary'])
 
     return errors, warnings
 
 
 def build_pipeline_namespace(cfg: ConverterConfig) -> argparse.Namespace:
-    restricted, _ = detect_restriction(cfg)
+    state = evaluate_license_state(cfg)
+    eff = state['effectiveScope']
     lib_slug, lib_display = fp.make_library_identity(cfg.library_name, Path(cfg.output_dir).name or 'biblioteca')
     out_dir = Path(cfg.output_dir).resolve()
-    library_path = ''
-    if cfg.output_mode == 'library' and not restricted and cfg.allow_share:
-        library_path = str(out_dir / f'{lib_slug}.json')
+    can_pack_library = eff in ('cc0', 'project') and bool(cfg.author.strip() and cfg.origin.strip() and cfg.license.strip())
+    library_path = str(out_dir / f'{lib_slug}.json') if (cfg.output_mode == 'library' and can_pack_library) else ''
 
     return argparse.Namespace(
         input=list(cfg.inputs),
@@ -308,10 +482,12 @@ def build_pipeline_namespace(cfg: ConverterConfig) -> argparse.Namespace:
         author=cfg.author.strip(),
         origin=cfg.origin.strip(),
         license=cfg.license.strip(),
-        share=bool(cfg.allow_share and not restricted),
-        private=bool(restricted),
+        license_scope=eff,
+        share=(eff == 'cc0'),
+        private=(eff == 'private'),
         library=library_path,
         library_name=lib_display,
+        previous_inventory=cfg.previous_inventory.strip(),
         scale=1.0,
         max_texture=int(cfg.max_texture),
         image_format=None,
@@ -419,7 +595,9 @@ class ForgeAssetConverterApp:
         self.var_author = tk.StringVar(value='')
         self.var_origin = tk.StringVar(value='')
         self.var_license = tk.StringVar(value='')
-        self.var_allow_share = tk.BooleanVar(value=False)
+        self.var_license_scope = tk.StringVar(value='pending')
+        self.var_permission_label = tk.StringVar(value=PERMISSION_LABELS['pending'])
+        self._suppress_license_trace = False
         self.var_optimize_dense = tk.BooleanVar(value=False)
         self.var_target_tris = tk.StringVar(value=str(fp.PROFILES['objects']['targetTris']))
         self.var_use_cache = tk.BooleanVar(value=True)
@@ -525,7 +703,7 @@ class ForgeAssetConverterApp:
                  font=('Georgia', 16, 'bold')).pack(side='left', padx=(0, 8))
         tk.Label(brand_wrap, text=APP_TITLE, bg=COLORS['panel'], fg=COLORS['gold_title'],
                  font=('Georgia', 14, 'bold')).pack(side='left')
-        tk.Label(brand_wrap, text='  ·  WorldForge R3.1d', bg=COLORS['panel'], fg=COLORS['muted'],
+        tk.Label(brand_wrap, text='  ·  WorldForge R3.1d.1', bg=COLORS['panel'], fg=COLORS['muted'],
                  font=('Segoe UI', 9)).pack(side='left', pady=(3, 0))
 
         blender_wrap = tk.Frame(header, bg=COLORS['panel'])
@@ -674,13 +852,14 @@ class ForgeAssetConverterApp:
         self.ent_license = ttk.Entry(lic_card, textvariable=self.var_license)
         self.ent_license.grid(row=1, column=1, columnspan=3, sticky='ew', pady=3)
 
-        self.chk_share = ttk.Checkbutton(
+        ttk.Label(lic_card, text='Permissão').grid(row=2, column=0, sticky='w', pady=(5, 3), padx=(0, 8))
+        self.cmb_permission = ttk.Combobox(
             lic_card,
-            text='Permitir redistribuição pública (habilita biblioteca world-forge-glb-v1)',
-            variable=self.var_allow_share,
-            command=self._refresh_license_state,
+            textvariable=self.var_permission_label,
+            values=[PERMISSION_LABELS[k] for k in PERMISSION_ORDER],
+            state='readonly',
         )
-        self.chk_share.grid(row=2, column=0, columnspan=4, sticky='w', pady=(6, 2))
+        self.cmb_permission.grid(row=2, column=1, columnspan=3, sticky='ew', pady=(5, 3))
 
         self.lbl_lic_banner = tk.Label(
             lic_card,
@@ -863,10 +1042,11 @@ class ForgeAssetConverterApp:
     def _bind_events(self):
         self.cmb_category.bind('<<ComboboxSelected>>', self._on_category_changed)
         self.cmb_profile.bind('<<ComboboxSelected>>', self._on_profile_changed)
+        self.cmb_permission.bind('<<ComboboxSelected>>', self._on_permission_changed)
         self.ent_lib_name.bind('<KeyRelease>', self._on_lib_name_edited)
         self.ent_out_dir.bind('<KeyRelease>', self._on_out_dir_edited)
         for var in (self.var_author, self.var_origin, self.var_license):
-            var.trace_add('write', lambda *_a: self._refresh_license_state())
+            var.trace_add('write', lambda *_a: self._on_license_fields_changed())
 
     def _detect_blender_initial(self):
         try:
@@ -959,21 +1139,60 @@ class ForgeAssetConverterApp:
         if paths:
             self._append_inputs(list(paths))
 
-    def _append_inputs(self, new_paths: list[str]):
+    def _append_inputs(self, new_paths: list[str], interactive: bool = True):
+        from tkinter import messagebox
+
+        normalized = [str(Path(p).resolve()) for p in new_paths]
+        if not normalized:
+            return
+
         was_empty = len(self.inputs) == 0
-        existing = {str(Path(p).resolve()).lower() for p in self.inputs}
+        package_changed = False
+        replace_existing = False
+        if self.inputs:
+            old_analysis = analyze_inputs(self.inputs)
+            new_analysis = analyze_inputs(normalized)
+            old_keys = set(old_analysis['packageKeys'])
+            new_keys = set(new_analysis['packageKeys'])
+            if old_keys != new_keys:
+                package_changed = True
+                if interactive:
+                    old_names = ', '.join(p['label'] for p in old_analysis['packages'])
+                    new_names = ', '.join(p['label'] for p in new_analysis['packages'])
+                    choice = messagebox.askyesnocancel(
+                        APP_TITLE,
+                        f'Novo pacote detectado:\n'
+                        f'• Atual: {old_names}\n'
+                        f'• Novo: {new_names}\n\n'
+                        f'Sim = Substituir lista atual e atualizar autoria/origem/licença.\n'
+                        f'Não = Misturar pacotes no mesmo lote (aplica permissão mais restritiva).\n'
+                        f'Cancelar = Manter seleção atual.',
+                        parent=self.root,
+                    )
+                    if choice is None:
+                        return
+                    replace_existing = bool(choice)
+                else:
+                    replace_existing = True
+
+        if replace_existing:
+            self.inputs = []
+            self.user_edited_lib_name = False
+            self.user_edited_output_dir = False
+
+        existing = {p.lower() for p in self.inputs}
         added = 0
-        for p in new_paths:
-            norm = str(Path(p).resolve())
+        for norm in normalized:
             if norm.lower() not in existing:
                 self.inputs.append(norm)
                 existing.add(norm.lower())
                 added += 1
-        if added == 0:
+        if added == 0 and not replace_existing:
             return
+
         self._refresh_input_list()
-        if was_empty or not self.user_edited_lib_name:
-            self._apply_inferred_defaults()
+        if was_empty or replace_existing or package_changed:
+            self._apply_inferred_defaults(force_metadata=True)
         self._refresh_license_state()
 
     def _remove_selected_input(self):
@@ -984,13 +1203,45 @@ class ForgeAssetConverterApp:
             if 0 <= idx < len(self.inputs):
                 self.inputs.pop(idx)
         self._refresh_input_list()
+        if not self.inputs:
+            self._reset_package_metadata()
+        else:
+            self._apply_inferred_defaults(force_metadata=True)
         self._refresh_license_state()
 
     def _clear_inputs(self):
         self.inputs.clear()
         self.user_edited_lib_name = False
         self.user_edited_output_dir = False
+        self._reset_package_metadata()
         self._refresh_input_list()
+        self._refresh_license_state()
+
+    def _reset_package_metadata(self):
+        self._suppress_license_trace = True
+        try:
+            self.var_library_name.set('')
+            self.var_output_dir.set(str(default_output_root('')))
+            self.var_author.set('')
+            self.var_origin.set('')
+            self.var_license.set('')
+            self._set_permission_scope('pending')
+        finally:
+            self._suppress_license_trace = False
+
+    def _set_permission_scope(self, scope: str):
+        eff = scope if scope in PERMISSION_LABELS else 'pending'
+        self.var_license_scope.set(eff)
+        self.var_permission_label.set(PERMISSION_LABELS[eff])
+
+    def _on_permission_changed(self, _event=None):
+        chosen = LABEL_TO_PERMISSION.get(self.var_permission_label.get(), 'pending')
+        self.var_license_scope.set(chosen)
+        self._refresh_license_state()
+
+    def _on_license_fields_changed(self):
+        if self._suppress_license_trace:
+            return
         self._refresh_license_state()
 
     def _refresh_input_list(self):
@@ -1008,26 +1259,47 @@ class ForgeAssetConverterApp:
             msg += f' · {len(skipped)} ignorado(s)'
         self.var_input_summary.set(msg)
 
-    def _apply_inferred_defaults(self):
+    def _apply_inferred_defaults(self, force_metadata: bool = False):
         inferred = infer_defaults_from_inputs(self.inputs)
-        if not self.user_edited_lib_name:
-            self.var_library_name.set(inferred['library_name'])
-        if not self.user_edited_output_dir:
-            self.var_output_dir.set(inferred['output_dir'])
-        self.var_category.set(inferred['category'])
-        self._sync_profile_from_category(inferred['category'])
-        if inferred['author'] and not self.var_author.get().strip():
+        self._suppress_license_trace = True
+        try:
+            if force_metadata or not self.user_edited_lib_name:
+                self.var_library_name.set(inferred['library_name'])
+                self.user_edited_lib_name = False
+            if force_metadata or not self.user_edited_output_dir:
+                self.var_output_dir.set(inferred['output_dir'])
+                self.user_edited_output_dir = False
+            self.var_category.set(inferred['category'])
+            self._sync_profile_from_category(inferred['category'])
+            # Always refresh package metadata on new selection so previous pack never leaks
             self.var_author.set(inferred['author'])
-        if inferred['origin'] and not self.var_origin.get().strip():
             self.var_origin.set(inferred['origin'])
-        if inferred['license'] and not self.var_license.get().strip():
             self.var_license.set(inferred['license'])
-        if inferred['restricted']:
-            self.var_allow_share.set(False)
+            self._set_permission_scope(inferred['license_scope'])
+        finally:
+            self._suppress_license_trace = False
+
+        scope = inferred['license_scope']
+        if scope in ('private', 'pending'):
             self.var_output_mode.set('glb')
             self._refresh_mode_ui()
             self._append_log(
-                'Recurso privado/pendente detectado automaticamente. Modo A (GLB individual) selecionado; exportação pública bloqueada.',
+                f'Permissão reconhecida: {PERMISSION_LABELS[scope]}. Modo A (GLB individual) selecionado; biblioteca bloqueada.',
+                'warn',
+            )
+        elif scope == 'project':
+            self._refresh_mode_ui()
+            self._append_log(
+                f'Permissão reconhecida: {PERMISSION_LABELS[scope]}. Biblioteca local/projeto permitida para desenvolvimento do MMORPG; exportação independente bloqueada.',
+                'ok',
+            )
+        else:
+            self._refresh_mode_ui()
+            self._append_log(f'Permissão reconhecida: {PERMISSION_LABELS[scope]}.', 'ok')
+
+        if inferred['is_mixed']:
+            self._append_log(
+                'AVISO: recursos de pacotes diferentes foram misturados. Revise Autor, Origem, Licença e Permissão antes de converter.',
                 'warn',
             )
 
@@ -1096,7 +1368,7 @@ class ForgeAssetConverterApp:
             author=self.var_author.get().strip(),
             origin=self.var_origin.get().strip(),
             license=self.var_license.get().strip(),
-            allow_share=bool(self.var_allow_share.get()),
+            license_scope=self.var_license_scope.get(),
             optimize_dense=bool(self.var_optimize_dense.get()),
             target_tris=target_tris,
             use_cache=bool(self.var_use_cache.get()),
@@ -1105,38 +1377,19 @@ class ForgeAssetConverterApp:
 
     def _refresh_license_state(self):
         cfg = self._current_config()
-        restricted, reason = detect_restriction(cfg)
-        if restricted:
-            self.var_allow_share.set(False)
-            self.chk_share.configure(state='disabled')
-            self.var_license_banner.set(reason)
-            self.lbl_lic_banner.configure(fg=COLORS['warn'])
-            return
+        state = evaluate_license_state(cfg)
+        if state['exceedsLimit']:
+            self._set_permission_scope(state['maxAllowedScope'])
+            cfg = self._current_config()
+            state = evaluate_license_state(cfg)
 
-        if not self.running:
-            self.chk_share.configure(state='normal')
-        if cfg.allow_share:
-            if cfg.author and cfg.origin and cfg.license:
-                self.var_license_banner.set(
-                    'Redistribuição autorizada pelo desenvolvedor. Compatível com biblioteca world-forge-glb-v1.'
-                )
-                self.lbl_lic_banner.configure(fg=COLORS['ok'])
-            else:
-                self.var_license_banner.set(
-                    'Preencha Autor, Origem e Licença confirmada para liberar a exportação de biblioteca.'
-                )
-                self.lbl_lic_banner.configure(fg=COLORS['warn'])
-        else:
-            if cfg.output_mode == 'library':
-                self.var_license_banner.set(
-                    'Marque a redistribuição pública com licença confirmada para Modo B, ou use Modo A para GLBs locais.'
-                )
-                self.lbl_lic_banner.configure(fg=COLORS['muted'])
-            else:
-                self.var_license_banner.set(
-                    'Conversão local em GLB individual. Nenhum arquivo público de biblioteca será gerado.'
-                )
-                self.lbl_lic_banner.configure(fg=COLORS['muted'])
+        tone_color = {
+            'ok': COLORS['ok'],
+            'gold': COLORS['gold'],
+            'warn': COLORS['warn'],
+        }.get(state['tone'], COLORS['muted'])
+        self.var_license_banner.set(state['summary'])
+        self.lbl_lic_banner.configure(fg=tone_color)
 
     def _set_running_state(self, running: bool):
         self.running = running
@@ -1149,12 +1402,10 @@ class ForgeAssetConverterApp:
             self.chk_optimize, self.chk_cache, self.btn_run,
         ):
             w.configure(state=state)
-        for w in (self.cmb_category, self.cmb_profile, self.cmb_max_tex):
+        for w in (self.cmb_category, self.cmb_profile, self.cmb_max_tex, self.cmb_permission):
             w.configure(state=readonly_state)
         self.btn_cancel.configure(state='normal' if running else 'disabled')
-        if running:
-            self.chk_share.configure(state='disabled')
-        else:
+        if not running:
             self._refresh_license_state()
         self._toggle_optimize_entry()
 
@@ -1352,12 +1603,19 @@ class ForgeAssetConverterApp:
                 if libs:
                     for lib in libs:
                         part_info = f' (parte {lib["part"]}/{lib["parts"]})' if lib.get('parts', 1) > 1 else ''
+                        scope_tag = lib.get('scope', 'cc0')
                         self._append_log(
                             f'Biblioteca gerada{part_info}: {lib["file"]} '
                             f'({lib["models"]} modelos · {format_bytes(lib["archiveJsonBytes"])} · '
-                            f'nome="{lib["libraryName"]}" · id="{lib["libraryId"]}")',
+                            f'escopo={scope_tag} · nome="{lib["libraryName"]}" · id="{lib["libraryId"]}")',
                             'ok',
                         )
+                if summary.get('migrationFile'):
+                    self._append_log(
+                        f'Mapa de migração de IDs salvo: {summary["migrationFile"]} '
+                        f'({summary.get("migrationCount", 0)} hash(es) alterados).',
+                        'warn',
+                    )
                 self.var_status.set(
                     f'Concluído: {summary.get("valid", 0)} válido(s), {summary.get("reused", 0)} do cache, '
                     f'{summary.get("rejected", 0)} rejeitado(s), {len(libs)} biblioteca(s).'
